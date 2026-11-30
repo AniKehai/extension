@@ -3,11 +3,11 @@ import { getStandardVideoStats } from "../parser";
 
 export const anikotoStrategy: AnimeSite = {
     domains: [
-        "anikototv.to",
-        "anikoto.cz",
+        "anikototv.bz",
+        "anikototv.se",
         "anikoto.me",
         "anikoto.net",
-        "anikototv.se",
+        "anikoto.cz",
     ],
     iframe_src: ["vidtube.site", "megaplay.buzz", "viswish.live"],
 
