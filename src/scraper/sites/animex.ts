@@ -60,7 +60,8 @@ export const animexStrategy: AnimeSite = {
         return {
             title,
             episode,
-            episodeName,
+            episodeName:
+                episodeName && episode !== episodeName ? episodeName : null,
             coverUrl,
         };
     },
