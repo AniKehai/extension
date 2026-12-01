@@ -74,7 +74,6 @@ Bug reports, new sites, docs and code are all welcome.
 git clone https://github.com/AniKehai/extension.git
 cd AniKehai
 bun install
-bunx lefthook install
 bun run dev:chrome
 ```
 
