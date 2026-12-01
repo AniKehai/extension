@@ -27,7 +27,7 @@ export const reanimeStrategy: AnimeSite = {
             ".ep-collapse .ep-collapse-inner a.is-playing h3.ep-title",
         );
         const episodeName = episodeNameElement?.textContent
-            ?.split(".")[1]
+            ?.replace(/^\d+\.\s*/, "")
             ?.trim();
 
         const coverUrl = document
