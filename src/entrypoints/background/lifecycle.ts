@@ -1,29 +1,55 @@
-// import { logger } from "../../shared/logger";
-// import { reinjectContentScripts } from "./state";
+import { logger } from "@/shared/logger";
+import { reinjectContentScripts } from "./state";
 
-// export function setupLifecycleListeners() {
-// 	browser.runtime.onInstalled.addListener(async (details) => {
-// 		if (details.reason === "install") {
-// 			browser.tabs.create({
-// 				url: browser.runtime.getURL("/welcome.html"),
-// 				active: true,
-// 			});
-// 		} else if (details.reason === "update") {
-// 			const currentVersion = browser.runtime.getManifest().version;
-// 			const stored = await browser.storage.local.get("lastSeenVersion");
-// 			const lastSeenVersion = stored.lastSeenVersion;
+let lastSeenVersion: string | null = null;
 
-// 			if (lastSeenVersion !== currentVersion) {
-// 				await browser.storage.local.set({ lastSeenVersion: currentVersion });
-// 				browser.tabs.create({
-// 					url: browser.runtime.getURL("/changelog.html"),
-// 					active: true,
-// 				});
-// 			}
-// 		}
+/**
+ * Initializes the last seen version from storage
+ */
+export async function initLastSeenVersion(): Promise<void> {
+    const storage = await browser.storage.local.get("last_seen_version");
+    const version = storage.last_seen_version;
+    lastSeenVersion = typeof version === "string" ? version : null;
+}
 
-// 		if (details.reason === "install" || details.reason === "update") {
-// 			reinjectContentScripts().catch((err) => logger.error("[reinject]", err));
-// 		}
-// 	});
-// }
+/**
+ * Handles runtime.onInstalled events
+ * - On install: opens welcome.html
+ * - On update (version changed): opens changelog.html
+ */
+export function setupLifecycleListeners(): void {
+    browser.runtime.onInstalled.addListener(async (details) => {
+        const currentVersion = browser.runtime.getManifest().version;
+
+        if (details.reason === "install") {
+            logger.log("[Lifecycle] Extension installed, opening welcome page");
+            await browser.tabs.create({
+                url: browser.runtime.getURL("/popup.html"),
+            });
+            await browser.storage.local.set({
+                last_seen_version: currentVersion,
+            });
+        } else if (details.reason === "update") {
+            const previousVersion = lastSeenVersion ?? details.previousVersion;
+            if (previousVersion !== currentVersion) {
+                logger.log(
+                    `[Lifecycle] Extension updated from ${previousVersion} to ${currentVersion}, opening changelog`,
+                );
+                await browser.tabs.create({
+                    url: browser.runtime.getURL("/popup.html"),
+                });
+                await browser.storage.local.set({
+                    last_seen_version: currentVersion,
+                });
+            }
+        }
+    });
+}
+
+/**
+ * Re-injects content scripts into all matching tabs
+ * Used when custom domains are added/removed
+ */
+export async function handleReinjectContentScripts(): Promise<void> {
+    await reinjectContentScripts();
+}

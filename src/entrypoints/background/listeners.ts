@@ -3,7 +3,7 @@ import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { authState, gateway } from "./state";
 
-export function setupTabListener() {
+export function setupTabListener(): void {
     browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         const targetUrl = changeInfo.url || tab.url;
         if (!targetUrl) return;
@@ -37,7 +37,7 @@ export function setupTabListener() {
     });
 }
 
-export function setupStorageListener() {
+export function setupStorageListener(): void {
     browser.storage.onChanged.addListener((changes, areaName) => {
         if (areaName === "local" && changes.discord_token) {
             if (

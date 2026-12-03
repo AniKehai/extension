@@ -5,31 +5,92 @@ import {
     getCachedDiscordUser,
     loginWithDiscord,
 } from "@/domains/discord";
+import {
+    clearAnimeState,
+    getActivityPayload,
+    getRawState,
+    hasActiveSession,
+    holdsLease,
+    type LeaseCandidate,
+    removeCandidate,
+    updateCandidate,
+} from "@/domains/playback";
+import { logger } from "@/shared/logger";
+import { activityEnabled, privacyEnabled } from "@/shared/storage";
+import type { RuntimeMessage, TabId } from "@/shared/types";
 import { captureError, setSentryUser } from "@/utils/sentry";
 import {
-    activityEnabled,
-    clearAnimeState,
-    currentAnimeState,
-    privacyEnabled,
-    setActivityEnabledFlag,
-    setPrivacyEnabledFlag,
-} from "../../core/state/playback";
-import { logger } from "../../shared/logger";
-import type { RuntimeMessage } from "../../shared/types";
-import {
+    activityTimeout,
+    authState,
     gateway,
     handleInfoUpdate,
     publishPresence,
+    reinjectContentScripts,
     settingsReady,
     settingsState,
     shouldUpdatePresence,
 } from "./state";
 
-export function setupMessageListener() {
+export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
-        (message: RuntimeMessage, _sender, sendResponse) => {
+        (message: RuntimeMessage, sender, sendResponse) => {
             const handleMessage = async () => {
                 await settingsReady;
+
+                const senderTabId = sender.tab?.id;
+
+                // Handle heartbeat from content script for lease manager
+                if (message.type === "HEARTBEAT") {
+                    if (senderTabId) {
+                        const candidate: LeaseCandidate = {
+                            tabId: senderTabId as TabId,
+                            siteKey: message.siteKey,
+                            isPlaying: message.isPlaying ?? true,
+                            isAudible: message.isAudible ?? true,
+                            isFocusedWindow: message.isFocusedWindow ?? false,
+                            isPip: message.isPip ?? false,
+                            lastHeartbeatAt: Date.now(),
+                            metadata: {
+                                title: message.title ?? "",
+                                episode: message.episode ?? "",
+                                episodeName: message.episodeName,
+                                coverUrl: message.coverUrl ?? "",
+                            },
+                            progress: {
+                                currentMs: message.currentMs ?? 0,
+                                durationMs: message.durationMs ?? 0,
+                                isPaused: message.isPaused ?? false,
+                            },
+                        };
+                        await updateCandidate(candidate);
+                    }
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                // Handle tab unregistration (tab closed/navigated away)
+                if (message.type === "UNREGISTER_TAB") {
+                    if (senderTabId) {
+                        await removeCandidate(senderTabId as TabId);
+                    }
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                // Check if sender holds the lease (for INFO_UPDATE/TIME_UPDATE)
+                if (
+                    message.type === "INFO_UPDATE" ||
+                    message.type === "TIME_UPDATE"
+                ) {
+                    if (senderTabId) {
+                        const hasLease = await holdsLease(senderTabId as TabId);
+                        if (!hasLease) {
+                            // This tab doesn't hold the lease, ignore the update
+                            sendResponse({ success: true, ignored: true });
+                            return;
+                        }
+                    }
+                }
 
                 if (message.type === "LOGIN_DISCORD") {
                     await browser.storage.local.remove("auth_error");
@@ -65,16 +126,20 @@ export function setupMessageListener() {
                 }
 
                 if (message.type === "LOGOUT_DISCORD") {
-                    const { authState, activityTimeout } = await import(
-                        "./state"
-                    );
                     if (authState.isLoggingOut) return;
 
-                    if (currentAnimeState.title !== null) {
+                    if (hasActiveSession()) {
                         try {
+                            const rawState = getRawState();
                             await gateway.setActivity({
                                 type: "STOPPED",
-                                ...currentAnimeState,
+                                title: rawState.title ?? "",
+                                episode: rawState.episode ?? "",
+                                episodeName: rawState.episodeName,
+                                coverUrl: rawState.coverUrl ?? "",
+                                currentMs: rawState.currentMs,
+                                durationMs: rawState.durationMs,
+                                isPaused: rawState.isPaused,
                             });
                         } catch (err) {
                             logger.error("[setActivity/logout]", err);
@@ -107,18 +172,22 @@ export function setupMessageListener() {
                 }
 
                 if (message.type === "SET_ACTIVITY_ENABLED") {
-                    setActivityEnabledFlag(!!message.enabled);
-                    await browser.storage.local.set({
-                        activity_enabled: activityEnabled,
-                    });
-                    if (!activityEnabled) {
-                        const { activityTimeout } = await import("./state");
+                    const enabled = !!message.enabled;
+                    await activityEnabled.setValue(enabled);
+                    if (!enabled) {
                         if (activityTimeout) clearTimeout(activityTimeout);
-                        if (currentAnimeState.title !== null) {
+                        if (hasActiveSession()) {
+                            const rawState = getRawState();
                             gateway
                                 .setActivity({
                                     type: "STOPPED",
-                                    ...currentAnimeState,
+                                    title: rawState.title ?? "",
+                                    episode: rawState.episode ?? "",
+                                    episodeName: rawState.episodeName,
+                                    coverUrl: rawState.coverUrl ?? "",
+                                    currentMs: rawState.currentMs,
+                                    durationMs: rawState.durationMs,
+                                    isPaused: rawState.isPaused,
                                 })
                                 .catch((err) => {
                                     logger.error("[setActivity/toggle]", err);
@@ -135,12 +204,15 @@ export function setupMessageListener() {
                 }
 
                 if (message.type === "SET_PRIVACY_ENABLED") {
-                    setPrivacyEnabledFlag(!!message.enabled);
+                    const enabled = !!message.enabled;
+                    await privacyEnabled.setValue(enabled);
                     await browser.storage.local.set({
-                        privacy_enabled: privacyEnabled,
+                        privacy_enabled: enabled,
                     });
 
-                    if (!activityEnabled) {
+                    const activityEnabledValue =
+                        await activityEnabled.getValue();
+                    if (!activityEnabledValue) {
                         sendResponse({ success: true });
                         return;
                     }
@@ -181,18 +253,20 @@ export function setupMessageListener() {
                         "discord_token",
                         "auth_error",
                     ]);
+                    const activityEnabledValue =
+                        await activityEnabled.getValue();
+                    const privacyEnabledValue = await privacyEnabled.getValue();
                     sendResponse({
                         hasToken:
                             typeof storage.discord_token === "string" &&
                             !!storage.discord_token,
                         isGatewayReady: gateway.isConnected(),
-                        activityEnabled,
-                        privacyEnabled,
+                        activityEnabled: activityEnabledValue,
+                        privacyEnabled: privacyEnabledValue,
                         authError: storage.auth_error || null,
-                        currentAnime:
-                            currentAnimeState.title !== null
-                                ? currentAnimeState
-                                : null,
+                        currentAnime: hasActiveSession()
+                            ? getActivityPayload()
+                            : null,
                         resetActivityTimeout:
                             settingsState.resetActivityTimeout,
                         checkActivityInterval:
@@ -202,11 +276,18 @@ export function setupMessageListener() {
                 }
 
                 if (message.type === "STOPPED") {
-                    if (currentAnimeState.title !== null) {
+                    if (hasActiveSession()) {
+                        const rawState = getRawState();
                         gateway
                             .setActivity({
                                 type: "STOPPED",
-                                ...currentAnimeState,
+                                title: rawState.title ?? "",
+                                episode: rawState.episode ?? "",
+                                episodeName: rawState.episodeName,
+                                coverUrl: rawState.coverUrl ?? "",
+                                currentMs: rawState.currentMs,
+                                durationMs: rawState.durationMs,
+                                isPaused: rawState.isPaused,
                             })
                             .catch((err) => {
                                 logger.error("[setActivity/stopped]", err);
@@ -216,7 +297,6 @@ export function setupMessageListener() {
                                 });
                             });
                     }
-                    const { activityTimeout } = await import("./state");
                     if (activityTimeout) clearTimeout(activityTimeout);
                     clearAnimeState();
                     return;
@@ -236,8 +316,14 @@ export function setupMessageListener() {
                     return;
                 }
 
+                if (message.type === "REINJECT_CONTENT_SCRIPTS") {
+                    await reinjectContentScripts();
+                    sendResponse({ success: true });
+                    return;
+                }
+
                 if (handleInfoUpdate(message)) {
-                    shouldUpdatePresence(message);
+                    await shouldUpdatePresence(message);
                     return;
                 }
             };
@@ -254,7 +340,8 @@ export function setupMessageListener() {
                 message.type === "GET_STATUS" ||
                 message.type === "FETCH_ANILIST" ||
                 message.type === "FETCH_ANILIST_BY_TITLE" ||
-                message.type === "FETCH_DISCORD_USER"
+                message.type === "FETCH_DISCORD_USER" ||
+                message.type === "REINJECT_CONTENT_SCRIPTS"
             ) {
                 return true;
             }

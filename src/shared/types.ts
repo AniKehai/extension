@@ -1,3 +1,5 @@
+export type TabId = number & { __brand: "TabId" };
+
 export interface StoppedState {
     type: "STOPPED";
 }
@@ -26,18 +28,41 @@ export type RuntimeMessage =
     | { type: "FETCH_ANILIST"; anilistId: number }
     | { type: "FETCH_ANILIST_BY_TITLE"; title: string }
     | { type: "FETCH_DISCORD_USER" }
+    | { type: "REINJECT_CONTENT_SCRIPTS" }
     | {
           type: "INFO_UPDATE";
           title: string;
           episode: string;
           episodeName?: string | null;
           coverUrl: string | null;
+          siteKey?: string;
+          tabId?: number;
       }
     | {
           type: "TIME_UPDATE";
           currentMs: number;
           durationMs: number;
           isPaused: boolean;
+          siteKey?: string;
+          tabId?: number;
+      }
+    | {
+          type: "HEARTBEAT";
+          siteKey: string;
+          isPlaying: boolean;
+          isAudible: boolean;
+          isFocusedWindow: boolean;
+          isPip: boolean;
+          title?: string | null;
+          episode?: string | null;
+          episodeName?: string | null;
+          coverUrl?: string;
+          currentMs: number;
+          durationMs: number;
+          isPaused: boolean;
+      }
+    | {
+          type: "UNREGISTER_TAB";
       };
 
 export interface AnimeMetadata {
@@ -58,6 +83,7 @@ export interface AnimeSite {
     iframe_src: string[];
     getAnimeMetadata: () => AnimeMetadata;
     getProgressStats: () => ProgressStats;
+    displayName?: string;
 }
 
 export interface AnimeState {

@@ -109,46 +109,46 @@
 
 ## Micro-Phase 7 — SPA-Aware Scraper & Universal Cover Fallback
 
-- [ ] Move `src/scraper/` → `src/domains/scraper/`:
-    - [ ] `extractor.ts` → `src/domains/scraper/extractor.ts`
-    - [ ] `parser.ts` → `src/domains/scraper/parser.ts`
-    - [ ] `sites/` → `src/domains/scraper/sites/` (all 14 strategies)
-    - [ ] **Implement zero-config auto-loader in `src/domains/scraper/index.ts`:**
-        - [ ] Auto-discover all `./sites/*.ts` files (excluding `index.ts`, `*.test.ts`)
-        - [ ] Derive canonical `key` from filename (e.g., `hianime.ts` → `"hianime"`)
-        - [ ] Support optional `displayName` on `AnimeSite` for UI
-        - [ ] Export `strategies: AnimeSite[]` (deterministic order) and `strategyByKey: Record<string, AnimeSite>`
-        - [ ] Works in both `wxt.config.ts` (Bun/Node config time) and Vite runtime bundle
-- [ ] Upgrade `content.ts`:
-    - [ ] Listen to WXT `wxt:locationchange` for SPA navigation
-    - [ ] Add debounced `MutationObserver` (300ms) on main frame
-    - [ ] Fix `check_activity_interval`: read from storage reactively, not hardcoded constant
-    - [ ] Respect `disabledSites` — short-circuit immediately
-    - [ ] Complete/streamline `BroadcastChannel` coordination (main frame = metadata authority, iframe = time authority)
-- [ ] Wire universal AniList cover fallback:
-    - [ ] When site strategy returns no `coverUrl` or sanitization rejects, call `fetchAniListCoverByTitle` in background
-    - [ ] Update `sanitizeCoverUrl` allowlists cleanly
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+- [x] ~~Move `src/scraper/` → `src/domains/scraper/`:
+    - [x] ~~`extractor.ts` → `src/domains/scraper/extractor.ts`~~
+    - [x] ~~`parser.ts` → `src/domains/scraper/parser.ts`~~
+    - [x] ~~`sites/` → `src/domains/scraper/sites/` (all 14 strategies)~~
+    - [x] ~~**Implement zero-config auto-loader in `src/domains/scraper/index.ts`:**~~
+        - [x] ~~Auto-discover all `./sites/*.ts` files (excluding `index.ts`, `*.test.ts`)~~
+        - [x] ~~Derive canonical `key` from filename (e.g., `hianime.ts` → `"hianime"`)~~
+        - [x] ~~Support optional `displayName` on `AnimeSite` for UI~~
+        - [x] ~~Export `strategies: AnimeSite[]` (deterministic order) and `strategyByKey: Record<string, AnimeSite>`~~
+        - [x] ~~Works in both `wxt.config.ts` (Bun/Node config time) and Vite runtime bundle~~
+- [x] ~~Upgrade `content.ts`:~~
+    - [x] ~~Listen to WXT `wxt:locationchange` for SPA navigation~~
+    - [x] ~~Add debounced `MutationObserver` (300ms) on main frame~~
+    - [x] ~~Fix `check_activity_interval`: read from storage reactively, not hardcoded constant~~
+    - [x] ~~Respect `disabledSites` — short-circuit immediately~~
+    - [x] ~~Complete/streamline `BroadcastChannel` coordination (main frame = metadata authority, iframe = time authority)~~
+- [x] ~~Wire universal AniList cover fallback:~~
+    - [x] ~~When site strategy returns no `coverUrl` or sanitization rejects, call `fetchAniListCoverByTitle` in background~~
+    - [x] ~~Update `sanitizeCoverUrl` allowlists cleanly~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
 
 ---
 
 ## Micro-Phase 8 — Background Orchestrator & Lifecycle
 
-- [ ] Refactor `src/entrypoints/background/`:
-    - [ ] `index.ts` — Thin orchestrator wiring:
-        - [ ] `storage.session` lease state hydration on startup
-        - [ ] `browser.alarms` for lease cleanup / leaderboard heartbeat
-        - [ ] Dynamic custom-domain registration via `customization/domain-registry`
-        - [ ] Discord Gateway connection management
-    - [ ] `lifecycle.ts` — Implement:
-        - [ ] `runtime.onInstalled` (`reason === "install"`) → open `welcome.html`
-        - [ ] `runtime.onInstalled` (`reason === "update"` & version changed) → open `changelog.html`
-        - [ ] `reinjectContentScripts()` for custom domain updates
-    - [ ] `listeners.ts` — Tab listener (mobile redirect), storage listener (token expiry)
-    - [ ] `messages.ts` — Message handler (remove `!sender.tab?.active`, use lease manager)
-    - [ ] `state.ts` — Minimal shared state (gateway instance, settings)
-    - [ ] Clean barrel exports in `src/entrypoints/background/index.ts`
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge`
+- [x] ~~Refactor `src/entrypoints/background/`:
+    - [x] ~~`index.ts` — Thin orchestrator wiring:
+        - [x] ~~`storage.session` lease state hydration on startup~~
+        - [x] ~~`browser.alarms` for lease cleanup / leaderboard heartbeat~~
+        - [x] ~~Dynamic custom-domain registration via `customization/domain-registry`~~
+        - [x] ~~Discord Gateway connection management~~
+    - [x] ~~`lifecycle.ts` — Implement:
+        - [x] ~~`runtime.onInstalled` (`reason === "install"`) → open `welcome.html`~~
+        - [x] ~~`runtime.onInstalled` (`reason === "update"` & version changed) → open `changelog.html`~~
+        - [x] ~~`reinjectContentScripts()` for custom domain updates~~
+    - [x] ~~`listeners.ts` — Tab listener (mobile redirect), storage listener (token expiry)~~
+    - [x] ~~`messages.ts` — Message handler (remove `!sender.tab?.active`, use lease manager)~~
+    - [x] ~~`state.ts` — Minimal shared state (gateway instance, settings)~~
+    - [x] ~~Clean barrel exports in `src/entrypoints/background/index.ts`~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge` ✅~~
 
 ---
 
