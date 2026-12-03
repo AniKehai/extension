@@ -1,0 +1,229 @@
+# AniKehai v3.0.0 — Micro-Phase Roadmap
+
+> **Rule:** Execute ONE micro-phase at a time. Run `bun run validate` after each. Mark complete with `- [x] ~~Task~~`. Never delete.
+
+---
+
+## Micro-Phase 1 — Session Memory, Plan & AI Tooling
+
+- [x] ~~Create `CLAUDE.md` with `@v3_PLAN.md` & `@AGENTS.md` imports, bun-only rule, strikethrough rule, non-null assertion ban, lint/typecheck gate~~
+- [x] ~~Create `v3_PLAN.md` (this file) with 12 micro-phases and granular subtasks~~
+- [x] ~~Create `AGENTS.md` (architectural invariants, coding standards, tooling rules)~~
+- [x] ~~Create `DESIGN.md` (semantic CSS tokens, typography, motion, UI patterns)~~
+- [x] ~~Create `BACKEND_API_SPEC.md` (Supabase SQL, Vercel endpoints, CORS, env vars)~~
+- [x] ~~Create `.claude/skills/wxt-extension/SKILL.md`~~
+- [x] ~~Create `.claude/skills/site-scraper/SKILL.md`~~
+- [x] ~~Create `.claude/skills/discord-gateway/SKILL.md`~~
+- [x] ~~Create `.claude/skills/ui-design-system/SKILL.md`~~
+- [x] ~~Create `.claude/skills/backend-api-contract/SKILL.md`~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
+
+---
+
+## Micro-Phase 2 — Manifest & Build Configuration
+
+- [ ] Update `wxt.config.ts`:
+    - [ ] Add `alarms` permission
+    - [ ] Add `optional_host_permissions: ["*://*/*"]` for custom mirror domains
+    - [ ] Add Firefox `browser_specific_settings.gecko.data_collection_permissions` with `telemetry` declared
+    - [ ] Keep Chrome `key`, `identity` permission
+    - [ ] Verify `host_permissions` includes Discord, AniList, Sentry, and extracted site matches
+- [ ] Verify multi-browser build configs (`chrome`, `firefox`, `edge`) in `package.json` scripts
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge`
+
+---
+
+## Micro-Phase 3 — Typed Storage & Theme Tokens
+
+- [ ] Create `src/shared/storage/` with `wxt/utils/storage` items:
+    - [ ] `local` items: `activityEnabled`, `privacyEnabled`, `resetActivityTimeout`, `checkActivityInterval`, `discordToken`, `discordUser`, `disabledSites`, `customDomains`, `leaderboardOptIn`, `telemetryEnabled`, `lastSeenVersion`, `oauthVerifier`, `authError`, `enableLogs`
+    - [ ] `session` items: `sessionLease` (Single-Active-Session Lease Manager state)
+    - [ ] Legacy key compatibility for v2.9.3 migration
+    - [ ] `.watch()` reactive subscriptions for all settings
+- [ ] Refactor `src/shared/ui/style.css` to semantic CSS custom properties:
+    - [ ] `--bg-canvas: #0b0b14` (void)
+    - [ ] `--bg-surface: #15151f` (panel)
+    - [ ] `--bg-elevated: #1c1c2a` (panel-2)
+    - [ ] `--text-primary: #edebf5` (ink)
+    - [ ] `--text-secondary: #8b8aa3` (muted)
+    - [ ] `--accent-primary: #22d3ee` (cyan)
+    - [ ] `--accent-secondary: #7c5cff` (dusk)
+    - [ ] `--border-subtle: #ffffff1a` (white/10)
+    - [ ] `--font-sans: "Inter", system-ui, sans-serif`
+    - [ ] `--color-amber: #ffb454`
+- [ ] Create shared global CSS file imported by `popup`, `welcome`, `changelog`
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 4 — Domain Migration (`discord` & `anilist`)
+
+- [ ] Move `src/core/discord/` → `src/domains/discord/`:
+    - [ ] `auth.ts` → `src/domains/discord/auth.ts` (OAuth PKCE, token refresh, user fetch)
+    - [ ] `gateway.ts` → `src/domains/discord/gateway.ts` (WebSocket v10, presence queue, activity buttons support)
+    - [ ] `assets.ts` → `src/domains/discord/assets.ts` (external assets + app asset fallback)
+    - [ ] Add `activity-buttons.ts` for button payload construction
+    - [ ] Clean barrel exports in `src/domains/discord/index.ts`
+- [ ] Move `src/core/anilist/` → `src/domains/anilist/`:
+    - [ ] `api.ts` → `src/domains/anilist/api.ts` (fetch by ID + by title)
+    - [ ] Add `cache.ts` for persistent cover caching in `storage.local`
+    - [ ] Add `fallback.ts` for universal cover fallback logic
+    - [ ] Clean barrel exports in `src/domains/anilist/index.ts`
+- [ ] Update all imports across codebase to new paths
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 5 — Presence Customization & Domain Overrides Store
+
+- [ ] Create `src/domains/customization/`:
+    - [ ] `settings.ts` — Typed storage items for:
+        - [ ] `showEpisodeTitle` (boolean, default `true`)
+        - [ ] `showProgressBar` (boolean, default `true`)
+        - [ ] `showSiteName` (boolean, default `true`)
+        - [ ] `showActivityButtons` (boolean, default `true`)
+        - [ ] `disabledSites` (string[], default `[]`)
+        - [ ] `customDomains` (Record<string, string>, default `{}`)
+    - [ ] `domain-registry.ts` — `browser.scripting.registerContentScripts` for dynamic custom mirror domains
+    - [ ] `permissions.ts` — `browser.permissions.request({ origins })` helper
+    - [ ] Clean barrel exports in `src/domains/customization/index.ts`
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 6 — Multi-Tab & PiP Session Lease Engine
+
+- [ ] Create `src/domains/playback/`:
+    - [ ] `lease-manager.ts` — `storage.session`-backed Single-Active-Session Lease Manager:
+        - [ ] Track candidates: `tabId`, `siteKey`, `isPlaying`, `isAudible`, `isFocusedWindow`, `isPip`, `lastHeartbeatAt`, `metadata`, `progress`
+        - [ ] Priority Rules: 1) Playing+Audible (or PiP) > 2) Focused window > 3) Most recent
+        - [ ] Anti-flicker hysteresis: 2.5s sustained higher priority before lease transfer
+        - [ ] Persist to `storage.session` for MV3 worker restart survival
+    - [ ] `state.ts` — Refactored `currentAnimeState`, `evaluateDiscordUpdate`, `commitBroadcast`
+    - [ ] `hooks.ts` — `useSessionLease()` for background coordination
+    - [ ] Clean barrel exports in `src/domains/playback/index.ts`
+- [ ] Remove `!sender.tab?.active` guard in `messages.ts` (PiP/secondary monitor support)
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 7 — SPA-Aware Scraper & Universal Cover Fallback
+
+- [ ] Move `src/scraper/` → `src/domains/scraper/`:
+    - [ ] `extractor.ts` → `src/domains/scraper/extractor.ts`
+    - [ ] `parser.ts` → `src/domains/scraper/parser.ts`
+    - [ ] `sites/` → `src/domains/scraper/sites/` (all 14 strategies)
+    - [ ] **Implement zero-config auto-loader in `src/domains/scraper/index.ts`:**
+        - [ ] Auto-discover all `./sites/*.ts` files (excluding `index.ts`, `*.test.ts`)
+        - [ ] Derive canonical `key` from filename (e.g., `hianime.ts` → `"hianime"`)
+        - [ ] Support optional `displayName` on `AnimeSite` for UI
+        - [ ] Export `strategies: AnimeSite[]` (deterministic order) and `strategyByKey: Record<string, AnimeSite>`
+        - [ ] Works in both `wxt.config.ts` (Bun/Node config time) and Vite runtime bundle
+- [ ] Upgrade `content.ts`:
+    - [ ] Listen to WXT `wxt:locationchange` for SPA navigation
+    - [ ] Add debounced `MutationObserver` (300ms) on main frame
+    - [ ] Fix `check_activity_interval`: read from storage reactively, not hardcoded constant
+    - [ ] Respect `disabledSites` — short-circuit immediately
+    - [ ] Complete/streamline `BroadcastChannel` coordination (main frame = metadata authority, iframe = time authority)
+- [ ] Wire universal AniList cover fallback:
+    - [ ] When site strategy returns no `coverUrl` or sanitization rejects, call `fetchAniListCoverByTitle` in background
+    - [ ] Update `sanitizeCoverUrl` allowlists cleanly
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 8 — Background Orchestrator & Lifecycle
+
+- [ ] Refactor `src/entrypoints/background/`:
+    - [ ] `index.ts` — Thin orchestrator wiring:
+        - [ ] `storage.session` lease state hydration on startup
+        - [ ] `browser.alarms` for lease cleanup / leaderboard heartbeat
+        - [ ] Dynamic custom-domain registration via `customization/domain-registry`
+        - [ ] Discord Gateway connection management
+    - [ ] `lifecycle.ts` — Implement:
+        - [ ] `runtime.onInstalled` (`reason === "install"`) → open `welcome.html`
+        - [ ] `runtime.onInstalled` (`reason === "update"` & version changed) → open `changelog.html`
+        - [ ] `reinjectContentScripts()` for custom domain updates
+    - [ ] `listeners.ts` — Tab listener (mobile redirect), storage listener (token expiry)
+    - [ ] `messages.ts` — Message handler (remove `!sender.tab?.active`, use lease manager)
+    - [ ] `state.ts` — Minimal shared state (gateway instance, settings)
+    - [ ] Clean barrel exports in `src/entrypoints/background/index.ts`
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge`
+
+---
+
+## Micro-Phase 9 — Reactive Popup UI & Expanded Settings
+
+- [ ] Replace 3-second polling in `useExtensionStatus.ts`:
+    - [ ] Use `storage.defineItem(...).watch()` subscriptions for all settings
+    - [ ] Instant reactive updates for toggles, connection badges, Now Playing card
+- [ ] Expand `SettingsView.tsx`:
+    - [ ] **Presence Customization** section:
+        - [ ] Show Episode Title (toggle)
+        - [ ] Show Progress Bar (toggle)
+        - [ ] Show Site Name (toggle)
+        - [ ] Show Activity Buttons (toggle)
+    - [ ] **Site Controls** section:
+        - [ ] Per-site enable/disable toggles (14 built-in sites)
+    - [ ] **Custom Mirror Domains** section:
+        - [ ] Add/remove custom domain → site strategy mappings
+        - [ ] Permission request + dynamic registration feedback
+    - [ ] **Leaderboard** section:
+        - [ ] Opt-in toggle (default `false`, explained)
+    - [ ] **Diagnostics** section:
+        - [ ] Anonymous Usage & Crash Diagnostics opt-out toggle (default `true`)
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 10 — Onboarding (`welcome.html`) & Dynamic Changelog (`changelog.html`)
+
+- [ ] Create `src/entrypoints/welcome/`:
+    - [ ] `welcome.html` (unlisted HTML entrypoint)
+    - [ ] `WelcomeApp.tsx` — 2-step wizard:
+        - [ ] Step 1: Connect Discord (PKCE flow explanation + button)
+        - [ ] Step 2: Privacy, Leaderboard & Diagnostics (clear opt-in/opt-out toggles + "Open Supported Site" CTA)
+    - [ ] Shared semantic CSS tokens from global CSS
+- [ ] Create `src/entrypoints/changelog/`:
+    - [ ] `changelog.html` (unlisted HTML entrypoint)
+    - [ ] `ChangelogApp.tsx` — Dynamic viewer:
+        - [ ] Fetch `GET ${WXT_API_BASE_URL}/api/changelog`
+        - [ ] Cache latest response in `storage.local` for offline
+        - [ ] Clean fallback view if unreachable
+    - [ ] Shared semantic CSS tokens from global CSS
+- [ ] Update `wxt.config.ts` entrypoints for `welcome` and `changelog`
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge`
+
+---
+
+## Micro-Phase 11 — Backend API Client, Leaderboard & Telemetry Clients
+
+- [ ] Create `src/shared/api/client.ts`:
+    - [ ] Typed HTTP client with `import.meta.env.WXT_API_BASE_URL`
+    - [ ] Offline-resilient: core Discord RP works 100% if unset/unreachable
+    - [ ] Auth headers (JWT from backend session)
+- [ ] Create `src/domains/leaderboard/`:
+    - [ ] `client.ts` — `POST /api/auth/session`, `POST /api/leaderboard/heartbeat`, `GET /api/leaderboard/weekly`
+    - [ ] `heartbeat.ts` — `browser.alarms` 1-minute interval flush (only when: `leaderboardOptIn && isServerMember && activityEnabled && !privacyEnabled && leaseHeld`)
+    - [ ] Clean barrel exports in `src/domains/leaderboard/index.ts`
+- [ ] Create `src/domains/telemetry/`:
+    - [ ] `client.ts` — `POST /api/telemetry/ingest` (batched events + deduplicated errors)
+    - [ ] `events.ts` — Anonymous events: `install`, `update`, `session_ping`, `site_usage` (siteKey, utcHour, browser, extVersion — NO PII)
+    - [ ] `errors.ts` — Deduplicated error aggregates (fingerprint, entrypoint, siteKey, action, message, stackSample, extVersion)
+    - [ ] `batcher.ts` — Batch + flush logic
+    - [ ] Clean barrel exports in `src/domains/telemetry/index.ts`
+- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+
+---
+
+## Micro-Phase 12 — End-to-End Validation & Migration Guide
+
+- [ ] Full verification suite:
+    - [ ] `bun run lint` — Zero Biome errors
+    - [ ] `bun run typecheck` — Zero TypeScript errors
+    - [ ] `bun run build:chrome` — Success
+    - [ ] `bun run build:firefox` — Success
+    - [ ] `bun run build:edge` — Success
+- [ ] Verify every checkbox in `v3_PLAN.md` is struck through
+- [ ] Output complete `v2.9.3 → v3.0.0` extension + separate backend repo setup guide
+- [ ] **Final Gate:** All builds pass, all tasks complete
