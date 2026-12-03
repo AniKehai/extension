@@ -76,18 +76,18 @@
 
 ## Micro-Phase 5 — Presence Customization & Domain Overrides Store
 
-- [ ] Create `src/domains/customization/`:
-    - [ ] `settings.ts` — Typed storage items for:
-        - [ ] `showEpisodeTitle` (boolean, default `true`)
-        - [ ] `showProgressBar` (boolean, default `true`)
-        - [ ] `showSiteName` (boolean, default `true`)
-        - [ ] `showActivityButtons` (boolean, default `true`)
-        - [ ] `disabledSites` (string[], default `[]`)
-        - [ ] `customDomains` (Record<string, string>, default `{}`)
-    - [ ] `domain-registry.ts` — `browser.scripting.registerContentScripts` for dynamic custom mirror domains
-    - [ ] `permissions.ts` — `browser.permissions.request({ origins })` helper
-    - [ ] Clean barrel exports in `src/domains/customization/index.ts`
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+- [x] ~~Create `src/domains/customization/`:
+    - [x] ~~`settings.ts` — Typed storage items for:
+        - [x] ~~`showEpisodeTitle` (boolean, default `true`)~~
+        - [x] ~~`showProgressBar` (boolean, default `true`)~~
+        - [x] ~~`showSiteName` (boolean, default `true`)~~
+        - [x] ~~`showActivityButtons` (boolean, default `true`)~~
+        - [x] ~~`disabledSites` (string[], default `[]`)~~
+        - [x] ~~`customDomains` (Record<string, string>, default `{}`)~~
+    - [x] ~~`domain-registry.ts` — `browser.scripting.registerContentScripts` for dynamic custom mirror domains~~
+    - [x] ~~`permissions.ts` — `browser.permissions.request({ origins })` helper~~
+    - [x] ~~Clean barrel exports in `src/domains/customization/index.ts`~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
 
 ---
 
