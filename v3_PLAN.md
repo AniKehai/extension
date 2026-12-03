@@ -22,37 +22,37 @@
 
 ## Micro-Phase 2 — Manifest & Build Configuration
 
-- [ ] Update `wxt.config.ts`:
-    - [ ] Add `alarms` permission
-    - [ ] Add `optional_host_permissions: ["*://*/*"]` for custom mirror domains
-    - [ ] Add Firefox `browser_specific_settings.gecko.data_collection_permissions` with `telemetry` declared
-    - [ ] Keep Chrome `key`, `identity` permission
-    - [ ] Verify `host_permissions` includes Discord, AniList, Sentry, and extracted site matches
-- [ ] Verify multi-browser build configs (`chrome`, `firefox`, `edge`) in `package.json` scripts
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge`
+- [x] ~~Update `wxt.config.ts`:~~
+    - [x] ~~Add `alarms` permission~~
+    - [x] ~~Add `optional_host_permissions: ["*://*/*"]` for custom mirror domains~~
+    - [x] ~~Add Firefox `browser_specific_settings.gecko.data_collection_permissions` with `telemetry` declared~~
+    - [x] ~~Keep Chrome `key`, `identity` permission~~
+    - [x] ~~Verify `host_permissions` includes Discord, AniList, Sentry, and extracted site matches~~
+- [x] ~~Verify multi-browser build configs (`chrome`, `firefox`, `edge`) in `package.json` scripts~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge` ✅~~
 
 ---
 
 ## Micro-Phase 3 — Typed Storage & Theme Tokens
 
-- [ ] Create `src/shared/storage/` with `wxt/utils/storage` items:
-    - [ ] `local` items: `activityEnabled`, `privacyEnabled`, `resetActivityTimeout`, `checkActivityInterval`, `discordToken`, `discordUser`, `disabledSites`, `customDomains`, `leaderboardOptIn`, `telemetryEnabled`, `lastSeenVersion`, `oauthVerifier`, `authError`, `enableLogs`
-    - [ ] `session` items: `sessionLease` (Single-Active-Session Lease Manager state)
-    - [ ] Legacy key compatibility for v2.9.3 migration
-    - [ ] `.watch()` reactive subscriptions for all settings
-- [ ] Refactor `src/shared/ui/style.css` to semantic CSS custom properties:
-    - [ ] `--bg-canvas: #0b0b14` (void)
-    - [ ] `--bg-surface: #15151f` (panel)
-    - [ ] `--bg-elevated: #1c1c2a` (panel-2)
-    - [ ] `--text-primary: #edebf5` (ink)
-    - [ ] `--text-secondary: #8b8aa3` (muted)
-    - [ ] `--accent-primary: #22d3ee` (cyan)
-    - [ ] `--accent-secondary: #7c5cff` (dusk)
-    - [ ] `--border-subtle: #ffffff1a` (white/10)
-    - [ ] `--font-sans: "Inter", system-ui, sans-serif`
-    - [ ] `--color-amber: #ffb454`
-- [ ] Create shared global CSS file imported by `popup`, `welcome`, `changelog`
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+- [x] ~~Create `src/shared/storage/` with `wxt/utils/storage` items:~~
+    - [x] ~~`local` items: `activityEnabled`, `privacyEnabled`, `resetActivityTimeout`, `checkActivityInterval`, `discordToken`, `discordUser`, `disabledSites`, `customDomains`, `leaderboardOptIn`, `telemetryEnabled`, `lastSeenVersion`, `oauthVerifier`, `authError`, `enableLogs`~~
+    - [x] ~~`session` items: `sessionLease` (Single-Active-Session Lease Manager state)~~
+    - [x] ~~Legacy key compatibility for v2.9.3 migration~~
+    - [x] ~~`.watch()` reactive subscriptions for all settings~~
+- [x] ~~Refactor `src/shared/ui/style.css` to semantic CSS custom properties:~~
+    - [x] ~~`--bg-canvas: #0b0b14` (void)~~
+    - [x] ~~`--bg-surface: #15151f` (panel)~~
+    - [x] ~~`--bg-elevated: #1c1c2a` (panel-2)~~
+    - [x] ~~`--text-primary: #edebf5` (ink)~~
+    - [x] ~~`--text-secondary: #8b8aa3` (muted)~~
+    - [x] ~~`--accent-primary: #22d3ee` (cyan)~~
+    - [x] ~~`--accent-secondary: #7c5cff` (dusk)~~
+    - [x] ~~`--border-subtle: #ffffff1a` (white/10)~~
+    - [x] ~~`--font-sans: "Inter", system-ui, sans-serif`~~
+    - [x] ~~`--color-amber: #ffb454`~~
+- [x] ~~Create shared global CSS file imported by `popup`, `welcome`, `changelog`~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
 
 ---
 
