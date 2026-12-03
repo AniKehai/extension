@@ -93,17 +93,17 @@
 
 ## Micro-Phase 6 — Multi-Tab & PiP Session Lease Engine
 
-- [ ] Create `src/domains/playback/`:
-    - [ ] `lease-manager.ts` — `storage.session`-backed Single-Active-Session Lease Manager:
-        - [ ] Track candidates: `tabId`, `siteKey`, `isPlaying`, `isAudible`, `isFocusedWindow`, `isPip`, `lastHeartbeatAt`, `metadata`, `progress`
-        - [ ] Priority Rules: 1) Playing+Audible (or PiP) > 2) Focused window > 3) Most recent
-        - [ ] Anti-flicker hysteresis: 2.5s sustained higher priority before lease transfer
-        - [ ] Persist to `storage.session` for MV3 worker restart survival
-    - [ ] `state.ts` — Refactored `currentAnimeState`, `evaluateDiscordUpdate`, `commitBroadcast`
-    - [ ] `hooks.ts` — `useSessionLease()` for background coordination
-    - [ ] Clean barrel exports in `src/domains/playback/index.ts`
-- [ ] Remove `!sender.tab?.active` guard in `messages.ts` (PiP/secondary monitor support)
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+- [x] ~~Create `src/domains/playback/`:
+    - [x] ~~`lease-manager.ts` — `storage.session`-backed Single-Active-Session Lease Manager:
+        - [x] ~~Track candidates: `tabId`, `siteKey`, `isPlaying`, `isAudible`, `isFocusedWindow`, `isPip`, `lastHeartbeatAt`, `metadata`, `progress`~~
+        - [x] ~~Priority Rules: 1) Playing+Audible (or PiP) > 2) Focused window > 3) Most recent~~
+        - [x] ~~Anti-flicker hysteresis: 2.5s sustained higher priority before lease transfer~~
+        - [x] ~~Persist to `storage.session` for MV3 worker restart survival~~
+    - [x] ~~`state.ts` — Refactored `currentAnimeState`, `evaluateDiscordUpdate`, `commitBroadcast`~~
+    - [x] ~~`hooks.ts` — `useSessionLease()` for background coordination~~
+    - [x] ~~Clean barrel exports in `src/domains/playback/index.ts`~~
+- [x] ~~Remove `!sender.tab?.active` guard in `messages.ts` (PiP/secondary monitor support)~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
 
 ---
 

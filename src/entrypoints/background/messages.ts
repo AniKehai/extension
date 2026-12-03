@@ -27,7 +27,7 @@ import {
 
 export function setupMessageListener() {
     browser.runtime.onMessage.addListener(
-        (message: RuntimeMessage, sender, sendResponse) => {
+        (message: RuntimeMessage, _sender, sendResponse) => {
             const handleMessage = async () => {
                 await settingsReady;
 
@@ -200,8 +200,6 @@ export function setupMessageListener() {
                     });
                     return;
                 }
-
-                if (!sender.tab?.active) return;
 
                 if (message.type === "STOPPED") {
                     if (currentAnimeState.title !== null) {
