@@ -10,10 +10,7 @@ import type { AnimeSite } from "@/shared/types";
  * - Vite runtime bundle (content.ts, popup via import.meta.glob)
  */
 
-interface StrategyModule {
-    default?: AnimeSite;
-    [key: string]: AnimeSite | undefined;
-}
+type StrategyModule = AnimeSite;
 
 /**
  * Derives canonical key from filename.
@@ -48,7 +45,7 @@ function loadStrategies(): AnimeSite[] {
         // Skip index.ts and test files
         if (key === "index" || key.endsWith(".test")) continue;
 
-        const strategy = module?.default;
+        const strategy = module;
         if (!strategy) {
             console.warn(`[scraper] No default export in ${path}, skipping`);
             continue;

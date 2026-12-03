@@ -77,12 +77,70 @@ export function setupMessageListener(): void {
                     return;
                 }
 
-                // Check if sender holds the lease (for INFO_UPDATE/TIME_UPDATE)
+                // For INFO_UPDATE/TIME_UPDATE, also update candidate (acts as heartbeat)
+                // This ensures the candidate is registered even if HEARTBEAT hasn't arrived yet
                 if (
                     message.type === "INFO_UPDATE" ||
                     message.type === "TIME_UPDATE"
                 ) {
                     if (senderTabId) {
+                        let isFocusedWindow = false;
+                        let isPip = false;
+                        let title = "";
+                        let episode = "";
+                        let episodeName: string | undefined;
+                        let coverUrl = "";
+                        let currentMs = 0;
+                        let durationMs = 0;
+                        let isPaused = false;
+                        let isPlaying = true;
+                        let isAudible = true;
+
+                        if (message.type === "INFO_UPDATE") {
+                            // INFO_UPDATE doesn't have isFocusedWindow/isPip - default to false
+                            // These will be updated by subsequent HEARTBEAT messages
+                            isFocusedWindow = false;
+                            isPip = false;
+                            title = message.title ?? "";
+                            episode = message.episode ?? "";
+                            episodeName = message.episodeName ?? undefined;
+                            coverUrl = message.coverUrl ?? "";
+                            // For INFO_UPDATE, we assume playing until we get TIME_UPDATE
+                            isPlaying = true;
+                            isAudible = true;
+                            isPaused = false;
+                        } else {
+                            // TIME_UPDATE
+                            currentMs = message.currentMs ?? 0;
+                            durationMs = message.durationMs ?? 0;
+                            isPaused = message.isPaused ?? false;
+                            isPlaying = !isPaused;
+                            isAudible = !isPaused && durationMs > 0;
+                        }
+
+                        const candidate: LeaseCandidate = {
+                            tabId: senderTabId as TabId,
+                            siteKey: message.siteKey ?? "",
+                            isPlaying,
+                            isAudible,
+                            isFocusedWindow,
+                            isPip,
+                            lastHeartbeatAt: Date.now(),
+                            metadata: {
+                                title,
+                                episode,
+                                episodeName,
+                                coverUrl,
+                            },
+                            progress: {
+                                currentMs,
+                                durationMs,
+                                isPaused,
+                            },
+                        };
+                        await updateCandidate(candidate);
+
+                        // Now check if this tab holds the lease
                         const hasLease = await holdsLease(senderTabId as TabId);
                         if (!hasLease) {
                             // This tab doesn't hold the lease, ignore the update

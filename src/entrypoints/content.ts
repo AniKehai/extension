@@ -219,8 +219,8 @@ async function handleLocationChange() {
     // If video frame, just send time updates + heartbeat
     if (iframeStrategy) {
         const stats = iframeStrategy.getProgressStats();
-        sendTimeUpdate(stats);
 
+        // Send heartbeat FIRST to register with lease manager
         if (siteKey) {
             await sendHeartbeat(
                 siteKey,
@@ -234,6 +234,8 @@ async function handleLocationChange() {
                 false,
             );
         }
+
+        sendTimeUpdate(stats);
         return;
     }
 
@@ -292,19 +294,7 @@ async function sendMetadataUpdate(
 
     hasSentValidInfoUpdate = true;
 
-    browser.runtime
-        .sendMessage({
-            type: "INFO_UPDATE",
-            title,
-            episode,
-            episodeName: episodeName || null,
-            coverUrl,
-        })
-        .catch((err) => logger.warn("sendMessage failed:", err));
-
-    coordinationChannel.postMessage({ type: "INFO_UPDATE_SENT" });
-
-    // Send heartbeat for lease manager
+    // Send heartbeat FIRST to register with lease manager
     if (siteKey) {
         await sendHeartbeat(
             siteKey,
@@ -322,6 +312,18 @@ async function sendMetadataUpdate(
             true,
         );
     }
+
+    browser.runtime
+        .sendMessage({
+            type: "INFO_UPDATE",
+            title,
+            episode,
+            episodeName: episodeName || null,
+            coverUrl,
+        })
+        .catch((err) => logger.warn("sendMessage failed:", err));
+
+    coordinationChannel.postMessage({ type: "INFO_UPDATE_SENT" });
 
     // If no iframe sources, also send time updates from main frame
     if (metaStrategy.iframe_src.length === 0) {
