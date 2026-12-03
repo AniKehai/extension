@@ -58,19 +58,19 @@
 
 ## Micro-Phase 4 — Domain Migration (`discord` & `anilist`)
 
-- [ ] Move `src/core/discord/` → `src/domains/discord/`:
-    - [ ] `auth.ts` → `src/domains/discord/auth.ts` (OAuth PKCE, token refresh, user fetch)
-    - [ ] `gateway.ts` → `src/domains/discord/gateway.ts` (WebSocket v10, presence queue, activity buttons support)
-    - [ ] `assets.ts` → `src/domains/discord/assets.ts` (external assets + app asset fallback)
-    - [ ] Add `activity-buttons.ts` for button payload construction
-    - [ ] Clean barrel exports in `src/domains/discord/index.ts`
-- [ ] Move `src/core/anilist/` → `src/domains/anilist/`:
-    - [ ] `api.ts` → `src/domains/anilist/api.ts` (fetch by ID + by title)
-    - [ ] Add `cache.ts` for persistent cover caching in `storage.local`
-    - [ ] Add `fallback.ts` for universal cover fallback logic
-    - [ ] Clean barrel exports in `src/domains/anilist/index.ts`
-- [ ] Update all imports across codebase to new paths
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+- [x] ~~Move `src/core/discord/` → `src/domains/discord/`:
+    - [x] ~~`auth.ts` → `src/domains/discord/auth.ts` (OAuth PKCE, token refresh, user fetch)~~
+    - [x] ~~`gateway.ts` → `src/domains/discord/gateway.ts` (WebSocket v10, presence queue, activity buttons support)~~
+    - [x] ~~`assets.ts` → `src/domains/discord/assets.ts` (external assets + app asset fallback)~~
+    - [x] ~~Add `activity-buttons.ts` for button payload construction~~
+    - [x] ~~Clean barrel exports in `src/domains/discord/index.ts`~~
+- [x] ~~Move `src/core/anilist/` → `src/domains/anilist/`:
+    - [x] ~~`api.ts` → `src/domains/anilist/api.ts` (fetch by ID + by title)~~
+    - [x] ~~Add `cache.ts` for persistent cover caching in `storage.local`~~
+    - [x] ~~Add `fallback.ts` for universal cover fallback logic~~
+    - [x] ~~Clean barrel exports in `src/domains/anilist/index.ts`~~
+- [x] ~~Update all imports across codebase to new paths~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
 
 ---
 

@@ -1,4 +1,4 @@
-import { DiscordGateway } from "../../core/discord/gateway";
+import { DiscordGateway } from "@/domains/discord";
 import {
     activityEnabled,
     clearAnimeState,

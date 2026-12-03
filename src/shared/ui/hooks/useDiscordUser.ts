@@ -4,8 +4,8 @@ import {
     getAvatarUrl,
     getBannerUrl,
     getDisplayName,
-} from "../../../core/discord/auth";
-import type { DiscordUser } from "../../types";
+} from "@/domains/discord";
+import type { DiscordUser } from "@/shared/types";
 
 export interface UseDiscordUserReturn {
     user: DiscordUser | null;

@@ -1,6 +1,6 @@
 // import { setupLifecycleListeners } from "./lifecycle";
 
-import { refreshDiscordUserOnStartup } from "@/core/discord/auth";
+import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { logger } from "@/shared/logger";
 import { captureError, initSentry } from "@/utils/sentry";
 import { setupStorageListener, setupTabListener } from "./listeners";

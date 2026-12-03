@@ -1,6 +1,6 @@
-import { processLocalhostRedirect } from "../../core/discord/auth";
-import { MOBILE_REDIRECT_URI } from "../../shared/constants";
-import { logger } from "../../shared/logger";
+import { processLocalhostRedirect } from "@/domains/discord";
+import { MOBILE_REDIRECT_URI } from "@/shared/constants";
+import { logger } from "@/shared/logger";
 import { authState, gateway } from "./state";
 
 export function setupTabListener() {

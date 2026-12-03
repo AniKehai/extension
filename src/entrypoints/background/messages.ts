@@ -1,14 +1,11 @@
-import { captureError, setSentryUser } from "@/utils/sentry";
-import {
-    fetchAniListCoverByTitle,
-    fetchAnilistCover,
-} from "../../core/anilist/api";
+import { fetchAniListCoverByTitle, fetchAnilistCover } from "@/domains/anilist";
 import {
     clearCachedDiscordUser,
     fetchDiscordUser,
     getCachedDiscordUser,
     loginWithDiscord,
-} from "../../core/discord/auth";
+} from "@/domains/discord";
+import { captureError, setSentryUser } from "@/utils/sentry";
 import {
     activityEnabled,
     clearAnimeState,

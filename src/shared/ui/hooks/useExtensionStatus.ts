@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchDiscordUser } from "@/core/discord/auth";
+import { fetchDiscordUser } from "@/domains/discord";
+import { logger } from "@/shared/logger";
 import { captureError, setSentryUser } from "@/utils/sentry";
-import { logger } from "../../../shared/logger";
 import type { AnimeState, ViewName } from "../../../shared/types";
 import {
     getStatus,
