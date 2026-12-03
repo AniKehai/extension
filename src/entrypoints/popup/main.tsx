@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.tsx";
-import "@/shared/ui/style.css";
+import "@/shared/ui/global.css";
 import { captureError, initSentry } from "@/utils/sentry";
 
 const rootElement = document.getElementById("root");
