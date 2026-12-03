@@ -16,13 +16,16 @@ export default defineConfig({
             "storage",
             "tabs",
             "scripting",
+            "alarms",
             ...(browser === "chrome" ? ["identity"] : []),
         ],
+        optional_host_permissions: ["*://*/*"],
         host_permissions: [
             ...extractMatches(strategies),
             "https://discord.com/*",
             "wss://gateway.discord.gg/*",
             "https://*.sentry.io/*",
+            "https://graphql.anilist.co/*",
         ],
         browser_specific_settings: {
             gecko: {
@@ -30,6 +33,7 @@ export default defineConfig({
                 strict_min_version: "142.0",
                 data_collection_permissions: {
                     required: ["none"],
+                    optional: ["technicalAndInteraction"],
                 },
             },
         },
