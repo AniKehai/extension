@@ -29,6 +29,160 @@ let _isTimeAuthority = false;
 let _isMetadataAuthority = false;
 
 /**
+ * Video event listener management for iframe frames
+ * Tracks the current video element and its event listeners
+ */
+let currentVideoElement: HTMLVideoElement | null = null;
+let currentVideoSrc: string | null = null;
+let videoEventCleanup: (() => void) | null = null;
+let timeUpdateThrottleTimer: ReturnType<typeof setTimeout> | null = null;
+const TIME_UPDATE_THROTTLE_MS = 1000; // Max 1 timeupdate per second
+
+/**
+ * Sets up video event listeners for the given video element
+ * Sends TIME_UPDATE on loadedmetadata, play, pause, durationchange, and throttled timeupdate
+ */
+function setupVideoEventListeners(
+    video: HTMLVideoElement,
+    siteKey: string | null,
+): void {
+    // Clean up any existing listeners
+    if (videoEventCleanup) {
+        videoEventCleanup();
+        videoEventCleanup = null;
+    }
+    if (timeUpdateThrottleTimer) {
+        clearTimeout(timeUpdateThrottleTimer);
+        timeUpdateThrottleTimer = null;
+    }
+
+    currentVideoElement = video;
+    currentVideoSrc = video.currentSrc || video.src;
+
+    const sendVideoTimeUpdate = () => {
+        // Use the iframe strategy's getProgressStats which will find this video
+        const iframeStrategy = strategies.find((stg) =>
+            stg.iframe_src.some((src) =>
+                isSubdomainMatch(window.location.hostname, src),
+            ),
+        );
+        if (iframeStrategy) {
+            const stats = iframeStrategy.getProgressStats();
+            sendTimeUpdate(stats);
+            // Also send heartbeat with progress
+            if (siteKey) {
+                sendHeartbeat(
+                    siteKey,
+                    {
+                        title: null,
+                        episode: null,
+                        episodeName: undefined,
+                        coverUrl: "",
+                    },
+                    stats,
+                    false,
+                ).catch((err) =>
+                    logger.warn("sendHeartbeat from video event failed:", err),
+                );
+            }
+        }
+    };
+
+    // Throttled timeupdate handler
+    const handleTimeUpdate = () => {
+        if (timeUpdateThrottleTimer) return;
+        timeUpdateThrottleTimer = setTimeout(() => {
+            timeUpdateThrottleTimer = null;
+            sendVideoTimeUpdate();
+        }, TIME_UPDATE_THROTTLE_MS);
+    };
+
+    const handlePlay = () => {
+        sendVideoTimeUpdate();
+    };
+
+    const handlePause = () => {
+        sendVideoTimeUpdate();
+    };
+
+    const handleLoadedMetadata = () => {
+        // Video metadata loaded - duration is now available
+        sendVideoTimeUpdate();
+    };
+
+    const handleCanPlay = () => {
+        // Video can start playing
+        sendVideoTimeUpdate();
+    };
+
+    const handleDurationChange = () => {
+        // Duration changed (new video loaded via MSE or src change)
+        sendVideoTimeUpdate();
+    };
+
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("play", handlePlay);
+    video.addEventListener("pause", handlePause);
+    video.addEventListener("loadedmetadata", handleLoadedMetadata);
+    video.addEventListener("canplay", handleCanPlay);
+    video.addEventListener("durationchange", handleDurationChange);
+
+    // Store cleanup function
+    videoEventCleanup = () => {
+        video.removeEventListener("timeupdate", handleTimeUpdate);
+        video.removeEventListener("play", handlePlay);
+        video.removeEventListener("pause", handlePause);
+        video.removeEventListener("loadedmetadata", handleLoadedMetadata);
+        video.removeEventListener("canplay", handleCanPlay);
+        video.removeEventListener("durationchange", handleDurationChange);
+        if (timeUpdateThrottleTimer) {
+            clearTimeout(timeUpdateThrottleTimer);
+            timeUpdateThrottleTimer = null;
+        }
+    };
+}
+
+/**
+ * Finds the main video element in the document and sets up event listeners
+ * Re-sets up listeners if video src has changed (episode change)
+ */
+function setupVideoElementListeners(siteKey: string | null): void {
+    // Find the video element - prefer the one that's playing or has valid duration
+    const videos = document.querySelectorAll("video");
+    let bestVideo: HTMLVideoElement | null = null;
+    let maxArea = -1;
+
+    for (const video of videos) {
+        // Check if this is the same video element we're already tracking
+        const isSameElement = video === currentVideoElement;
+        const videoSrc = video.currentSrc || video.src;
+        const srcChanged = isSameElement && videoSrc !== currentVideoSrc;
+
+        // If same element and src hasn't changed, keep existing listeners
+        if (isSameElement && !srcChanged) {
+            return; // Already set up with same src
+        }
+
+        // Prefer playing videos with valid duration
+        if (!video.paused && !video.ended && Number.isFinite(video.duration)) {
+            bestVideo = video;
+            break;
+        }
+
+        const rect = video.getBoundingClientRect();
+        const area = rect.width * rect.height;
+        if (area > maxArea) {
+            maxArea = area;
+            bestVideo = video;
+        }
+    }
+
+    if (bestVideo) {
+        setupVideoEventListeners(bestVideo, siteKey);
+    }
+}
+
+/**
  * Debounced MutationObserver for SPA navigation detection
  */
 let mutationObserver: MutationObserver | null = null;
@@ -236,6 +390,9 @@ async function handleLocationChange() {
         }
 
         sendTimeUpdate(stats);
+
+        // Set up video event listeners for immediate updates on play/pause/loaded
+        setupVideoElementListeners(siteKey);
         return;
     }
 
@@ -413,6 +570,15 @@ export default defineContentScript({
         // Cleanup on unmount
         ctx.onInvalidated(() => {
             cleanupMutationObserver();
+            if (videoEventCleanup) {
+                videoEventCleanup();
+                videoEventCleanup = null;
+            }
+            if (timeUpdateThrottleTimer) {
+                clearTimeout(timeUpdateThrottleTimer);
+                timeUpdateThrottleTimer = null;
+            }
+            currentVideoElement = null;
             if (intervalId) clearInterval(intervalId);
             unwatchInterval();
             unwatchDisabled();
