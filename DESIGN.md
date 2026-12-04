@@ -99,6 +99,7 @@
 ### 3.2 Container
 
 - **Popup width:** 380px (`w-95` = 380px)
+- **Popup height:** 430px (`h-[430px]`)
 - **Max content width:** 350px (`max-w-55` = 350px in tailwind config)
 - **Horizontal padding:** 20px (`px-5`)
 

@@ -19,7 +19,7 @@ export function AppShell({ status }: AppShellProps) {
           : "connecting";
 
     return (
-        <div className="flex min-h-115 flex-col pb-4">
+        <div className="flex h-107.5 flex-col bg-void">
             <Header
                 state={connectionState}
                 view={status.view}
@@ -30,11 +30,11 @@ export function AppShell({ status }: AppShellProps) {
                 }
             />
 
-            <div className="mt-2 px-5">
+            <div className="px-5">
                 <InkDivider />
             </div>
 
-            <div className="relative mt-4 flex flex-col overflow-hidden px-5">
+            <div className="flex-1 min-h-0 px-5 overflow-y-auto overflow-x-hidden">
                 <AnimatePresence mode="wait" initial={false}>
                     {status.view === "home" ? (
                         <motion.div
@@ -43,7 +43,7 @@ export function AppShell({ status }: AppShellProps) {
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: -16 }}
                             transition={{ duration: 0.22, ease: "easeOut" }}
-                            className="flex flex-1 flex-col justify-center pt-2"
+                            className="flex flex-col pt-2"
                         >
                             {status.currentAnime ? (
                                 <NowPlayingCard anime={status.currentAnime} />
@@ -78,6 +78,7 @@ export function AppShell({ status }: AppShellProps) {
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: 16 }}
                             transition={{ duration: 0.22, ease: "easeOut" }}
+                            className="flex flex-col"
                         >
                             <SettingsView status={status} />
                         </motion.div>
@@ -85,7 +86,7 @@ export function AppShell({ status }: AppShellProps) {
                 </AnimatePresence>
             </div>
 
-            <div className="mt-auto pt-6 text-center text-[10.5px] text-muted/70">
+            <div className="shrink-0 px-5 py-4 text-center text-[10.5px] text-muted/70">
                 AniKehai · v{browser.runtime.getManifest().version}
             </div>
         </div>

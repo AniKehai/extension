@@ -172,7 +172,7 @@
         - [x] ~~Opt-in toggle (default `false`, explained)~~
     - [x] ~~**Diagnostics** section:~~
         - [x] ~~Anonymous Usage & Crash Diagnostics opt-out toggle (default `true`)~~
-- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck && bun run build:chrome && bun run build:firefox && bun run build:edge` ✅~~
 
 ---
 

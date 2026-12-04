@@ -25,7 +25,7 @@ export function SettingsView({ status }: SettingsViewProps) {
     const siteStrategies = strategies;
 
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-panel-2/60 px-3.5 py-3">
                 <div className="flex items-center gap-3 min-w-0">
                     {avatarUrl ? (
@@ -387,7 +387,7 @@ function CustomDomainForm({ siteStrategies, onAdd }: CustomDomainFormProps) {
                     className="flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] text-ink focus:outline-none focus:ring-1 focus:ring-cyan/50 appearance-none cursor-pointer"
                     disabled={isAdding}
                 >
-                    <option value="">Select site strategy</option>
+                    <option value="">Select</option>
                     {siteStrategies.map((strategy) => {
                         const key = (
                             strategy as typeof strategy & { key: string }

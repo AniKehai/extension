@@ -102,6 +102,20 @@ export function useExtensionStatus() {
     useEffect(() => {
         refresh();
 
+        // Read initial values from storage
+        activityEnabled.getValue().then(setActivityEnabledState);
+        privacyEnabled.getValue().then(setPrivacyEnabledState);
+        resetActivityTimeout.getValue().then(setResetActivityTimeoutState);
+        checkActivityInterval.getValue().then(setCheckActivityIntervalState);
+        showEpisodeTitle.getValue().then(setShowEpisodeTitleState);
+        showProgressBar.getValue().then(setShowProgressBarState);
+        showSiteName.getValue().then(setShowSiteNameState);
+        showActivityButtons.getValue().then(setShowActivityButtonsState);
+        disabledSites.getValue().then((v) => setDisabledSitesState(v ?? []));
+        customDomains.getValue().then((v) => setCustomDomainsState(v ?? {}));
+        leaderboardOptIn.getValue().then(setLeaderboardOptInState);
+        telemetryEnabled.getValue().then(setTelemetryEnabledState);
+
         const unwatchActivity = activityEnabled.watch((value) => {
             setActivityEnabledState(value);
         });
