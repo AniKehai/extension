@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { browser } from "wxt/browser";
+import {
+    showActivityButtons,
+    showEpisodeTitle,
+    showProgressBar,
+    showSiteName,
+} from "@/domains/customization";
 import { fetchDiscordUser } from "@/domains/discord";
 import { logger } from "@/shared/logger";
+import {
+    activityEnabled,
+    checkActivityInterval,
+    customDomains,
+    disabledSites,
+    leaderboardOptIn,
+    privacyEnabled,
+    resetActivityTimeout,
+    telemetryEnabled,
+} from "@/shared/storage";
 import { captureError, setSentryUser } from "@/utils/sentry";
 import type { AnimeState, ViewName } from "../../../shared/types";
 import {
@@ -13,31 +30,39 @@ import {
     setResetActivityTimeout,
 } from "../lib/runtime-messages";
 
-const POLL_INTERVAL_MS = 3000;
-
 export function useExtensionStatus() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isGatewayReady, setIsGatewayReady] = useState(false);
-    const [activityEnabled, setActivityEnabledState] = useState(true);
-    const [privacyEnabled, setPrivacyEnabledState] = useState(false);
-    const [resetActivityTimeout, setResetActivityTimeoutState] = useState(10);
-    const [checkActivityInterval, setCheckActivityIntervalState] = useState(5);
+    const [activityEnabledState, setActivityEnabledState] = useState(true);
+    const [privacyEnabledState, setPrivacyEnabledState] = useState(false);
+    const [resetActivityTimeoutState, setResetActivityTimeoutState] =
+        useState(10);
+    const [checkActivityIntervalState, setCheckActivityIntervalState] =
+        useState(5);
+    const [showEpisodeTitleState, setShowEpisodeTitleState] = useState(true);
+    const [showProgressBarState, setShowProgressBarState] = useState(true);
+    const [showSiteNameState, setShowSiteNameState] = useState(true);
+    const [showActivityButtonsState, setShowActivityButtonsState] =
+        useState(true);
+    const [disabledSitesState, setDisabledSitesState] = useState<string[]>([]);
+    const [customDomainsState, setCustomDomainsState] = useState<
+        Record<string, string>
+    >({});
+    const [leaderboardOptInState, setLeaderboardOptInState] = useState(false);
+    const [telemetryEnabledState, setTelemetryEnabledState] = useState(true);
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [view, setView] = useState<ViewName>("home");
-    const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    const unwatchRefs = useRef<Array<() => void>>([]);
 
     const refresh = useCallback(async () => {
         try {
             const res = await getStatus();
             setIsAuthenticated(res.hasToken);
             setIsGatewayReady(res.isGatewayReady);
-            setActivityEnabledState(res.activityEnabled ?? true);
-            setPrivacyEnabledState(res.privacyEnabled ?? false);
-            setResetActivityTimeoutState(res.resetActivityTimeout ?? 10);
-            setCheckActivityIntervalState(res.checkActivityInterval ?? 5);
 
             if (res.authError) {
                 setError(res.authError);
@@ -76,9 +101,74 @@ export function useExtensionStatus() {
 
     useEffect(() => {
         refresh();
-        pollRef.current = setInterval(refresh, POLL_INTERVAL_MS);
+
+        const unwatchActivity = activityEnabled.watch((value) => {
+            setActivityEnabledState(value);
+        });
+        unwatchRefs.current.push(unwatchActivity);
+
+        const unwatchPrivacy = privacyEnabled.watch((value) => {
+            setPrivacyEnabledState(value);
+        });
+        unwatchRefs.current.push(unwatchPrivacy);
+
+        const unwatchResetTimeout = resetActivityTimeout.watch((value) => {
+            setResetActivityTimeoutState(value);
+        });
+        unwatchRefs.current.push(unwatchResetTimeout);
+
+        const unwatchCheckInterval = checkActivityInterval.watch((value) => {
+            setCheckActivityIntervalState(value);
+        });
+        unwatchRefs.current.push(unwatchCheckInterval);
+
+        const unwatchShowEpisodeTitle = showEpisodeTitle.watch((value) => {
+            setShowEpisodeTitleState(value);
+        });
+        unwatchRefs.current.push(unwatchShowEpisodeTitle);
+
+        const unwatchShowProgressBar = showProgressBar.watch((value) => {
+            setShowProgressBarState(value);
+        });
+        unwatchRefs.current.push(unwatchShowProgressBar);
+
+        const unwatchShowSiteName = showSiteName.watch((value) => {
+            setShowSiteNameState(value);
+        });
+        unwatchRefs.current.push(unwatchShowSiteName);
+
+        const unwatchShowActivityButtons = showActivityButtons.watch(
+            (value) => {
+                setShowActivityButtonsState(value);
+            },
+        );
+        unwatchRefs.current.push(unwatchShowActivityButtons);
+
+        const unwatchDisabledSites = disabledSites.watch((value) => {
+            setDisabledSitesState(value ?? []);
+        });
+        unwatchRefs.current.push(unwatchDisabledSites);
+
+        const unwatchCustomDomains = customDomains.watch((value) => {
+            setCustomDomainsState(value ?? {});
+        });
+        unwatchRefs.current.push(unwatchCustomDomains);
+
+        const unwatchLeaderboardOptIn = leaderboardOptIn.watch((value) => {
+            setLeaderboardOptInState(value);
+        });
+        unwatchRefs.current.push(unwatchLeaderboardOptIn);
+
+        const unwatchTelemetryEnabled = telemetryEnabled.watch((value) => {
+            setTelemetryEnabledState(value);
+        });
+        unwatchRefs.current.push(unwatchTelemetryEnabled);
+
         return () => {
-            if (pollRef.current) clearInterval(pollRef.current);
+            for (const unwatch of unwatchRefs.current) {
+                unwatch();
+            }
+            unwatchRefs.current = [];
         };
     }, [refresh]);
 
@@ -115,7 +205,7 @@ export function useExtensionStatus() {
 
     const toggleActivity = useCallback(
         async (next: boolean) => {
-            const previous = activityEnabled;
+            const previous = activityEnabledState;
             setActivityEnabledState(next);
             try {
                 await setActivityEnabled(next);
@@ -129,12 +219,12 @@ export function useExtensionStatus() {
                 setActivityEnabledState(previous);
             }
         },
-        [activityEnabled],
+        [activityEnabledState],
     );
 
     const togglePrivacy = useCallback(
         async (next: boolean) => {
-            const previous = privacyEnabled;
+            const previous = privacyEnabledState;
             setPrivacyEnabledState(next);
             try {
                 await setPrivacyEnabled(next);
@@ -148,12 +238,12 @@ export function useExtensionStatus() {
                 setPrivacyEnabledState(previous);
             }
         },
-        [privacyEnabled],
+        [privacyEnabledState],
     );
 
     const updateResetActivityTimeout = useCallback(
         async (next: number) => {
-            const previous = resetActivityTimeout;
+            const previous = resetActivityTimeoutState;
             setResetActivityTimeoutState(next);
             try {
                 await setResetActivityTimeout(next);
@@ -170,12 +260,12 @@ export function useExtensionStatus() {
                 setResetActivityTimeoutState(previous);
             }
         },
-        [resetActivityTimeout],
+        [resetActivityTimeoutState],
     );
 
     const updateCheckActivityInterval = useCallback(
         async (next: number) => {
-            const previous = checkActivityInterval;
+            const previous = checkActivityIntervalState;
             setCheckActivityIntervalState(next);
             try {
                 await setCheckActivityInterval(next);
@@ -192,16 +282,213 @@ export function useExtensionStatus() {
                 setCheckActivityIntervalState(previous);
             }
         },
-        [checkActivityInterval],
+        [checkActivityIntervalState],
+    );
+
+    const toggleShowEpisodeTitle = useCallback(
+        async (next: boolean) => {
+            const previous = showEpisodeTitleState;
+            setShowEpisodeTitleState(next);
+            try {
+                await showEpisodeTitle.setValue(next);
+            } catch (err) {
+                logger.error(
+                    "[popup] failed to update show episode title",
+                    err,
+                );
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_show_episode_title",
+                    site: window.location.hostname,
+                });
+                setShowEpisodeTitleState(previous);
+            }
+        },
+        [showEpisodeTitleState],
+    );
+
+    const toggleShowProgressBar = useCallback(
+        async (next: boolean) => {
+            const previous = showProgressBarState;
+            setShowProgressBarState(next);
+            try {
+                await showProgressBar.setValue(next);
+            } catch (err) {
+                logger.error("[popup] failed to update show progress bar", err);
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_show_progress_bar",
+                    site: window.location.hostname,
+                });
+                setShowProgressBarState(previous);
+            }
+        },
+        [showProgressBarState],
+    );
+
+    const toggleShowSiteName = useCallback(
+        async (next: boolean) => {
+            const previous = showSiteNameState;
+            setShowSiteNameState(next);
+            try {
+                await showSiteName.setValue(next);
+            } catch (err) {
+                logger.error("[popup] failed to update show site name", err);
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_show_site_name",
+                    site: window.location.hostname,
+                });
+                setShowSiteNameState(previous);
+            }
+        },
+        [showSiteNameState],
+    );
+
+    const toggleShowActivityButtons = useCallback(
+        async (next: boolean) => {
+            const previous = showActivityButtonsState;
+            setShowActivityButtonsState(next);
+            try {
+                await showActivityButtons.setValue(next);
+            } catch (err) {
+                logger.error(
+                    "[popup] failed to update show activity buttons",
+                    err,
+                );
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_show_activity_buttons",
+                    site: window.location.hostname,
+                });
+                setShowActivityButtonsState(previous);
+            }
+        },
+        [showActivityButtonsState],
+    );
+
+    const toggleDisabledSite = useCallback(
+        async (siteKey: string) => {
+            const newDisabled = disabledSitesState.includes(siteKey)
+                ? disabledSitesState.filter((s) => s !== siteKey)
+                : [...disabledSitesState, siteKey];
+            setDisabledSitesState(newDisabled);
+            try {
+                await disabledSites.setValue(newDisabled);
+            } catch (err) {
+                logger.error("[popup] failed to update disabled sites", err);
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_disabled_sites",
+                    site: window.location.hostname,
+                });
+                setDisabledSitesState(disabledSitesState);
+            }
+        },
+        [disabledSitesState],
+    );
+
+    const addCustomDomain = useCallback(
+        async (domain: string, siteKey: string) => {
+            const newDomains = { ...customDomainsState, [domain]: siteKey };
+            setCustomDomainsState(newDomains);
+            try {
+                await customDomains.setValue(newDomains);
+                await browser.runtime.sendMessage({
+                    type: "REREGISTER_CUSTOM_DOMAINS",
+                });
+            } catch (err) {
+                logger.error("[popup] failed to add custom domain", err);
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "add_custom_domain",
+                    site: window.location.hostname,
+                });
+                setCustomDomainsState(customDomainsState);
+            }
+        },
+        [customDomainsState],
+    );
+
+    const removeCustomDomain = useCallback(
+        async (domain: string) => {
+            const newDomains = { ...customDomainsState };
+            delete newDomains[domain];
+            setCustomDomainsState(newDomains);
+            try {
+                await customDomains.setValue(newDomains);
+                await browser.runtime.sendMessage({
+                    type: "REREGISTER_CUSTOM_DOMAINS",
+                });
+            } catch (err) {
+                logger.error("[popup] failed to remove custom domain", err);
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "remove_custom_domain",
+                    site: window.location.hostname,
+                });
+                setCustomDomainsState(customDomainsState);
+            }
+        },
+        [customDomainsState],
+    );
+
+    const toggleLeaderboardOptIn = useCallback(
+        async (next: boolean) => {
+            const previous = leaderboardOptInState;
+            setLeaderboardOptInState(next);
+            try {
+                await leaderboardOptIn.setValue(next);
+            } catch (err) {
+                logger.error(
+                    "[popup] failed to update leaderboard opt-in",
+                    err,
+                );
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_leaderboard_opt_in",
+                    site: window.location.hostname,
+                });
+                setLeaderboardOptInState(previous);
+            }
+        },
+        [leaderboardOptInState],
+    );
+
+    const toggleTelemetryEnabled = useCallback(
+        async (next: boolean) => {
+            const previous = telemetryEnabledState;
+            setTelemetryEnabledState(next);
+            try {
+                await telemetryEnabled.setValue(next);
+            } catch (err) {
+                logger.error("[popup] failed to update telemetry enabled", err);
+                captureError(err, {
+                    entrypoint: "popup",
+                    action: "update_telemetry_enabled",
+                    site: window.location.hostname,
+                });
+                setTelemetryEnabledState(previous);
+            }
+        },
+        [telemetryEnabledState],
     );
 
     return {
         isAuthenticated,
         isGatewayReady,
-        activityEnabled,
-        privacyEnabled,
-        resetActivityTimeout,
-        checkActivityInterval,
+        activityEnabled: activityEnabledState,
+        privacyEnabled: privacyEnabledState,
+        resetActivityTimeout: resetActivityTimeoutState,
+        checkActivityInterval: checkActivityIntervalState,
+        showEpisodeTitle: showEpisodeTitleState,
+        showProgressBar: showProgressBarState,
+        showSiteName: showSiteNameState,
+        showActivityButtons: showActivityButtonsState,
+        disabledSites: disabledSitesState,
+        customDomains: customDomainsState,
+        leaderboardOptIn: leaderboardOptInState,
+        telemetryEnabled: telemetryEnabledState,
         currentAnime,
         isBootstrapping,
         isAuthLoading,
@@ -214,6 +501,15 @@ export function useExtensionStatus() {
         togglePrivacy,
         updateResetActivityTimeout,
         updateCheckActivityInterval,
+        toggleShowEpisodeTitle,
+        toggleShowProgressBar,
+        toggleShowSiteName,
+        toggleShowActivityButtons,
+        toggleDisabledSite,
+        addCustomDomain,
+        removeCustomDomain,
+        toggleLeaderboardOptIn,
+        toggleTelemetryEnabled,
     };
 }
 

@@ -154,25 +154,25 @@
 
 ## Micro-Phase 9 — Reactive Popup UI & Expanded Settings
 
-- [ ] Replace 3-second polling in `useExtensionStatus.ts`:
-    - [ ] Use `storage.defineItem(...).watch()` subscriptions for all settings
-    - [ ] Instant reactive updates for toggles, connection badges, Now Playing card
-- [ ] Expand `SettingsView.tsx`:
-    - [ ] **Presence Customization** section:
-        - [ ] Show Episode Title (toggle)
-        - [ ] Show Progress Bar (toggle)
-        - [ ] Show Site Name (toggle)
-        - [ ] Show Activity Buttons (toggle)
-    - [ ] **Site Controls** section:
-        - [ ] Per-site enable/disable toggles (14 built-in sites)
-    - [ ] **Custom Mirror Domains** section:
-        - [ ] Add/remove custom domain → site strategy mappings
-        - [ ] Permission request + dynamic registration feedback
-    - [ ] **Leaderboard** section:
-        - [ ] Opt-in toggle (default `false`, explained)
-    - [ ] **Diagnostics** section:
-        - [ ] Anonymous Usage & Crash Diagnostics opt-out toggle (default `true`)
-- [ ] **Verification Gate:** `bun run lint && bun run typecheck`
+- [x] ~~Replace 3-second polling in `useExtensionStatus.ts`:~~
+    - [x] ~~Use `storage.defineItem(...).watch()` subscriptions for all settings~~
+    - [x] ~~Instant reactive updates for toggles, connection badges, Now Playing card~~
+- [x] ~~Expand `SettingsView.tsx`:~~
+    - [x] ~~**Presence Customization** section:~~
+        - [x] ~~Show Episode Title (toggle)~~
+        - [x] ~~Show Progress Bar (toggle)~~
+        - [x] ~~Show Site Name (toggle)~~
+        - [x] ~~Show Activity Buttons (toggle)~~
+    - [x] ~~**Site Controls** section:~~
+        - [x] ~~Per-site enable/disable toggles (14 built-in sites)~~
+    - [x] ~~**Custom Mirror Domains** section:~~
+        - [x] ~~Add/remove custom domain → site strategy mappings~~
+        - [x] ~~Permission request + dynamic registration feedback~~
+    - [x] ~~**Leaderboard** section:~~
+        - [x] ~~Opt-in toggle (default `false`, explained)~~
+    - [x] ~~**Diagnostics** section:~~
+        - [x] ~~Anonymous Usage & Crash Diagnostics opt-out toggle (default `true`)~~
+- [x] ~~**Verification Gate:** `bun run lint && bun run typecheck` ✅~~
 
 ---
 

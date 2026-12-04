@@ -1,8 +1,11 @@
-import { ExternalLink, Link, LogOut, User } from "lucide-react";
+import { ExternalLink, Link, LogOut, Plus, Trash2, User } from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
+import { strategies } from "@/domains/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { ToggleSwitch } from "./ToggleSwitch";
 
 interface SettingsViewProps {
     status: ExtensionStatus;
@@ -17,6 +20,9 @@ export function SettingsView({ status }: SettingsViewProps) {
         .join("")
         .toUpperCase();
     const username = user?.username ?? "";
+
+    // Get site strategies for site controls
+    const siteStrategies = strategies;
 
     return (
         <div className="flex flex-col gap-3">
@@ -61,6 +67,186 @@ export function SettingsView({ status }: SettingsViewProps) {
                     <LogOut size={12} />
                     Log out
                 </motion.button>
+            </div>
+
+            {/* Presence Customization */}
+            <div className="flex flex-col gap-2">
+                <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                    Presence Customization
+                </p>
+                <div className="flex flex-col gap-2">
+                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
+                        <ToggleSwitch
+                            checked={status.showEpisodeTitle}
+                            onChange={status.toggleShowEpisodeTitle}
+                            label="Show Episode Title"
+                            description="Display episode number and title in presence"
+                        />
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
+                        <ToggleSwitch
+                            checked={status.showProgressBar}
+                            onChange={status.toggleShowProgressBar}
+                            label="Show Progress Bar"
+                            description="Display timestamps and progress bar on Discord"
+                        />
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
+                        <ToggleSwitch
+                            checked={status.showSiteName}
+                            onChange={status.toggleShowSiteName}
+                            label="Show Site Name"
+                            description="Display the streaming site name in presence"
+                        />
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
+                        <ToggleSwitch
+                            checked={status.showActivityButtons}
+                            onChange={status.toggleShowActivityButtons}
+                            label="Show Activity Buttons"
+                            description="Add Watch Together/Join buttons to presence (max 2)"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Site Controls */}
+            <div className="flex flex-col gap-2">
+                <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                    Site Controls
+                </p>
+                <div className="flex flex-col gap-2">
+                    {siteStrategies.map((strategy) => {
+                        const key = (
+                            strategy as typeof strategy & { key: string }
+                        ).key;
+                        const displayName =
+                            strategy.displayName ??
+                            key
+                                .split("-")
+                                .map(
+                                    (part) =>
+                                        part.charAt(0).toUpperCase() +
+                                        part.slice(1),
+                                )
+                                .join(" ");
+                        const isDisabled = status.disabledSites.includes(key);
+
+                        return (
+                            <div
+                                key={key}
+                                className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2"
+                            >
+                                <ToggleSwitch
+                                    checked={!isDisabled}
+                                    onChange={() =>
+                                        status.toggleDisabledSite(key)
+                                    }
+                                    label={displayName}
+                                    description={
+                                        isDisabled
+                                            ? "Disabled — presence won't update on this site"
+                                            : "Enabled — presence will update when watching"
+                                    }
+                                />
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Custom Mirror Domains */}
+            <div className="flex flex-col gap-2">
+                <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                    Custom Mirror Domains
+                </p>
+                <div className="flex flex-col gap-2">
+                    {Object.entries(status.customDomains).map(
+                        ([domain, siteKey]) => {
+                            const strategy = siteStrategies.find(
+                                (s) =>
+                                    (s as typeof s & { key: string }).key ===
+                                    siteKey,
+                            );
+                            const displayName = strategy
+                                ? (strategy.displayName ??
+                                  siteKey
+                                      .split("-")
+                                      .map(
+                                          (part) =>
+                                              part.charAt(0).toUpperCase() +
+                                              part.slice(1),
+                                      )
+                                      .join(" "))
+                                : siteKey;
+
+                            return (
+                                <div
+                                    key={domain}
+                                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2"
+                                >
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                        <span className="text-[12.5px] font-mono text-cyan truncate">
+                                            {domain}
+                                        </span>
+                                        <span className="text-[11px] text-muted">
+                                            → {displayName}
+                                        </span>
+                                    </div>
+                                    <motion.button
+                                        type="button"
+                                        whileTap={{ scale: 0.9 }}
+                                        onClick={() =>
+                                            status.removeCustomDomain(domain)
+                                        }
+                                        className="h-6 w-6 flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 transition-colors hover:bg-red-500/20 shrink-0"
+                                        aria-label={`Remove ${domain}`}
+                                    >
+                                        <Trash2 size={12} />
+                                    </motion.button>
+                                </div>
+                            );
+                        },
+                    )}
+                    <CustomDomainForm
+                        siteStrategies={siteStrategies}
+                        onAdd={status.addCustomDomain}
+                    />
+                </div>
+            </div>
+
+            {/* Leaderboard */}
+            <div className="flex flex-col gap-2">
+                <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                    Leaderboard
+                </p>
+                <div className="flex flex-col gap-2">
+                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
+                        <ToggleSwitch
+                            checked={status.leaderboardOptIn}
+                            onChange={status.toggleLeaderboardOptIn}
+                            label="Opt into Weekly Leaderboard"
+                            description="Share anonymized watch time to compete on the community leaderboard (requires AniKehai Discord server membership)"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Diagnostics */}
+            <div className="flex flex-col gap-2">
+                <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                    Diagnostics
+                </p>
+                <div className="flex flex-col gap-2">
+                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
+                        <ToggleSwitch
+                            checked={status.telemetryEnabled}
+                            onChange={status.toggleTelemetryEnabled}
+                            label="Anonymous Usage & Crash Diagnostics"
+                            description="Send anonymous usage stats and error reports to improve AniKehai (no personal data, no Discord info, no URLs)"
+                        />
+                    </div>
+                </div>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -140,5 +326,105 @@ export function SettingsView({ status }: SettingsViewProps) {
                 <ExternalLink size={13} className="text-muted" />
             </a>
         </div>
+    );
+}
+
+interface CustomDomainFormProps {
+    siteStrategies: (typeof strategies)[number][];
+    onAdd: (domain: string, siteKey: string) => Promise<void>;
+}
+
+function CustomDomainForm({ siteStrategies, onAdd }: CustomDomainFormProps) {
+    const [domain, setDomain] = useState("");
+    const [siteKey, setSiteKey] = useState("");
+    const [isAdding, setIsAdding] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!domain.trim() || !siteKey) return;
+
+        const cleanDomain = domain.trim().toLowerCase();
+
+        // Basic domain validation
+        const domainRegex =
+            /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+        if (!domainRegex.test(cleanDomain)) {
+            setError("Please enter a valid domain (e.g., myanime.example.com)");
+            return;
+        }
+
+        setIsAdding(true);
+        setError(null);
+        try {
+            await onAdd(cleanDomain, siteKey);
+            setDomain("");
+            setSiteKey("");
+        } catch (_err) {
+            setError("Failed to add custom domain. Check permissions.");
+        } finally {
+            setIsAdding(false);
+        }
+    };
+
+    return (
+        <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2"
+        >
+            <div className="flex items-center gap-2">
+                <input
+                    type="text"
+                    value={domain}
+                    onChange={(e) => setDomain(e.target.value)}
+                    placeholder="custom.domain.com"
+                    className="flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:ring-1 focus:ring-cyan/50"
+                    disabled={isAdding}
+                />
+                <select
+                    value={siteKey}
+                    onChange={(e) => setSiteKey(e.target.value)}
+                    className="flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] text-ink focus:outline-none focus:ring-1 focus:ring-cyan/50 appearance-none cursor-pointer"
+                    disabled={isAdding}
+                >
+                    <option value="">Select site strategy</option>
+                    {siteStrategies.map((strategy) => {
+                        const key = (
+                            strategy as typeof strategy & { key: string }
+                        ).key;
+                        const displayName =
+                            strategy.displayName ??
+                            key
+                                .split("-")
+                                .map(
+                                    (part) =>
+                                        part.charAt(0).toUpperCase() +
+                                        part.slice(1),
+                                )
+                                .join(" ");
+                        return (
+                            <option key={key} value={key}>
+                                {displayName}
+                            </option>
+                        );
+                    })}
+                </select>
+                <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.95 }}
+                    disabled={isAdding || !domain.trim() || !siteKey}
+                    className="h-8 w-8 flex items-center justify-center rounded-lg border border-cyan/60 bg-cyan/20 text-cyan transition-colors hover:bg-cyan/30 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    aria-label="Add custom domain"
+                >
+                    <Plus size={16} />
+                </motion.button>
+            </div>
+            {error && (
+                <p className="text-[11px] text-red-500 flex items-center gap-1.5">
+                    <span className="shrink-0">⚠</span>
+                    {error}
+                </p>
+            )}
+        </form>
     );
 }
