@@ -1,6 +1,7 @@
 export { activityEnabled } from "./activityEnabled";
 export { authError } from "./authError";
 export { checkActivityInterval } from "./checkActivityInterval";
+export { currentAnimeState } from "./currentAnime";
 export { customDomains } from "./customDomains";
 export { disabledSites } from "./disabledSites";
 export { discordToken } from "./discordToken";

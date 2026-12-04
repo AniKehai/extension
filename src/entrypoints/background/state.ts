@@ -1,4 +1,3 @@
-import { resolveCoverUrl } from "@/domains/anilist";
 import { DiscordGateway } from "@/domains/discord";
 import {
     clearAnimeState,
@@ -7,8 +6,6 @@ import {
     getActivityPayload,
     getRawState,
     hasActiveSession,
-    updateAnimeMetadata,
-    updateProgressStats,
 } from "@/domains/playback";
 import {
     CHECK_ACTIVITY_INTERVAL,
@@ -152,53 +149,13 @@ export async function reinjectContentScripts(): Promise<void> {
 }
 
 /**
- * Handles INFO_UPDATE and TIME_UPDATE messages from content scripts
- * Updates playback state and evaluates if Discord presence should be updated
- */
-export function handleInfoUpdate(message: RuntimeMessage): boolean {
-    if (message.type === "INFO_UPDATE") {
-        // Update metadata in playback domain
-        updateAnimeMetadata({
-            title: message.title,
-            episode: message.episode,
-            episodeName: message.episodeName ?? undefined,
-            coverUrl: message.coverUrl ?? "",
-            siteKey: message.siteKey,
-            tabId: message.tabId,
-        });
-
-        // Use site cover if available, otherwise trigger AniList fallback
-        const siteCoverUrl = message.coverUrl ?? "";
-        if (!siteCoverUrl && message.title) {
-            // Trigger async AniList fallback
-            resolveCoverUrl("", message.title).then((fallbackCover) => {
-                const currentState = getRawState();
-                if (fallbackCover && currentState.title === message.title) {
-                    updateAnimeMetadata({ coverUrl: fallbackCover });
-                    // Re-evaluate presence with new cover
-                    publishPresence("cover-fallback");
-                }
-            });
-        }
-    } else if (message.type === "TIME_UPDATE") {
-        updateProgressStats({
-            currentMs: message.currentMs,
-            durationMs: message.durationMs,
-            isPaused: message.isPaused,
-        });
-    } else {
-        return false;
-    }
-    return true;
-}
-
-/**
  * Evaluates if Discord presence should be updated and publishes if needed
+ * Handles FULL_UPDATE from content script (new simplified flow)
  */
 export async function shouldUpdatePresence(
     message: RuntimeMessage,
 ): Promise<boolean> {
-    if (message.type !== "INFO_UPDATE" && message.type !== "TIME_UPDATE") {
+    if (message.type !== "FULL_UPDATE") {
         return false;
     }
 
@@ -209,9 +166,8 @@ export async function shouldUpdatePresence(
 
     resetActivityTimeout();
 
-    const { shouldUpdate, newEstimatedStart } = evaluateDiscordUpdate(
-        message.type,
-    );
+    const { shouldUpdate, newEstimatedStart } =
+        evaluateDiscordUpdate("FULL_UPDATE");
     if (!shouldUpdate) return false;
 
     commitBroadcast(newEstimatedStart);

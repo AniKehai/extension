@@ -1,5 +1,4 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
-import { hydrateLeaseState } from "@/domains/playback";
 import { logger } from "@/shared/logger";
 import { captureError, initSentry } from "@/utils/sentry";
 import { initLastSeenVersion, setupLifecycleListeners } from "./lifecycle";
@@ -29,9 +28,6 @@ export default defineBackground(async () => {
 
     // Initialize last seen version for update detection
     await initLastSeenVersion();
-
-    // Hydrate lease state from storage.session (survives MV3 worker restart)
-    await hydrateLeaseState();
 
     // Connect to Discord Gateway
     gateway.connect();

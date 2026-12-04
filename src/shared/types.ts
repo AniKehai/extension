@@ -30,39 +30,12 @@ export type RuntimeMessage =
     | { type: "FETCH_DISCORD_USER" }
     | { type: "REINJECT_CONTENT_SCRIPTS" }
     | {
-          type: "INFO_UPDATE";
-          title: string;
-          episode: string;
-          episodeName?: string | null;
-          coverUrl: string | null;
-          siteKey?: string;
-          tabId?: number;
-      }
-    | {
-          type: "TIME_UPDATE";
-          currentMs: number;
-          durationMs: number;
-          isPaused: boolean;
-          siteKey?: string;
-          tabId?: number;
-      }
-    | {
-          type: "HEARTBEAT";
+          type: "FULL_UPDATE";
           siteKey: string;
-          isPlaying: boolean;
-          isAudible: boolean;
-          isFocusedWindow: boolean;
-          isPip: boolean;
-          title?: string | null;
-          episode?: string | null;
-          episodeName?: string | null;
-          coverUrl?: string;
-          currentMs: number;
-          durationMs: number;
-          isPaused: boolean;
-      }
-    | {
-          type: "UNREGISTER_TAB";
+          metadata: AnimeMetadata;
+          progress: ProgressStats;
+          isMainFrame: boolean;
+          isVideoFrame: boolean;
       };
 
 export interface AnimeMetadata {

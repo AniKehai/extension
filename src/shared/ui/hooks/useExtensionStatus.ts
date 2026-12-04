@@ -11,6 +11,7 @@ import { logger } from "@/shared/logger";
 import {
     activityEnabled,
     checkActivityInterval,
+    currentAnimeState,
     customDomains,
     disabledSites,
     leaderboardOptIn,
@@ -71,21 +72,6 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-            }
-
-            const anime = res.currentAnime;
-            if (anime?.title) {
-                setCurrentAnime({
-                    title: anime.title,
-                    episode: anime.episode,
-                    episodeName: anime.episodeName,
-                    coverUrl: anime.coverUrl,
-                    isPaused: !!anime.isPaused,
-                    currentMs: anime.currentMs,
-                    durationMs: anime.durationMs,
-                });
-            } else {
-                setCurrentAnime(null);
             }
         } catch (err) {
             logger.error("[popup] failed to read status", err);
@@ -177,6 +163,15 @@ export function useExtensionStatus() {
             setTelemetryEnabledState(value);
         });
         unwatchRefs.current.push(unwatchTelemetryEnabled);
+
+        // Watch current anime state from background (reactive, no polling)
+        const unwatchCurrentAnime = currentAnimeState.watch((anime) => {
+            setCurrentAnime(anime);
+        });
+        unwatchRefs.current.push(unwatchCurrentAnime);
+
+        // Read initial current anime state
+        currentAnimeState.getValue().then(setCurrentAnime);
 
         return () => {
             for (const unwatch of unwatchRefs.current) {

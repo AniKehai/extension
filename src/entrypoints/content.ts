@@ -9,7 +9,7 @@ import {
     sanitizeString,
 } from "@/shared/sanitize";
 import { checkActivityInterval, disabledSites } from "@/shared/storage";
-import type { ProgressStats } from "@/shared/types";
+import type { AnimeMetadata, ProgressStats } from "@/shared/types";
 import { captureError, initSentry } from "@/utils/sentry";
 
 const isMatch = (host: string, d: string) => host === d;
@@ -18,15 +18,9 @@ const isSubdomainMatch = (host: string, d: string) =>
 
 const KAA_EPISODE_PATH_REGEX = /\/ep-(\d+(?:\.\d+)?)/;
 
-let hasSentValidInfoUpdate = false;
+let hasSentValidUpdate = false;
 const GRACE_PERIOD_MS = 30_000;
 const pageLoadTime = Date.now();
-
-const coordinationChannel = new BroadcastChannel(
-    "anikehai-presence-coordination",
-);
-let _isTimeAuthority = false;
-let _isMetadataAuthority = false;
 
 /**
  * Video event listener management for iframe frames
@@ -39,12 +33,102 @@ let timeUpdateThrottleTimer: ReturnType<typeof setTimeout> | null = null;
 const TIME_UPDATE_THROTTLE_MS = 1000; // Max 1 timeupdate per second
 
 /**
+ * Last sent state for change detection
+ */
+let lastSentMetadata: AnimeMetadata = {
+    title: null,
+    episode: null,
+    episodeName: undefined,
+    coverUrl: null,
+};
+let lastSentProgress: ProgressStats = {
+    currentMs: 0,
+    durationMs: 0,
+    isPaused: true,
+};
+
+/**
+ * Checks if metadata has changed since last send
+ */
+function hasMetadataChanged(metadata: AnimeMetadata): boolean {
+    return (
+        metadata.title !== lastSentMetadata.title ||
+        metadata.episode !== lastSentMetadata.episode ||
+        metadata.episodeName !== lastSentMetadata.episodeName ||
+        metadata.coverUrl !== lastSentMetadata.coverUrl
+    );
+}
+
+/**
+ * Checks if progress has changed significantly since last send
+ * Always sends on play/pause change, or if time drifted > 2s while playing,
+ * or if duration changed (new video loaded)
+ */
+function hasProgressChanged(progress: ProgressStats): boolean {
+    // Always send on play/pause state change
+    if (progress.isPaused !== lastSentProgress.isPaused) {
+        return true;
+    }
+
+    // If playing, send if time drifted more than 2 seconds
+    if (!progress.isPaused && (progress.durationMs ?? 0) > 0) {
+        const timeDrift = Math.abs(
+            (progress.currentMs ?? 0) - (lastSentProgress.currentMs ?? 0),
+        );
+        if (timeDrift > 2000) {
+            return true;
+        }
+    }
+
+    // Send if duration changed significantly (new video loaded)
+    if (
+        Math.abs(
+            (progress.durationMs ?? 0) - (lastSentProgress.durationMs ?? 0),
+        ) > 1000
+    ) {
+        return true;
+    }
+
+    return false;
+}
+
+/**
+ * Sends a full update to background with both metadata and progress
+ */
+function sendFullUpdate(
+    siteKey: string,
+    metadata: AnimeMetadata,
+    progress: ProgressStats,
+    isMainFrame: boolean,
+    isVideoFrame: boolean,
+): void {
+    browser.runtime
+        .sendMessage({
+            type: "FULL_UPDATE",
+            siteKey,
+            metadata,
+            progress,
+            isMainFrame,
+            isVideoFrame,
+        })
+        .catch((err) => logger.warn("sendFullUpdate failed:", err));
+
+    // Update last sent values
+    lastSentMetadata = { ...metadata };
+    lastSentProgress = { ...progress };
+    hasSentValidUpdate = true;
+}
+
+/**
  * Sets up video event listeners for the given video element
- * Sends TIME_UPDATE on loadedmetadata, play, pause, durationchange, and throttled timeupdate
+ * Sends FULL_UPDATE on loadedmetadata, play, pause, durationchange, and throttled timeupdate
  */
 function setupVideoEventListeners(
     video: HTMLVideoElement,
     siteKey: string | null,
+    metadata: AnimeMetadata,
+    isMainFrame: boolean,
+    isVideoFrame: boolean,
 ): void {
     // Clean up any existing listeners
     if (videoEventCleanup) {
@@ -59,65 +143,57 @@ function setupVideoEventListeners(
     currentVideoElement = video;
     currentVideoSrc = video.currentSrc || video.src;
 
-    const sendVideoTimeUpdate = () => {
+    const sendVideoUpdate = () => {
         // Use the iframe strategy's getProgressStats which will find this video
         const iframeStrategy = strategies.find((stg) =>
             stg.iframe_src.some((src) =>
                 isSubdomainMatch(window.location.hostname, src),
             ),
         );
-        if (iframeStrategy) {
+        if (iframeStrategy && siteKey) {
             const stats = iframeStrategy.getProgressStats();
-            sendTimeUpdate(stats);
-            // Also send heartbeat with progress
-            if (siteKey) {
-                sendHeartbeat(
+            if (hasProgressChanged(stats)) {
+                sendFullUpdate(
                     siteKey,
-                    {
-                        title: null,
-                        episode: null,
-                        episodeName: undefined,
-                        coverUrl: "",
-                    },
+                    metadata,
                     stats,
-                    false,
-                ).catch((err) =>
-                    logger.warn("sendHeartbeat from video event failed:", err),
+                    isMainFrame,
+                    isVideoFrame,
                 );
             }
         }
     };
 
-    // Throttled timeupdate handler
+    // Throttled timeupdate handler - only sends if progress changed significantly
     const handleTimeUpdate = () => {
         if (timeUpdateThrottleTimer) return;
         timeUpdateThrottleTimer = setTimeout(() => {
             timeUpdateThrottleTimer = null;
-            sendVideoTimeUpdate();
+            sendVideoUpdate();
         }, TIME_UPDATE_THROTTLE_MS);
     };
 
     const handlePlay = () => {
-        sendVideoTimeUpdate();
+        sendVideoUpdate();
     };
 
     const handlePause = () => {
-        sendVideoTimeUpdate();
+        sendVideoUpdate();
     };
 
     const handleLoadedMetadata = () => {
         // Video metadata loaded - duration is now available
-        sendVideoTimeUpdate();
+        sendVideoUpdate();
     };
 
     const handleCanPlay = () => {
         // Video can start playing
-        sendVideoTimeUpdate();
+        sendVideoUpdate();
     };
 
     const handleDurationChange = () => {
         // Duration changed (new video loaded via MSE or src change)
-        sendVideoTimeUpdate();
+        sendVideoUpdate();
     };
 
     video.addEventListener("timeupdate", handleTimeUpdate);
@@ -146,7 +222,12 @@ function setupVideoEventListeners(
  * Finds the main video element in the document and sets up event listeners
  * Re-sets up listeners if video src has changed (episode change)
  */
-function setupVideoElementListeners(siteKey: string | null): void {
+function setupVideoElementListeners(
+    siteKey: string | null,
+    metadata: AnimeMetadata,
+    isMainFrame: boolean,
+    isVideoFrame: boolean,
+): void {
     // Find the video element - prefer the one that's playing or has valid duration
     const videos = document.querySelectorAll("video");
     let bestVideo: HTMLVideoElement | null = null;
@@ -178,7 +259,13 @@ function setupVideoElementListeners(siteKey: string | null): void {
     }
 
     if (bestVideo) {
-        setupVideoEventListeners(bestVideo, siteKey);
+        setupVideoEventListeners(
+            bestVideo,
+            siteKey,
+            metadata,
+            isMainFrame,
+            isVideoFrame,
+        );
     }
 }
 
@@ -195,7 +282,6 @@ function setupMutationObserver() {
     mutationObserver = new MutationObserver(() => {
         if (mutationDebounceTimer) clearTimeout(mutationDebounceTimer);
         mutationDebounceTimer = setTimeout(() => {
-            // Trigger a re-check by sending a location change event
             handleLocationChange();
         }, MUTATION_DEBOUNCE_MS);
     });
@@ -257,64 +343,116 @@ function findSiteKey(host: string): string | null {
 }
 
 /**
- * Checks if the current window is focused
+ * Scrapes metadata and progress, sends FULL_UPDATE if changed
  */
-function isWindowFocused(): boolean {
-    return document.hasFocus();
-}
-
-/**
- * Checks if the video is in Picture-in-Picture mode
- */
-function isInPiPMode(): boolean {
-    // Check if any video element is in PiP mode
-    const videos = document.querySelectorAll("video");
-    for (const video of videos) {
-        if (video === document.pictureInPictureElement) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/**
- * Sends a heartbeat to the background for lease management
- */
-async function sendHeartbeat(
-    siteKey: string,
-    metadata: {
-        title: string | null;
-        episode: string | null;
-        episodeName: string | null | undefined;
-        coverUrl: string;
-    },
-    progress: ProgressStats,
+async function scrapeAndSend(
+    metaStrategy: (typeof strategies)[0] | null,
+    iframeStrategy: (typeof strategies)[0] | null,
+    siteKey: string | null,
     isMainFrame: boolean,
-) {
-    // Note: In content scripts, we don't have direct access to tabId
-    // The background will use sender.tab.id from the message
+    isVideoFrame: boolean,
+    inGracePeriod: boolean,
+): Promise<void> {
+    if (!siteKey) return;
 
-    const currentMs = progress.currentMs ?? 0;
-    const durationMs = progress.durationMs ?? 0;
-    const isPaused = progress.isPaused ?? false;
+    const metadata: AnimeMetadata = {
+        title: null,
+        episode: null,
+        episodeName: undefined,
+        coverUrl: null,
+    };
+    const progress: ProgressStats = {
+        currentMs: 0,
+        durationMs: 0,
+        isPaused: true,
+    };
 
-    browser.runtime
-        .sendMessage({
-            type: "HEARTBEAT",
+    if (isMainFrame && metaStrategy) {
+        const meta = metaStrategy.getAnimeMetadata();
+        metadata.title = sanitizeString(meta.title, MAX_TITLE_LENGTH);
+        metadata.episode = sanitizeString(meta.episode, MAX_EPISODE_LENGTH);
+        metadata.episodeName = sanitizeString(
+            meta.episodeName,
+            MAX_EPISODE_NAME_LENGTH,
+        );
+        metadata.coverUrl = sanitizeCoverUrl(meta.coverUrl);
+    }
+
+    if (isVideoFrame && iframeStrategy) {
+        const stats = iframeStrategy.getProgressStats();
+        progress.currentMs = stats.currentMs ?? 0;
+        progress.durationMs = stats.durationMs ?? 0;
+        progress.isPaused = stats.isPaused ?? true;
+    } else if (
+        isMainFrame &&
+        metaStrategy &&
+        metaStrategy.iframe_src.length === 0
+    ) {
+        // Main frame with no iframe - get progress from main frame
+        const stats = metaStrategy.getProgressStats();
+        progress.currentMs = stats.currentMs ?? 0;
+        progress.durationMs = stats.durationMs ?? 0;
+        progress.isPaused = stats.isPaused ?? true;
+    }
+
+    const hasValidMetadata = metadata.title && metadata.episode;
+
+    // Handle no valid metadata (stopped/navigated away)
+    if (!hasValidMetadata) {
+        if (inGracePeriod) {
+            logger.log("[kaa] Grace period: skipping STOPPED");
+            return;
+        }
+        if (hasSentValidUpdate) {
+            // Send STOPPED by sending empty metadata
+            browser.runtime
+                .sendMessage({
+                    type: "FULL_UPDATE",
+                    siteKey,
+                    metadata: {
+                        title: null,
+                        episode: null,
+                        episodeName: undefined,
+                        coverUrl: null,
+                    },
+                    progress: {
+                        currentMs: 0,
+                        durationMs: 0,
+                        isPaused: true,
+                    },
+                    isMainFrame,
+                    isVideoFrame,
+                })
+                .catch((err) => logger.warn("sendFullUpdate failed:", err));
+            hasSentValidUpdate = false;
+            lastSentMetadata = {
+                title: null,
+                episode: null,
+                episodeName: undefined,
+                coverUrl: null,
+            };
+            lastSentProgress = { currentMs: 0, durationMs: 0, isPaused: true };
+        }
+        return;
+    }
+
+    // Check if anything changed
+    const metadataChanged = hasMetadataChanged(metadata);
+    const progressChanged = hasProgressChanged(progress);
+
+    if (metadataChanged || progressChanged || !hasSentValidUpdate) {
+        sendFullUpdate(siteKey, metadata, progress, isMainFrame, isVideoFrame);
+    }
+
+    // Set up video event listeners for iframe frames
+    if (isVideoFrame) {
+        setupVideoElementListeners(
             siteKey,
-            isPlaying: !isPaused,
-            isAudible: !isPaused && durationMs > 0,
-            isFocusedWindow: isWindowFocused() && isMainFrame,
-            isPip: isInPiPMode(),
-            title: metadata.title,
-            episode: metadata.episode,
-            episodeName: metadata.episodeName,
-            coverUrl: metadata.coverUrl,
-            currentMs,
-            durationMs,
-            isPaused,
-        })
-        .catch((err) => logger.warn("sendHeartbeat failed:", err));
+            metadata,
+            isMainFrame,
+            isVideoFrame,
+        );
+    }
 }
 
 async function handleLocationChange() {
@@ -330,13 +468,15 @@ async function handleLocationChange() {
     }
 
     // Find strategies
-    const metaStrategy = strategies.find((stg) =>
-        stg.domains.some((domain) => isMatch(host, domain)),
-    );
+    const metaStrategy =
+        strategies.find((stg) =>
+            stg.domains.some((domain) => isMatch(host, domain)),
+        ) ?? null;
 
-    const iframeStrategy = strategies.find((stg) =>
-        stg.iframe_src.some((src) => isSubdomainMatch(host, src)),
-    );
+    const iframeStrategy =
+        strategies.find((stg) =>
+            stg.iframe_src.some((src) => isSubdomainMatch(host, src)),
+        ) ?? null;
 
     // If no strategy matches, do nothing
     if (!metaStrategy && !iframeStrategy) return;
@@ -345,12 +485,6 @@ async function handleLocationChange() {
     const isIframe = window !== window.top;
     const isMainFrame: boolean = !isIframe && !!metaStrategy;
     const isVideoFrame: boolean = isIframe && !!iframeStrategy;
-
-    if (isVideoFrame) {
-        _isTimeAuthority = true;
-    } else if (isMainFrame) {
-        _isMetadataAuthority = true;
-    }
 
     // Handle Kaa.lt grace period
     const isKaaLtEpisodePage =
@@ -370,138 +504,15 @@ async function handleLocationChange() {
     // Determine site key
     const siteKey = findSiteKey(host);
 
-    // If video frame, just send time updates + heartbeat
-    if (iframeStrategy) {
-        const stats = iframeStrategy.getProgressStats();
-
-        // Send heartbeat FIRST to register with lease manager
-        if (siteKey) {
-            await sendHeartbeat(
-                siteKey,
-                {
-                    title: null,
-                    episode: null,
-                    episodeName: undefined,
-                    coverUrl: "",
-                },
-                stats,
-                false,
-            );
-        }
-
-        sendTimeUpdate(stats);
-
-        // Set up video event listeners for immediate updates on play/pause/loaded
-        setupVideoElementListeners(siteKey);
-        return;
-    }
-
-    // Main frame: send metadata + time updates if no iframe
-    if (isMainFrame && metaStrategy) {
-        await sendMetadataUpdate(metaStrategy, inGracePeriod, siteKey);
-    }
-}
-
-function sendTimeUpdate(stats: {
-    currentMs: number | null | undefined;
-    durationMs: number | null | undefined;
-    isPaused: boolean | null | undefined;
-}) {
-    browser.runtime
-        .sendMessage({
-            type: "TIME_UPDATE",
-            currentMs: stats.currentMs ?? 0,
-            durationMs: stats.durationMs ?? 0,
-            isPaused: stats.isPaused ?? true,
-        })
-        .catch((err) => logger.warn("sendMessage failed:", err));
-
-    coordinationChannel.postMessage({ type: "TIME_UPDATE_SENT" });
-}
-
-async function sendMetadataUpdate(
-    metaStrategy: (typeof strategies)[0],
-    inGracePeriod: boolean,
-    siteKey: string | null,
-) {
-    const meta = metaStrategy.getAnimeMetadata();
-
-    const title = sanitizeString(meta.title, MAX_TITLE_LENGTH);
-    const episode = sanitizeString(meta.episode, MAX_EPISODE_LENGTH);
-    const episodeName = sanitizeString(
-        meta.episodeName,
-        MAX_EPISODE_NAME_LENGTH,
+    // Scrape and send update
+    await scrapeAndSend(
+        metaStrategy,
+        iframeStrategy,
+        siteKey,
+        isMainFrame,
+        isVideoFrame,
+        inGracePeriod,
     );
-    const coverUrl = sanitizeCoverUrl(meta.coverUrl);
-
-    const hasValidMetadata = title && episode;
-
-    if (!hasValidMetadata) {
-        if (inGracePeriod) {
-            logger.log("[kaa] Grace period: skipping STOPPED");
-            return;
-        }
-        if (hasSentValidInfoUpdate) {
-            browser.runtime
-                .sendMessage({ type: "STOPPED" })
-                .catch((err) => logger.warn("sendMessage failed:", err));
-        }
-        return;
-    }
-
-    hasSentValidInfoUpdate = true;
-
-    // Send heartbeat FIRST to register with lease manager
-    if (siteKey) {
-        await sendHeartbeat(
-            siteKey,
-            {
-                title,
-                episode,
-                episodeName: episodeName || null,
-                coverUrl,
-            },
-            {
-                currentMs: 0,
-                durationMs: 0,
-                isPaused: false,
-            },
-            true,
-        );
-    }
-
-    browser.runtime
-        .sendMessage({
-            type: "INFO_UPDATE",
-            title,
-            episode,
-            episodeName: episodeName || null,
-            coverUrl,
-        })
-        .catch((err) => logger.warn("sendMessage failed:", err));
-
-    coordinationChannel.postMessage({ type: "INFO_UPDATE_SENT" });
-
-    // If no iframe sources, also send time updates from main frame
-    if (metaStrategy.iframe_src.length === 0) {
-        const stats = metaStrategy.getProgressStats();
-        sendTimeUpdate(stats);
-
-        // Also send heartbeat with progress
-        if (siteKey) {
-            await sendHeartbeat(
-                siteKey,
-                {
-                    title,
-                    episode,
-                    episodeName: episodeName || null,
-                    coverUrl,
-                },
-                stats,
-                true,
-            );
-        }
-    }
 }
 
 export default defineContentScript({
@@ -542,14 +553,18 @@ export default defineContentScript({
         // Initial location handling
         await handleLocationChange();
 
-        // Set up interval for periodic updates (using reactive interval)
+        // Set up interval for periodic updates (fallback - much less frequent)
         let intervalId: ReturnType<typeof setInterval> | null = null;
 
         const startInterval = () => {
             if (intervalId) clearInterval(intervalId);
-            intervalId = setInterval(() => {
-                handleLocationChange();
-            }, currentCheckInterval * 1000);
+            // Use longer interval as fallback (30s) since we have event-driven updates
+            intervalId = setInterval(
+                () => {
+                    handleLocationChange();
+                },
+                Math.max(currentCheckInterval * 1000, 30_000),
+            );
         };
 
         startInterval();
@@ -582,22 +597,6 @@ export default defineContentScript({
             if (intervalId) clearInterval(intervalId);
             unwatchInterval();
             unwatchDisabled();
-            coordinationChannel.close();
-
-            // Unregister this tab from lease manager
-            browser.runtime
-                .sendMessage({ type: "UNREGISTER_TAB" })
-                .catch(() => {}); // Ignore errors on unload
         });
-
-        // Handle BroadcastChannel messages for coordination
-        coordinationChannel.onmessage = (event) => {
-            const message = event.data as { type: string };
-            if (message.type === "INFO_UPDATE_SENT") {
-                _isMetadataAuthority = false;
-            } else if (message.type === "TIME_UPDATE_SENT") {
-                _isTimeAuthority = false;
-            }
-        };
     },
 });

@@ -80,7 +80,31 @@ export function clearAnimeState(): void {
 }
 
 /**
- * Updates anime metadata (title, episode, cover, site)
+ * Updates both anime metadata and progress stats in one call
+ * This is the primary update function for the new simplified flow
+ */
+export function updateAnimeState(update: {
+    title: string | null;
+    episode: string | null;
+    episodeName: string | undefined;
+    coverUrl: string | null;
+    siteKey: string | null;
+    currentMs: number;
+    durationMs: number;
+    isPaused: boolean;
+}): void {
+    currentAnimeState.title = update.title;
+    currentAnimeState.episode = update.episode;
+    currentAnimeState.episodeName = update.episodeName;
+    currentAnimeState.coverUrl = update.coverUrl;
+    currentAnimeState.siteKey = update.siteKey;
+    currentAnimeState.currentMs = update.currentMs;
+    currentAnimeState.durationMs = update.durationMs;
+    currentAnimeState.isPaused = update.isPaused;
+}
+
+/**
+ * Updates anime metadata (title, episode, cover, site) - kept for backward compat
  */
 export function updateAnimeMetadata(
     metadata: Partial<AnimeMetadata> & { siteKey?: string; tabId?: number },
@@ -98,7 +122,7 @@ export function updateAnimeMetadata(
 }
 
 /**
- * Updates progress stats (time, paused state)
+ * Updates progress stats (time, paused state) - kept for backward compat
  */
 export function updateProgressStats(progress: Partial<ProgressStats>): void {
     if (progress.currentMs !== undefined)
@@ -111,12 +135,13 @@ export function updateProgressStats(progress: Partial<ProgressStats>): void {
 
 /**
  * Evaluates whether a Discord presence update should be sent
+ * Now handles FULL_UPDATE (content script does change detection)
  */
 export function evaluateDiscordUpdate(
-    messageType: "INFO_UPDATE" | "TIME_UPDATE",
+    messageType: "FULL_UPDATE" | "INFO_UPDATE" | "TIME_UPDATE",
 ): { shouldUpdate: boolean; newEstimatedStart: number } {
     const newEstimatedStart =
-        messageType === "TIME_UPDATE"
+        messageType === "FULL_UPDATE" || messageType === "TIME_UPDATE"
             ? Date.now() - currentAnimeState.currentMs
             : lastBroadcast.estimatedStart;
 
@@ -141,7 +166,7 @@ export function evaluateDiscordUpdate(
         !currentAnimeState.isPaused &&
         currentAnimeState.durationMs > 0 &&
         timeDrift > 2500 &&
-        messageType === "TIME_UPDATE";
+        (messageType === "TIME_UPDATE" || messageType === "FULL_UPDATE");
 
     const isCurrentEmpty = currentAnimeState.title === null;
     const isPrevEmpty =
@@ -158,13 +183,25 @@ export function evaluateDiscordUpdate(
         return { shouldUpdate: false, newEstimatedStart };
     }
 
+    // For FULL_UPDATE, the content script already did change detection
+    // So we should update if there's any meaningful change or it's the first update
     const shouldUpdate =
-        hasInfoChanged ||
-        hasStateChanged ||
-        hasDurationChanged ||
-        hasTimeDrifted;
+        messageType === "FULL_UPDATE"
+            ? hasInfoChanged ||
+              hasStateChanged ||
+              hasDurationChanged ||
+              !hasActiveSession() // First update
+            : hasInfoChanged ||
+              hasStateChanged ||
+              hasDurationChanged ||
+              hasTimeDrifted;
 
-    if (!isCurrentEmpty && (messageType === "INFO_UPDATE" || shouldUpdate)) {
+    if (
+        !isCurrentEmpty &&
+        (messageType === "FULL_UPDATE" ||
+            messageType === "INFO_UPDATE" ||
+            shouldUpdate)
+    ) {
         lastValidMetadataTime = Date.now();
     }
 

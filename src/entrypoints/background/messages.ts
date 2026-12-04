@@ -10,20 +10,20 @@ import {
     getActivityPayload,
     getRawState,
     hasActiveSession,
-    holdsLease,
-    type LeaseCandidate,
-    removeCandidate,
-    updateCandidate,
+    updateAnimeState,
 } from "@/domains/playback";
 import { logger } from "@/shared/logger";
-import { activityEnabled, privacyEnabled } from "@/shared/storage";
-import type { RuntimeMessage, TabId } from "@/shared/types";
+import {
+    activityEnabled,
+    currentAnimeState,
+    privacyEnabled,
+} from "@/shared/storage";
+import type { RuntimeMessage } from "@/shared/types";
 import { captureError, setSentryUser } from "@/utils/sentry";
 import {
     activityTimeout,
     authState,
     gateway,
-    handleInfoUpdate,
     publishPresence,
     reinjectContentScripts,
     settingsReady,
@@ -33,121 +33,36 @@ import {
 
 export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
-        (message: RuntimeMessage, sender, sendResponse) => {
+        (message: RuntimeMessage, _sender, sendResponse) => {
             const handleMessage = async () => {
                 await settingsReady;
 
-                const senderTabId = sender.tab?.id;
+                // Handle FULL_UPDATE from content script - single source of truth
+                if (message.type === "FULL_UPDATE") {
+                    const { metadata, progress, siteKey } = message;
 
-                // Handle heartbeat from content script for lease manager
-                if (message.type === "HEARTBEAT") {
-                    if (senderTabId) {
-                        const candidate: LeaseCandidate = {
-                            tabId: senderTabId as TabId,
-                            siteKey: message.siteKey,
-                            isPlaying: message.isPlaying ?? true,
-                            isAudible: message.isAudible ?? true,
-                            isFocusedWindow: message.isFocusedWindow ?? false,
-                            isPip: message.isPip ?? false,
-                            lastHeartbeatAt: Date.now(),
-                            metadata: {
-                                title: message.title ?? "",
-                                episode: message.episode ?? "",
-                                episodeName: message.episodeName,
-                                coverUrl: message.coverUrl ?? "",
-                            },
-                            progress: {
-                                currentMs: message.currentMs ?? 0,
-                                durationMs: message.durationMs ?? 0,
-                                isPaused: message.isPaused ?? false,
-                            },
-                        };
-                        await updateCandidate(candidate);
-                    }
+                    // Update playback state with both metadata and progress
+                    updateAnimeState({
+                        title: metadata.title ?? null,
+                        episode: metadata.episode ?? null,
+                        episodeName: metadata.episodeName ?? undefined,
+                        coverUrl: metadata.coverUrl ?? null,
+                        siteKey,
+                        currentMs: progress.currentMs ?? 0,
+                        durationMs: progress.durationMs ?? 0,
+                        isPaused: progress.isPaused ?? false,
+                    });
+
+                    // Persist current anime state for popup to watch reactively
+                    const animeState = getActivityPayload();
+                    await currentAnimeState.setValue(animeState);
+
+                    // Check if we should update Discord presence
+                    await shouldUpdatePresence({
+                        type: "FULL_UPDATE",
+                    } as RuntimeMessage);
                     sendResponse({ success: true });
                     return;
-                }
-
-                // Handle tab unregistration (tab closed/navigated away)
-                if (message.type === "UNREGISTER_TAB") {
-                    if (senderTabId) {
-                        await removeCandidate(senderTabId as TabId);
-                    }
-                    sendResponse({ success: true });
-                    return;
-                }
-
-                // For INFO_UPDATE/TIME_UPDATE, also update candidate (acts as heartbeat)
-                // This ensures the candidate is registered even if HEARTBEAT hasn't arrived yet
-                if (
-                    message.type === "INFO_UPDATE" ||
-                    message.type === "TIME_UPDATE"
-                ) {
-                    if (senderTabId) {
-                        let isFocusedWindow = false;
-                        let isPip = false;
-                        let title = "";
-                        let episode = "";
-                        let episodeName: string | undefined;
-                        let coverUrl = "";
-                        let currentMs = 0;
-                        let durationMs = 0;
-                        let isPaused = false;
-                        let isPlaying = true;
-                        let isAudible = true;
-
-                        if (message.type === "INFO_UPDATE") {
-                            // INFO_UPDATE doesn't have isFocusedWindow/isPip - default to false
-                            // These will be updated by subsequent HEARTBEAT messages
-                            isFocusedWindow = false;
-                            isPip = false;
-                            title = message.title ?? "";
-                            episode = message.episode ?? "";
-                            episodeName = message.episodeName ?? undefined;
-                            coverUrl = message.coverUrl ?? "";
-                            // For INFO_UPDATE, we assume playing until we get TIME_UPDATE
-                            isPlaying = true;
-                            isAudible = true;
-                            isPaused = false;
-                        } else {
-                            // TIME_UPDATE
-                            currentMs = message.currentMs ?? 0;
-                            durationMs = message.durationMs ?? 0;
-                            isPaused = message.isPaused ?? false;
-                            isPlaying = !isPaused;
-                            isAudible = !isPaused && durationMs > 0;
-                        }
-
-                        const candidate: LeaseCandidate = {
-                            tabId: senderTabId as TabId,
-                            siteKey: message.siteKey ?? "",
-                            isPlaying,
-                            isAudible,
-                            isFocusedWindow,
-                            isPip,
-                            lastHeartbeatAt: Date.now(),
-                            metadata: {
-                                title,
-                                episode,
-                                episodeName,
-                                coverUrl,
-                            },
-                            progress: {
-                                currentMs,
-                                durationMs,
-                                isPaused,
-                            },
-                        };
-                        await updateCandidate(candidate);
-
-                        // Now check if this tab holds the lease
-                        const hasLease = await holdsLease(senderTabId as TabId);
-                        if (!hasLease) {
-                            // This tab doesn't hold the lease, ignore the update
-                            sendResponse({ success: true, ignored: true });
-                            return;
-                        }
-                    }
                 }
 
                 if (message.type === "LOGIN_DISCORD") {
@@ -210,6 +125,7 @@ export function setupMessageListener(): void {
 
                     if (activityTimeout) clearTimeout(activityTimeout);
                     clearAnimeState();
+                    await currentAnimeState.setValue(null);
 
                     gateway.disconnect();
 
@@ -256,6 +172,7 @@ export function setupMessageListener(): void {
                                 });
                         }
                         clearAnimeState();
+                        await currentAnimeState.setValue(null);
                     }
                     sendResponse({ success: true });
                     return;
@@ -357,6 +274,7 @@ export function setupMessageListener(): void {
                     }
                     if (activityTimeout) clearTimeout(activityTimeout);
                     clearAnimeState();
+                    await currentAnimeState.setValue(null);
                     return;
                 }
 
@@ -377,11 +295,6 @@ export function setupMessageListener(): void {
                 if (message.type === "REINJECT_CONTENT_SCRIPTS") {
                     await reinjectContentScripts();
                     sendResponse({ success: true });
-                    return;
-                }
-
-                if (handleInfoUpdate(message)) {
-                    await shouldUpdatePresence(message);
                     return;
                 }
             };
