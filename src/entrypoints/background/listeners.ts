@@ -41,7 +41,11 @@ export async function registerCustomDomainScripts(): Promise<void> {
 export function setupCustomDomainListeners(): void {
     // Watch for changes to customDomains and sync scripts automatically
     customDomains.watch(async (newDomains) => {
-        await syncCustomDomainScripts(newDomains ?? {});
+        try {
+            await syncCustomDomainScripts(newDomains ?? {});
+        } catch (err) {
+            logger.error("[listeners] Custom domain sync failed:", err);
+        }
     });
 
     // Handle permissions.onAdded - when user grants permission via browser dialog
@@ -71,7 +75,7 @@ export function setupCustomDomainListeners(): void {
             };
             await customDomains.setValue(updatedDomains);
             await pendingCustomDomain.setValue(null);
-            await syncCustomDomainScripts(updatedDomains);
+            // syncCustomDomainScripts will be triggered by customDomains.watch
         }
     });
 }

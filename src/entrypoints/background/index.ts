@@ -10,7 +10,7 @@ import {
 import { setupMessageListener } from "./messages";
 import { gateway, setupCustomizationWatchers } from "./state";
 
-export default defineBackground(async () => {
+export default defineBackground(() => {
     initSentry("background");
 
     self.addEventListener("error", (event) => {
@@ -30,12 +30,6 @@ export default defineBackground(async () => {
         });
     });
 
-    // Initialize last seen version for update detection
-    await initLastSeenVersion();
-
-    // Connect to Discord Gateway
-    gateway.connect();
-
     // Set up lifecycle listeners (welcome/changelog on install/update)
     setupLifecycleListeners();
 
@@ -51,12 +45,20 @@ export default defineBackground(async () => {
     // Set up custom domain listeners (permissions.onAdded, customDomains.watch)
     setupCustomDomainListeners();
 
-    // Register custom domain content scripts on startup
+    // Connect to Discord Gateway
+    gateway.connect();
+
+    // Initialize last seen version for update detection (async, non-blocking)
+    initLastSeenVersion().catch((err) =>
+        logger.error("[background] initLastSeenVersion failed:", err),
+    );
+
+    // Register custom domain content scripts on startup (async, non-blocking)
     registerCustomDomainScripts().catch((err) =>
         logger.error("[background] Custom domain registration failed:", err),
     );
 
-    // Refresh Discord user on startup
+    // Refresh Discord user on startup (async, non-blocking)
     refreshDiscordUserOnStartup().catch((error) => {
         logger.error("Background startup: Discord user refresh failed", error);
     });

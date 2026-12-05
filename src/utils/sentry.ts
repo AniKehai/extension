@@ -5,7 +5,7 @@ import { logger } from "@/shared/logger";
 const DSN = import.meta.env.WXT_SENTRY_DSN;
 
 if (!DSN) {
-    logger.warn("[sentry] WXT_SENTRY_DSN is not set — Sentry will no-op");
+    logger.log("[sentry] WXT_SENTRY_DSN is not set — Sentry will no-op");
 }
 
 let client: BrowserClient | null = null;
@@ -113,9 +113,13 @@ export function captureError(
         extra?: Record<string, unknown>;
     },
 ): void {
-    if (!client || !DSN) {
+    if (!DSN) {
+        // DSN not configured — silently no-op (expected in development)
+        return;
+    }
+    if (!client) {
         logger.warn(
-            "[sentry] captureError called but client not initialized or no DSN",
+            "[sentry] captureError called but client not initialized (DSN is set)",
         );
         return;
     }

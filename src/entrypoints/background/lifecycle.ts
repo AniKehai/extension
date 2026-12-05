@@ -20,8 +20,19 @@ export function setupLifecycleListeners(): void {
             await browser.storage.local.set({
                 last_seen_version: currentVersion,
             });
+            lastSeenVersion = currentVersion;
         } else if (details.reason === "update") {
-            const previousVersion = lastSeenVersion ?? details.previousVersion;
+            // Fallback to reading from storage.local if initLastSeenVersion hasn't completed yet
+            let previousVersion = lastSeenVersion ?? details.previousVersion;
+            if (previousVersion === null) {
+                const storage =
+                    await browser.storage.local.get("last_seen_version");
+                const version = storage.last_seen_version;
+                previousVersion =
+                    typeof version === "string"
+                        ? version
+                        : details.previousVersion;
+            }
             if (previousVersion !== currentVersion) {
                 logger.log(
                     `[Lifecycle] Extension updated from ${previousVersion} to ${currentVersion}, opening changelog`,
@@ -32,6 +43,7 @@ export function setupLifecycleListeners(): void {
                 await browser.storage.local.set({
                     last_seen_version: currentVersion,
                 });
+                lastSeenVersion = currentVersion;
             }
         }
     });
