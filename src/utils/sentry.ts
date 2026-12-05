@@ -1,4 +1,7 @@
 import type { ErrorEvent } from "@sentry/browser";
+
+type TransportRequest = { body: string | Uint8Array };
+
 import { BrowserClient, getDefaultIntegrations, Scope } from "@sentry/browser";
 import { logger } from "@/shared/logger";
 import { telemetryEnabled } from "@/shared/storage";
@@ -31,8 +34,16 @@ let telemetryEnabledState = true;
 /**
  * Initialize Sentry - ONLY in background entrypoint.
  */
-export function initSentry(): void {
+export async function initSentry(): Promise<void> {
     if (!DSN) return;
+
+    // Load persisted telemetry opt-out state before registering watcher
+    try {
+        const stored = await telemetryEnabled.getValue();
+        telemetryEnabledState = stored ?? true;
+    } catch {
+        telemetryEnabledState = true;
+    }
 
     logger.log("[sentry] Initializing background Sentry client");
 
@@ -52,14 +63,15 @@ export function initSentry(): void {
             url: string;
             headers?: Record<string, string>;
         }) => ({
-            send: async (envelope: string | object) => {
+            send: async (request: TransportRequest) => {
                 try {
-                    const body =
-                        typeof envelope === "string"
-                            ? envelope
-                            : (new TextEncoder().encode(
-                                  JSON.stringify(envelope),
-                              ) as unknown as BodyInit);
+                    // request.body is already serialized by Sentry (string or Uint8Array)
+                    const body: BodyInit =
+                        request.body instanceof Uint8Array
+                            ? new Blob([new Uint8Array(request.body)], {
+                                  type: "application/octet-stream",
+                              })
+                            : request.body;
                     const response = await fetch(options.url, {
                         method: "POST",
                         body,
@@ -184,7 +196,10 @@ export function captureBackgroundError(
 
     logger.log("[sentry] Capturing error:", context.action, context.entrypoint);
 
-    const captureScope = new Scope();
+    // Clone backgroundScope so extension_version and browser_target tags are included
+    const captureScope = backgroundScope
+        ? backgroundScope.clone()
+        : new Scope();
     captureScope.setTag("entrypoint", context.entrypoint);
     if (context.site) captureScope.setTag("site", context.site);
     if (context.action) captureScope.setTag("action", context.action);

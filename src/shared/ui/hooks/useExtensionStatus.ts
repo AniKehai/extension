@@ -6,6 +6,7 @@ import {
     titleAsActivityName,
 } from "@/domains/customization";
 import { fetchDiscordUser } from "@/domains/discord";
+import { reportError } from "@/shared/errors";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
@@ -17,7 +18,6 @@ import {
     resetActivityTimeout,
     telemetryEnabled,
 } from "@/shared/storage";
-import { captureError, setSentryUser } from "@/utils/sentry";
 import type { AnimeState, ViewName } from "../../../shared/types";
 import {
     getStatus,
@@ -69,7 +69,7 @@ export function useExtensionStatus() {
             }
         } catch (err) {
             logger.error("[popup] failed to read status", err);
-            captureError(err, {
+            reportError(err, {
                 entrypoint: "popup",
                 action: "read_status",
                 site: window.location.hostname,
@@ -242,10 +242,7 @@ export function useExtensionStatus() {
                 setIsAuthLoading(false);
             }
             await refresh();
-            const user = await fetchDiscordUser();
-            if (user) {
-                setSentryUser({ id: user.id, username: user.username });
-            }
+            await fetchDiscordUser();
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Something went wrong.",
@@ -256,7 +253,6 @@ export function useExtensionStatus() {
 
     const logout = useCallback(async () => {
         await logoutDiscord();
-        setSentryUser(null);
         setIsAuthenticated(false);
         setIsGatewayReady(false);
         setCurrentAnime(null);
@@ -271,7 +267,7 @@ export function useExtensionStatus() {
                 await setActivityEnabled(next);
             } catch (err) {
                 logger.error("[popup] failed to update activity flag", err);
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_activity_flag",
                     site: window.location.hostname,
@@ -290,7 +286,7 @@ export function useExtensionStatus() {
                 await setPrivacyEnabled(next);
             } catch (err) {
                 logger.error("[popup] failed to update privacy flag", err);
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_privacy_flag",
                     site: window.location.hostname,
@@ -312,7 +308,7 @@ export function useExtensionStatus() {
                     "[popup] failed to update reset activity timeout",
                     err,
                 );
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_reset_activity_timeout",
                     site: window.location.hostname,
@@ -334,7 +330,7 @@ export function useExtensionStatus() {
                     "[popup] failed to update check activity interval",
                     err,
                 );
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_check_activity_interval",
                     site: window.location.hostname,
@@ -356,7 +352,7 @@ export function useExtensionStatus() {
                     "[popup] failed to update show episode title",
                     err,
                 );
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_show_episode_title",
                     site: window.location.hostname,
@@ -375,7 +371,7 @@ export function useExtensionStatus() {
                 await showProgressBar.setValue(next);
             } catch (err) {
                 logger.error("[popup] failed to update show progress bar", err);
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_show_progress_bar",
                     site: window.location.hostname,
@@ -397,7 +393,7 @@ export function useExtensionStatus() {
                     "[popup] failed to update title as activity name",
                     err,
                 );
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_title_as_activity_name",
                     site: window.location.hostname,
@@ -418,7 +414,7 @@ export function useExtensionStatus() {
                 await disabledSites.setValue(newDisabled);
             } catch (err) {
                 logger.error("[popup] failed to update disabled sites", err);
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_disabled_sites",
                     site: window.location.hostname,
@@ -440,7 +436,7 @@ export function useExtensionStatus() {
                     "[popup] failed to update leaderboard opt-in",
                     err,
                 );
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_leaderboard_opt_in",
                     site: window.location.hostname,
@@ -459,7 +455,7 @@ export function useExtensionStatus() {
                 await telemetryEnabled.setValue(next);
             } catch (err) {
                 logger.error("[popup] failed to update telemetry enabled", err);
-                captureError(err, {
+                reportError(err, {
                     entrypoint: "popup",
                     action: "update_telemetry_enabled",
                     site: window.location.hostname,

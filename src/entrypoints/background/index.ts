@@ -1,6 +1,7 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
+import { registerBackgroundErrorSink } from "@/shared/errors";
 import { logger } from "@/shared/logger";
-import { captureError, initSentry } from "@/utils/sentry";
+import { captureBackgroundError, initSentry } from "@/utils/sentry";
 import {
     ensureContentScriptsInjected,
     initLastSeenVersion,
@@ -15,10 +16,13 @@ export default defineBackground(() => {
     logger.setEntrypoint("background");
 
     // Initialize Sentry (background-only)
-    initSentry();
+    initSentry().then(() => {
+        // Register background error sink after Sentry is initialized
+        registerBackgroundErrorSink(captureBackgroundError);
+    });
 
     self.addEventListener("error", (event) => {
-        captureError(
+        captureBackgroundError(
             event.error ?? new Error(event.message ?? "Unknown error"),
             {
                 entrypoint: "background",
@@ -28,7 +32,7 @@ export default defineBackground(() => {
     });
 
     self.addEventListener("unhandledrejection", (event) => {
-        captureError(event.reason, {
+        captureBackgroundError(event.reason, {
             entrypoint: "background",
             action: "unhandled_rejection",
         });

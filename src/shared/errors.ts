@@ -295,60 +295,6 @@ export async function guardAsync<T>(
     }
 }
 
-/**
- * Report an error to Sentry via background or directly if in background.
- */
-export function reportError(err: unknown, context: ErrorContext): void {
-    const serialized = normalizeError(err);
-    const sanitizedExtra = context.extra
-        ? sanitizeTelemetryData(context.extra)
-        : undefined;
-
-    const errorContext: ErrorContext = {
-        ...context,
-        extra: sanitizedExtra,
-    };
-
-    // Check if we're in the background (MV3 service worker)
-    const isBackground =
-        typeof browser !== "undefined" &&
-        browser.runtime?.getManifest?.() !== undefined &&
-        "service_worker" in (browser.runtime.getManifest().background ?? {});
-
-    if (isBackground) {
-        // Direct call in background - will be handled by sentry.ts
-        // We'll use a dynamic import to avoid circular deps
-        import("@/utils/sentry")
-            .then(({ captureError }) => {
-                captureError(err, {
-                    entrypoint: context.entrypoint,
-                    site: context.site,
-                    action: context.action,
-                    extra: context.extra,
-                });
-            })
-            .catch(() => {
-                // Ignore import errors
-            });
-    } else {
-        // Forward to background via runtime message
-        try {
-            browser.runtime
-                .sendMessage({
-                    type: "CAPTURE_ERROR",
-                    error: serialized,
-                    context: errorContext,
-                    recentBreadcrumbs: getLocalBreadcrumbs(context.entrypoint),
-                })
-                .catch(() => {
-                    // Swallow send failures (background may be waking/reloading)
-                });
-        } catch {
-            // Swallow send failures
-        }
-    }
-}
-
 // Local breadcrumb buffer for non-background entrypoints
 const breadcrumbBuffers: Map<EntrypointName, ExtensionBreadcrumb[]> = new Map();
 
@@ -404,4 +350,81 @@ export function getLocalBreadcrumbs(
  */
 export function clearLocalBreadcrumbs(entrypoint: EntrypointName): void {
     breadcrumbBuffers.delete(entrypoint);
+}
+
+/**
+ * Payload for captured error sent to background sink.
+ */
+export interface CapturedErrorPayload {
+    error: unknown;
+    entrypoint: EntrypointName;
+    site?: string;
+    action: string;
+    extra?: Record<string, unknown>;
+    recentBreadcrumbs?: ExtensionBreadcrumb[];
+}
+
+/**
+ * Background error sink function type - matches captureBackgroundError signature.
+ */
+export type BackgroundErrorSink = (
+    error: unknown,
+    context: ErrorContext,
+    recentBreadcrumbs?: ExtensionBreadcrumb[],
+) => void;
+
+let backgroundErrorSink: BackgroundErrorSink | null = null;
+
+/**
+ * Register the background error sink.
+ * Called from background entrypoint after Sentry initialization.
+ */
+export function registerBackgroundErrorSink(sink: BackgroundErrorSink): void {
+    backgroundErrorSink = sink;
+}
+
+/**
+ * Report an error to Sentry via background or directly if in background.
+ */
+export function reportError(err: unknown, context: ErrorContext): void {
+    const serialized = normalizeError(err);
+    const sanitizedExtra = context.extra
+        ? sanitizeTelemetryData(context.extra)
+        : undefined;
+
+    const errorContext: ErrorContext = {
+        ...context,
+        extra: sanitizedExtra,
+    };
+
+    // Check if we're in the background (MV3 service worker)
+    const isBackground =
+        typeof browser !== "undefined" &&
+        browser.runtime?.getManifest?.() !== undefined &&
+        "service_worker" in (browser.runtime.getManifest().background ?? {});
+
+    if (isBackground && backgroundErrorSink) {
+        // Direct call via registered sink (no dynamic import)
+        backgroundErrorSink(
+            err,
+            errorContext,
+            getLocalBreadcrumbs(context.entrypoint),
+        );
+    } else {
+        // Forward to background via runtime message
+        try {
+            browser.runtime
+                .sendMessage({
+                    type: "CAPTURE_ERROR",
+                    error: serialized,
+                    context: errorContext,
+                    recentBreadcrumbs: getLocalBreadcrumbs(context.entrypoint),
+                })
+                .catch(() => {
+                    // Swallow send failures (background may be waking/reloading)
+                });
+        } catch {
+            // Swallow send failures
+        }
+    }
 }

@@ -1,4 +1,4 @@
-import { addBreadcrumb, clearLocalBreadcrumbs } from "./errors";
+import { addBreadcrumb, clearLocalBreadcrumbs, reportError } from "./errors";
 import type { EntrypointName, ExtensionBreadcrumb } from "./types";
 
 let isEnabled = false;
@@ -104,7 +104,6 @@ function reportLogError(
     namespace: string,
 ): void {
     try {
-        const { reportError } = require("./errors");
         reportError(error, {
             entrypoint: currentEntrypoint,
             action: `logger.${namespace}`,
@@ -159,21 +158,57 @@ if (typeof browser !== "undefined" && browser.storage) {
 // Backward-compatible global logger
 const evaluate = (arg: unknown) => (typeof arg === "function" ? arg() : arg);
 
+function createDefaultLogFn(level: ExtensionBreadcrumb["level"]) {
+    return (...args: unknown[]) => {
+        if (level === "error" && !isEnabled) {
+            // Still report errors even when logging is disabled
+        } else if (!isEnabled) {
+            return;
+        }
+
+        const message = args.map(evaluate).join(" ");
+        const sanitizedData =
+            args.length > 0 ? sanitizeLogData(args) : undefined;
+
+        // Print to console
+        const prefix = `[${level.toUpperCase()}] [global]`;
+        const consoleArgs = [prefix, message, ...args];
+        if (level === "error") {
+            console.error(...consoleArgs);
+        } else if (level === "warning") {
+            console.warn(...consoleArgs);
+        } else {
+            console.log(...consoleArgs);
+        }
+
+        // Record breadcrumb
+        const breadcrumb: ExtensionBreadcrumb = {
+            timestamp: Date.now(),
+            entrypoint: currentEntrypoint,
+            category: "global",
+            level,
+            message,
+            data: sanitizedData,
+        };
+        addBreadcrumb(breadcrumb);
+
+        // If error level, also report as error
+        if (level === "error" && args.length > 0) {
+            const errorLike = args.find((d) => d instanceof Error);
+            if (errorLike instanceof Error) {
+                reportLogError(errorLike, message, "global");
+            }
+        }
+    };
+}
+
 export const logger = {
     get isEnabled() {
         return isEnabled;
     },
-    log: (...args: unknown[]) => {
-        if (isEnabled) {
-            console.log("[INFO]", ...args.map(evaluate));
-        }
-    },
-    warn: (...args: unknown[]) => {
-        console.warn("[WARN]", ...args.map(evaluate));
-    },
-    error: (...args: unknown[]) => {
-        console.error("[ERROR]", ...args.map(evaluate));
-    },
+    log: createDefaultLogFn("info"),
+    warn: createDefaultLogFn("warning"),
+    error: createDefaultLogFn("error"),
     // Expose the new namespaced logger factory
     create: createLogger,
     // Expose setEntrypoint for initialization

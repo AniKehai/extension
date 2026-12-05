@@ -1,7 +1,6 @@
 import { APPLICATION_ID, MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import type { DiscordUser, LoginResponse } from "@/shared/types";
-import { setSentryUser } from "@/utils/sentry";
 
 function base64Url(bytes: Uint8Array | ArrayBuffer) {
     return btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -214,7 +213,6 @@ export async function refreshDiscordUserOnStartup(): Promise<void> {
                 user.username,
                 `(${user.id})`,
             );
-            setSentryUser({ id: user.id, username: user.username });
         }
     } catch (error) {
         logger.error("Startup Discord user refresh failed:", error);

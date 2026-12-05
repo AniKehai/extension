@@ -38,11 +38,9 @@ const EXTENSION_ORIGIN =
     typeof browser !== "undefined" ? browser.runtime.getURL("") : "";
 
 function isExtensionFrame(filename?: string, stack?: string): boolean {
-    return (
-        filename?.startsWith(EXTENSION_ORIGIN) ??
-        (false || stack?.includes(EXTENSION_ORIGIN)) ??
-        false
-    );
+    const filenameMatch = Boolean(filename?.startsWith(EXTENSION_ORIGIN));
+    const stackMatch = Boolean(stack?.includes(EXTENSION_ORIGIN));
+    return filenameMatch || stackMatch;
 }
 
 function isContextValid(): boolean {
@@ -342,7 +340,9 @@ export default defineContentScript({
                 return;
             }
             // Only report errors originating from extension frames
-            if (!isExtensionFrame(event.filename, undefined)) {
+            const errorStack =
+                event.error instanceof Error ? event.error.stack : undefined;
+            if (!isExtensionFrame(event.filename, errorStack)) {
                 return;
             }
             guardSync(
