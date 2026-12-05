@@ -145,28 +145,6 @@ const payload = {
 };
 ```
 
-### Activity Buttons (v3.0.0)
-
-```typescript
-// Only when showActivityButtons === true
-// Max 2 buttons, metadata.button_urls must match exactly
-activities: [
-    {
-        // ... above
-        buttons: [
-            { label: "Get AniKehai", url: "https://anikehai.vercel.app/" },
-            { label: "Join Discord", url: "https://discord.gg/w9Q7YUrzpn" },
-        ],
-        metadata: {
-            button_urls: [
-                "https://anikehai.vercel.app/",
-                "https://discord.gg/w9Q7YUrzpn",
-            ],
-        },
-    },
-];
-```
-
 ### Privacy Mode (`Go Incognito`)
 
 ```typescript
@@ -262,17 +240,10 @@ const assetCache = new Map<string, string>(); // coverUrl → mp:path
 
 ## Common Tasks
 
-### Add New Activity Button
-
-1. Check `showActivityButtons` setting
-2. Add to `buttons` array in payload
-3. Add URL to `metadata.button_urls`
-4. Ensure ≤ 2 buttons, labels ≤ 32 chars
-
 ### Modify Presence Payload
 
 1. Edit `processSetActivity()` in `gateway.ts`
-2. Respect `showEpisodeTitle`, `showProgressBar`, `showSiteName` settings
+2. Respect `showEpisodeTitle`, `showProgressBar`, `titleAsActivityName` settings
 3. Test in Discord: User Settings → Registered Applications → AniKehai → Rich Presence
 
 ### Debug Gateway

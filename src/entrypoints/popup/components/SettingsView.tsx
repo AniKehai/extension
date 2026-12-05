@@ -99,14 +99,6 @@ export function SettingsView({ status }: SettingsViewProps) {
                             description='Show "Watching <Anime Title>" instead of "Watching Anime"'
                         />
                     </div>
-                    <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
-                        <ToggleSwitch
-                            checked={status.showActivityButtons}
-                            onChange={status.toggleShowActivityButtons}
-                            label="Show Activity Buttons"
-                            description="Add Watch Together/Join buttons to presence (max 2)"
-                        />
-                    </div>
                 </div>
             </div>
 

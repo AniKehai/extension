@@ -1,7 +1,6 @@
 export {
     customDomains,
     disabledSites,
-    showActivityButtons,
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,

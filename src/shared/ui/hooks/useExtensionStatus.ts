@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import {
-    showActivityButtons,
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
@@ -44,8 +43,6 @@ export function useExtensionStatus() {
     const [showProgressBarState, setShowProgressBarState] = useState(true);
     const [titleAsActivityNameState, setTitleAsActivityNameState] =
         useState(false);
-    const [showActivityButtonsState, setShowActivityButtonsState] =
-        useState(true);
     const [disabledSitesState, setDisabledSitesState] = useState<string[]>([]);
     const [customDomainsState, setCustomDomainsState] = useState<
         Record<string, string>
@@ -97,7 +94,6 @@ export function useExtensionStatus() {
         showEpisodeTitle.getValue().then(setShowEpisodeTitleState);
         showProgressBar.getValue().then(setShowProgressBarState);
         titleAsActivityName.getValue().then(setTitleAsActivityNameState);
-        showActivityButtons.getValue().then(setShowActivityButtonsState);
         disabledSites.getValue().then((v) => setDisabledSitesState(v ?? []));
         customDomains.getValue().then((v) => setCustomDomainsState(v ?? {}));
         leaderboardOptIn.getValue().then(setLeaderboardOptInState);
@@ -139,13 +135,6 @@ export function useExtensionStatus() {
             },
         );
         unwatchRefs.current.push(unwatchTitleAsActivityName);
-
-        const unwatchShowActivityButtons = showActivityButtons.watch(
-            (value) => {
-                setShowActivityButtonsState(value);
-            },
-        );
-        unwatchRefs.current.push(unwatchShowActivityButtons);
 
         const unwatchDisabledSites = disabledSites.watch((value) => {
             setDisabledSitesState(value ?? []);
@@ -360,28 +349,6 @@ export function useExtensionStatus() {
         [titleAsActivityNameState],
     );
 
-    const toggleShowActivityButtons = useCallback(
-        async (next: boolean) => {
-            const previous = showActivityButtonsState;
-            setShowActivityButtonsState(next);
-            try {
-                await showActivityButtons.setValue(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update show activity buttons",
-                    err,
-                );
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "update_show_activity_buttons",
-                    site: window.location.hostname,
-                });
-                setShowActivityButtonsState(previous);
-            }
-        },
-        [showActivityButtonsState],
-    );
-
     const toggleDisabledSite = useCallback(
         async (siteKey: string) => {
             const newDisabled = disabledSitesState.includes(siteKey)
@@ -499,7 +466,6 @@ export function useExtensionStatus() {
         showEpisodeTitle: showEpisodeTitleState,
         showProgressBar: showProgressBarState,
         titleAsActivityName: titleAsActivityNameState,
-        showActivityButtons: showActivityButtonsState,
         disabledSites: disabledSitesState,
         customDomains: customDomainsState,
         leaderboardOptIn: leaderboardOptInState,
@@ -519,7 +485,6 @@ export function useExtensionStatus() {
         toggleShowEpisodeTitle,
         toggleShowProgressBar,
         toggleTitleAsActivityName,
-        toggleShowActivityButtons,
         toggleDisabledSite,
         addCustomDomain,
         removeCustomDomain,

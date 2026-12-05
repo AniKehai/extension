@@ -16,16 +16,16 @@
 
 ### 1.2 Domain Boundaries (Strict)
 
-| Domain          | Responsibility                                                | Must NOT                                      |
-| --------------- | ------------------------------------------------------------- | --------------------------------------------- |
-| `discord`       | OAuth PKCE, Gateway v10 WS, external assets, activity buttons | Know about scraper sites or playback logic    |
-| `playback`      | Session lease, state evaluation, hysteresis                   | Know about Discord payloads or site selectors |
-| `scraper`       | Site strategies, SPA observers, metadata extraction           | Know about Discord or storage schemas         |
-| `anilist`       | Public GraphQL cover/metadata + persistent cache              | Know about playback state or Discord          |
-| `customization` | User toggles, site disables, custom domains, permissions      | Know about scraper internals                  |
-| `leaderboard`   | Opt-in watch-time heartbeat, server membership sync           | Know about site strategies                    |
-| `telemetry`     | Anonymous event/error batching                                | Know about Discord user identity              |
-| `storage`       | Typed `defineItem` schemas + `.watch()` reactors              | Contain business logic                        |
+| Domain          | Responsibility                                           | Must NOT                                      |
+| --------------- | -------------------------------------------------------- | --------------------------------------------- |
+| `discord`       | OAuth PKCE, Gateway v10 WS, external assets              | Know about scraper sites or playback logic    |
+| `playback`      | Session lease, state evaluation, hysteresis              | Know about Discord payloads or site selectors |
+| `scraper`       | Site strategies, SPA observers, metadata extraction      | Know about Discord or storage schemas         |
+| `anilist`       | Public GraphQL cover/metadata + persistent cache         | Know about playback state or Discord          |
+| `customization` | User toggles, site disables, custom domains, permissions | Know about scraper internals                  |
+| `leaderboard`   | Opt-in watch-time heartbeat, server membership sync      | Know about site strategies                    |
+| `telemetry`     | Anonymous event/error batching                           | Know about Discord user identity              |
+| `storage`       | Typed `defineItem` schemas + `.watch()` reactors         | Contain business logic                        |
 
 ### 1.3 Cross-Domain Communication
 
@@ -216,7 +216,6 @@ Close 4004 → Token expired → Refresh + reconnect
 
 ### 6.2 Activity Payload Rules (v3.0.0)
 
-- **Buttons** — Only when `showActivityButtons === true`. Max 2 buttons. `metadata.button_urls` must match button URLs exactly.
 - **Timestamps** — Only when `showProgressBar === true` AND playing (not paused).
 - **Assets** — Large: external asset (`mp:...`) or `default_cover`. Small: `play`/`pause` app assets.
 - **State** — `episode + ": " + episodeName` (when `showEpisodeTitle`) truncated to 128 chars.

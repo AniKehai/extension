@@ -25,7 +25,6 @@ import {
     activityEnabled,
     currentAnimeState,
     privacyEnabled,
-    showActivityButtons,
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
@@ -80,9 +79,6 @@ export function setupCustomizationWatchers(): void {
         titleAsActivityName.watch(() =>
             publishPresence("customization/titleAsActivityName"),
         ),
-        showActivityButtons.watch(() =>
-            publishPresence("customization/showActivityButtons"),
-        ),
         privacyEnabled.watch(() =>
             publishPresence("customization/privacyEnabled"),
         ),
@@ -99,20 +95,17 @@ async function buildResolvedPayload(
         showEpisodeTitleValue,
         showProgressBarValue,
         titleAsActivityNameValue,
-        showActivityButtonsValue,
     ] = await Promise.all([
         privacyEnabled.getValue(),
         showEpisodeTitle.getValue(),
         showProgressBar.getValue(),
         titleAsActivityName.getValue(),
-        showActivityButtons.getValue(),
     ]);
 
     const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
     const showProgress = showProgressBarValue !== false;
     const useTitleAsActivity = titleAsActivityNameValue === true;
-    const _showButtons = showActivityButtonsValue !== false;
 
     if (privacy) {
         const resolved: AnimeState = {
@@ -185,32 +178,10 @@ export async function publishPresence(context: string): Promise<void> {
         return;
     }
 
-    let buttons: Array<{ label: string; url: string }> | undefined;
-    const showButtonsValue = await showActivityButtons.getValue();
-    if (showButtonsValue !== false && rawState.pageUrl) {
-        let pageUrl: string;
-        try {
-            const url = new URL(rawState.pageUrl);
-            if (url.protocol === "https:") {
-                pageUrl = rawState.pageUrl;
-            } else {
-                pageUrl = "https://anikehai.vercel.app";
-            }
-        } catch {
-            pageUrl = "https://anikehai.vercel.app";
-        }
-
-        buttons = [
-            { label: "Watch on Site", url: pageUrl },
-            { label: "AniKehai", url: "https://anikehai.vercel.app" },
-        ];
-    }
-
     try {
         await gateway.setActivity({
             type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
             ...resolvedPayload,
-            buttons,
         });
     } catch (err) {
         logger.error(`[${context}]`, err);

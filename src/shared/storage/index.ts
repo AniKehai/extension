@@ -6,7 +6,6 @@ export { disabledSites } from "./disabledSites";
 export { leaderboardOptIn } from "./leaderboardOptIn";
 export { privacyEnabled } from "./privacyEnabled";
 export { resetActivityTimeout } from "./resetActivityTimeout";
-export { showActivityButtons } from "./showActivityButtons";
 export { showEpisodeTitle } from "./showEpisodeTitle";
 export { showProgressBar } from "./showProgressBar";
 export { telemetryEnabled } from "./telemetryEnabled";
