@@ -15,7 +15,8 @@ import {
 } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import {
-    MAX_STATE_LENGTH,
+    MAX_EPISODE_LENGTH,
+    MAX_EPISODE_NAME_LENGTH,
     MAX_TITLE_LENGTH,
     sanitizeCoverUrl,
     sanitizeString,
@@ -134,22 +135,25 @@ async function buildResolvedPayload(
 
     const sanitizedCoverUrl = sanitizeCoverUrl(resolvedCoverUrl);
 
-    let episodeStr = rawState.episode ?? "";
-    if (showEpisode && rawState.episodeName) {
-        episodeStr = `${episodeStr}: ${rawState.episodeName}`;
-    }
-
-    const sanitizedEpisode = sanitizeString(episodeStr, MAX_STATE_LENGTH);
-
     const sanitizedTitle = sanitizeString(
         rawState.title ?? "",
         MAX_TITLE_LENGTH,
     );
 
+    const sanitizedEpisode = sanitizeString(
+        rawState.episode ?? "",
+        MAX_EPISODE_LENGTH,
+    );
+
+    const sanitizedEpisodeName =
+        showEpisode && rawState.episodeName
+            ? sanitizeString(rawState.episodeName, MAX_EPISODE_NAME_LENGTH)
+            : undefined;
+
     const resolved: AnimeState = {
         title: sanitizedTitle,
         episode: sanitizedEpisode,
-        episodeName: showEpisode ? rawState.episodeName : undefined,
+        episodeName: sanitizedEpisodeName,
         coverUrl: sanitizedCoverUrl ?? "",
         isPaused: rawState.isPaused,
         currentMs: showProgress && !rawState.isPaused ? rawState.currentMs : 0,
