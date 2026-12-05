@@ -7,7 +7,6 @@ import {
 } from "@/domains/discord";
 import {
     clearAnimeState,
-    getActivityPayload,
     getRawState,
     hasActiveSession,
 } from "@/domains/playback";
@@ -39,21 +38,18 @@ export function setupMessageListener(): void {
             const handleMessage = async () => {
                 await settingsReady;
 
-                // Handle INFO_UPDATE from content script (main frame)
                 if (message.type === "INFO_UPDATE") {
                     await handleInfoUpdate(message, sender);
                     sendResponse({ success: true });
                     return;
                 }
 
-                // Handle TIME_UPDATE from content script (video frame or direct-video main frame)
                 if (message.type === "TIME_UPDATE") {
                     await handleTimeUpdate(message, sender);
                     sendResponse({ success: true });
                     return;
                 }
 
-                // Handle STOPPED from content script
                 if (message.type === "STOPPED") {
                     await handleStopped(message, sender);
                     sendResponse({ success: true });
@@ -147,7 +143,6 @@ export function setupMessageListener(): void {
                         if (activityTimeout) clearTimeout(activityTimeout);
                         await clearPresence("activity_disabled");
                     } else {
-                        // Re-publish presence if there's an active session
                         if (hasActiveSession()) {
                             await publishPresence("activity_enabled");
                         }
@@ -219,9 +214,7 @@ export function setupMessageListener(): void {
                         activityEnabled: activityEnabledValue,
                         privacyEnabled: privacyEnabledValue,
                         authError: storage.auth_error || null,
-                        currentAnime: hasActiveSession()
-                            ? getActivityPayload()
-                            : null,
+                        currentAnime: hasActiveSession() ? getRawState() : null,
                         resetActivityTimeout:
                             settingsState.resetActivityTimeout,
                         checkActivityInterval:
@@ -249,12 +242,6 @@ export function setupMessageListener(): void {
                     sendResponse({ success: true });
                     return;
                 }
-
-                if (message.type === "REREGISTER_CUSTOM_DOMAINS") {
-                    await reinjectContentScripts();
-                    sendResponse({ success: true });
-                    return;
-                }
             };
 
             handleMessage();
@@ -270,8 +257,7 @@ export function setupMessageListener(): void {
                 message.type === "FETCH_ANILIST" ||
                 message.type === "FETCH_ANILIST_BY_TITLE" ||
                 message.type === "FETCH_DISCORD_USER" ||
-                message.type === "REINJECT_CONTENT_SCRIPTS" ||
-                message.type === "REREGISTER_CUSTOM_DOMAINS"
+                message.type === "REINJECT_CONTENT_SCRIPTS"
             ) {
                 return true;
             }

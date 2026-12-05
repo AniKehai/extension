@@ -4,7 +4,6 @@ import {
     clearAnimeState,
     commitBroadcast,
     evaluateDiscordUpdate,
-    type getActivityPayload,
     getRawState,
     hasActiveSession,
     updateAnimeMetadata,
@@ -31,7 +30,7 @@ import {
     showProgressBar,
     showSiteName,
 } from "@/shared/storage";
-import type { RuntimeMessage } from "@/shared/types";
+import type { AnimeState, RuntimeMessage } from "@/shared/types";
 
 export const gateway = new DiscordGateway();
 
@@ -55,8 +54,6 @@ export const settingsReady = browser.storage.local
     ])
     .then((storage) => {
         if (typeof storage.activity_enabled === "boolean") {
-            // The playback domain reads directly from storage via its own items
-            // This is just for backward compat with settingsState
         }
         if (typeof storage.privacy_enabled === "boolean") {
         }
@@ -69,9 +66,6 @@ export const settingsReady = browser.storage.local
         }
     });
 
-/**
- * Sets up watchers for customization settings to instantly update presence
- */
 export function setupCustomizationWatchers(): void {
     const _watchers = [
         activityEnabled.watch(() =>
@@ -93,13 +87,9 @@ export function setupCustomizationWatchers(): void {
     ];
 }
 
-/**
- * Builds the resolved Discord activity payload applying all customization settings
- * This is the single source of truth - what gets sent to Discord is exactly what gets stored in currentAnimeState
- */
 async function buildResolvedPayload(
     rawState: ReturnType<typeof getRawState>,
-): Promise<ReturnType<typeof getActivityPayload>> {
+): Promise<AnimeState | null> {
     if (!rawState.title) return null;
 
     const [
@@ -122,9 +112,8 @@ async function buildResolvedPayload(
     const showSite = showSiteNameValue !== false;
     const _showButtons = showActivityButtonsValue !== false;
 
-    // Privacy mode: mask all identifying information
     if (privacy) {
-        const resolved: ReturnType<typeof getActivityPayload> = {
+        const resolved: AnimeState = {
             title: "Anime",
             episode: "Private Session",
             episodeName: undefined,
@@ -136,22 +125,18 @@ async function buildResolvedPayload(
         return resolved;
     }
 
-    // Resolve cover URL with AniList fallback
     const resolvedCoverUrl = await resolveCoverUrl(
         rawState.coverUrl,
         rawState.title,
     );
 
-    // Sanitize cover URL
     const sanitizedCoverUrl = sanitizeCoverUrl(resolvedCoverUrl);
 
-    // Build episode string with optional episode name
     let episodeStr = rawState.episode ?? "";
     if (showEpisode && rawState.episodeName) {
         episodeStr = `${episodeStr}: ${rawState.episodeName}`;
     }
 
-    // Add site name to episode/state if enabled
     if (showSite && rawState.siteKey) {
         const strategy = strategyByKey[rawState.siteKey];
         if (strategy?.displayName) {
@@ -159,11 +144,9 @@ async function buildResolvedPayload(
         }
     }
 
-    // Truncate episode string to max length
     const sanitizedEpisode = sanitizeString(episodeStr, MAX_STATE_LENGTH);
 
-    // Build resolved state
-    const resolved: ReturnType<typeof getActivityPayload> = {
+    const resolved: AnimeState = {
         title: sanitizeString(rawState.title ?? "", MAX_TITLE_LENGTH),
         episode: sanitizedEpisode,
         episodeName: showEpisode ? rawState.episodeName : undefined,
@@ -177,17 +160,12 @@ async function buildResolvedPayload(
     return resolved;
 }
 
-/**
- * Publishes the current presence to Discord with resolved payload
- * Updates currentAnimeState to exactly match what was sent to Discord
- */
 export async function publishPresence(context: string): Promise<void> {
     if (!hasActiveSession()) {
         await clearPresence("no_active_session");
         return;
     }
 
-    // Check if activity is enabled and gateway is connected
     const activityEnabledValue = await activityEnabled.getValue();
     if (!activityEnabledValue || !gateway.isConnected()) {
         await clearPresence("activity_disabled_or_disconnected");
@@ -201,11 +179,9 @@ export async function publishPresence(context: string): Promise<void> {
         return;
     }
 
-    // Build activity buttons if enabled
     let buttons: Array<{ label: string; url: string }> | undefined;
     const showButtonsValue = await showActivityButtons.getValue();
     if (showButtonsValue !== false && rawState.pageUrl) {
-        // Validate pageUrl is HTTPS
         let pageUrl: string;
         try {
             const url = new URL(rawState.pageUrl);
@@ -224,7 +200,6 @@ export async function publishPresence(context: string): Promise<void> {
         ];
     }
 
-    // Send to Discord gateway
     try {
         await gateway.setActivity({
             type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
@@ -235,13 +210,9 @@ export async function publishPresence(context: string): Promise<void> {
         logger.error(`[${context}]`, err);
     }
 
-    // Update currentAnimeState to exactly match what was sent to Discord
     await currentAnimeState.setValue(resolvedPayload);
 }
 
-/**
- * Clears presence from Discord and currentAnimeState
- */
 export async function clearPresence(context: string): Promise<void> {
     if (gateway.isConnected()) {
         try {
@@ -262,9 +233,6 @@ export async function clearPresence(context: string): Promise<void> {
     await currentAnimeState.setValue(null);
 }
 
-/**
- * Resets the activity timeout (clears presence after inactivity)
- */
 export function resetActivityTimeout(): void {
     if (activityTimeout) clearTimeout(activityTimeout);
     activityTimeout = setTimeout(async () => {
@@ -272,10 +240,6 @@ export function resetActivityTimeout(): void {
     }, settingsState.resetActivityTimeout * 1000);
 }
 
-/**
- * Re-injects content scripts into all matching tabs
- * Used when custom domains are added/removed
- */
 export async function reinjectContentScripts(): Promise<void> {
     const { content_scripts: contentScripts = [] } =
         browser.runtime.getManifest();
@@ -300,14 +264,10 @@ export async function reinjectContentScripts(): Promise<void> {
     }
 }
 
-/**
- * Handles INFO_UPDATE from content script (main frame)
- */
 export async function handleInfoUpdate(
     message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
     sender: { tab?: { id?: number; active?: boolean } },
 ): Promise<void> {
-    // Enforce active tab
     if (!sender.tab?.active || sender.tab?.id === undefined) {
         logger.log("[handleInfoUpdate] Ignoring update from inactive tab");
         return;
@@ -338,14 +298,10 @@ export async function handleInfoUpdate(
     await publishPresence("setActivity/info_update");
 }
 
-/**
- * Handles TIME_UPDATE from content script (video frame or direct-video main frame)
- */
 export async function handleTimeUpdate(
     message: Extract<RuntimeMessage, { type: "TIME_UPDATE" }>,
     sender: { tab?: { id?: number; active?: boolean } },
 ): Promise<void> {
-    // Enforce active tab
     if (!sender.tab?.active || sender.tab?.id === undefined) {
         logger.log("[handleTimeUpdate] Ignoring update from inactive tab");
         return;
@@ -356,7 +312,6 @@ export async function handleTimeUpdate(
 
     const { siteKey: _siteKey, progress } = message;
 
-    // Verify this is from the same tab that owns the session
     const rawState = getRawState();
     if (rawState.tabId !== sender.tab.id) {
         logger.log("[handleTimeUpdate] Ignoring update from different tab");
@@ -379,14 +334,10 @@ export async function handleTimeUpdate(
     await publishPresence("setActivity/time_update");
 }
 
-/**
- * Handles STOPPED from content script
- */
 export async function handleStopped(
     _message: Extract<RuntimeMessage, { type: "STOPPED" }>,
     sender: { tab?: { id?: number; active?: boolean } },
 ): Promise<void> {
-    // Enforce active tab and matching tabId
     if (!sender.tab?.active || sender.tab?.id === undefined) {
         logger.log(
             "[handleStopped] Ignoring STOPPED from inactive/different tab",

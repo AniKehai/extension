@@ -2,7 +2,6 @@ export {
     clearAnimeState,
     commitBroadcast,
     evaluateDiscordUpdate,
-    getActivityPayload,
     getCurrentState,
     getRawState,
     hasActiveSession,

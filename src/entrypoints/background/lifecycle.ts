@@ -1,22 +1,13 @@
 import { logger } from "@/shared/logger";
-import { reinjectContentScripts } from "./state";
 
 let lastSeenVersion: string | null = null;
 
-/**
- * Initializes the last seen version from storage
- */
 export async function initLastSeenVersion(): Promise<void> {
     const storage = await browser.storage.local.get("last_seen_version");
     const version = storage.last_seen_version;
     lastSeenVersion = typeof version === "string" ? version : null;
 }
 
-/**
- * Handles runtime.onInstalled events
- * - On install: opens welcome.html
- * - On update (version changed): opens changelog.html
- */
 export function setupLifecycleListeners(): void {
     browser.runtime.onInstalled.addListener(async (details) => {
         const currentVersion = browser.runtime.getManifest().version;
@@ -44,12 +35,4 @@ export function setupLifecycleListeners(): void {
             }
         }
     });
-}
-
-/**
- * Re-injects content scripts into all matching tabs
- * Used when custom domains are added/removed
- */
-export async function handleReinjectContentScripts(): Promise<void> {
-    await reinjectContentScripts();
 }

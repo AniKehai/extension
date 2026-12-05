@@ -1,8 +1,5 @@
 import type { AnimeMetadata, AnimeState, ProgressStats } from "@/shared/types";
 
-/**
- * Internal state that can be null/undefined during initialization
- */
 interface InternalAnimeState {
     title: string | null;
     episode: string | null;
@@ -16,9 +13,6 @@ interface InternalAnimeState {
     pageUrl: string | null;
 }
 
-/**
- * Initial internal state
- */
 const initialInternalState: InternalAnimeState = {
     title: null,
     episode: null,
@@ -32,14 +26,8 @@ const initialInternalState: InternalAnimeState = {
     pageUrl: null,
 };
 
-/**
- * Mutable current state - single source of truth for playback
- */
 let currentAnimeState: InternalAnimeState = { ...initialInternalState };
 
-/**
- * Last broadcast state for deduplication
- */
 interface BroadcastState {
     title: string | null;
     episode: string | null;
@@ -61,11 +49,8 @@ let lastBroadcast: BroadcastState = {
 };
 
 let lastValidMetadataTime = 0;
-const METADATA_TTL = 30_000; // 30 seconds
+const METADATA_TTL = 30_000;
 
-/**
- * Resets the current anime state to initial
- */
 export function clearAnimeState(): void {
     currentAnimeState = { ...initialInternalState };
 
@@ -81,9 +66,6 @@ export function clearAnimeState(): void {
     lastValidMetadataTime = 0;
 }
 
-/**
- * Updates anime metadata (title, episode, cover, site, tabId, pageUrl)
- */
 export function updateAnimeMetadata(
     metadata: Partial<AnimeMetadata> & {
         siteKey?: string;
@@ -105,9 +87,6 @@ export function updateAnimeMetadata(
         currentAnimeState.pageUrl = metadata.pageUrl;
 }
 
-/**
- * Updates progress stats (time, paused state)
- */
 export function updateProgressStats(progress: Partial<ProgressStats>): void {
     if (progress.currentMs !== undefined)
         currentAnimeState.currentMs = progress.currentMs ?? 0;
@@ -117,10 +96,6 @@ export function updateProgressStats(progress: Partial<ProgressStats>): void {
         currentAnimeState.isPaused = progress.isPaused ?? false;
 }
 
-/**
- * Evaluates whether a Discord presence update should be sent
- * Handles INFO_UPDATE and TIME_UPDATE message types
- */
 export function evaluateDiscordUpdate(
     messageType: "INFO_UPDATE" | "TIME_UPDATE",
 ): { shouldUpdate: boolean; newEstimatedStart: number } {
@@ -180,9 +155,6 @@ export function evaluateDiscordUpdate(
     return { shouldUpdate, newEstimatedStart };
 }
 
-/**
- * Commits the current state as the last broadcast state
- */
 export function commitBroadcast(newEstimatedStart: number): void {
     lastBroadcast = {
         title: currentAnimeState.title,
@@ -195,10 +167,6 @@ export function commitBroadcast(newEstimatedStart: number): void {
     };
 }
 
-/**
- * Gets a copy of the current state as AnimeState (non-nullable fields for external consumers)
- * Returns null if no active session
- */
 export function getCurrentState(): AnimeState | null {
     if (currentAnimeState.title === null) return null;
 
@@ -213,24 +181,10 @@ export function getCurrentState(): AnimeState | null {
     };
 }
 
-/**
- * Gets the raw internal state (for lease manager, etc.)
- */
 export function getRawState(): InternalAnimeState {
     return { ...currentAnimeState };
 }
 
-/**
- * Checks if there's an active anime session
- */
 export function hasActiveSession(): boolean {
     return currentAnimeState.title !== null;
-}
-
-/**
- * Gets the current state as a payload suitable for Discord activity
- * Only returns non-null values for required fields
- */
-export function getActivityPayload(): AnimeState | null {
-    return getCurrentState();
 }

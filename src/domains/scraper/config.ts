@@ -1,9 +1,3 @@
-/**
- * Node.js-compatible config-time loader for site strategies.
- * Used in wxt.config.ts to generate manifest matches without Vite's import.meta.glob.
- * Parses site files as text to extract domains and iframe_src without importing modules.
- */
-
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,12 +10,7 @@ interface SiteStrategy {
     iframe_src?: string[];
 }
 
-/**
- * Extracts domains and iframe_src from a site strategy file using regex.
- * This avoids importing the module (which would fail due to @/ aliases in Node.js).
- */
 function parseSiteStrategy(fileContent: string): SiteStrategy | null {
-    // Match the domains array
     const domainsMatch = fileContent.match(/domains:\s*\[([^\]]+)\]/);
     const iframeMatch = fileContent.match(/iframe_src:\s*\[([^\]]+)\]/);
 
@@ -43,10 +32,6 @@ function parseSiteStrategy(fileContent: string): SiteStrategy | null {
     return { domains, iframe_src };
 }
 
-/**
- * Extracts match patterns from all strategies for content script registration.
- * Synchronous version for wxt.config.ts.
- */
 export function getContentScriptMatches(): string[] {
     const matches = new Set<string>();
 

@@ -7,9 +7,6 @@ interface CachedCover {
     cachedAt: number;
 }
 
-/**
- * Gets a cached cover URL from local storage
- */
 export async function getCachedCover(title: string): Promise<string | null> {
     const key = `${CACHE_PREFIX}${normalizeTitle(title)}`;
     const item = storage.defineItem<CachedCover | null>(`local:${key}`, {
@@ -19,7 +16,6 @@ export async function getCachedCover(title: string): Promise<string | null> {
     const cached = await item.getValue();
     if (!cached) return null;
 
-    // Check if cache is older than 30 days
     const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
     if (Date.now() - cached.cachedAt > CACHE_TTL_MS) {
         await item.setValue(null);
@@ -29,9 +25,6 @@ export async function getCachedCover(title: string): Promise<string | null> {
     return cached.coverUrl;
 }
 
-/**
- * Caches a cover URL in local storage
- */
 export async function setCachedCover(
     title: string,
     coverUrl: string,
@@ -47,9 +40,6 @@ export async function setCachedCover(
     });
 }
 
-/**
- * Normalizes a title for use as a cache key
- */
 function normalizeTitle(title: string): string {
     return title
         .toLowerCase()
