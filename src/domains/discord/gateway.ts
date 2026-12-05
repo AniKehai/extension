@@ -20,6 +20,7 @@ type ActivityPayload = PlaybackState & {
     currentMs: number;
     durationMs: number;
     isPaused: boolean;
+    buttons?: Array<{ label: string; url: string }>;
 };
 
 export class DiscordGateway {
@@ -251,30 +252,34 @@ export class DiscordGateway {
             episode + (episodeName ? `: ${episodeName}` : "")
         ).slice(0, MAX_STATE_LENGTH);
 
+        const activity: Record<string, unknown> = {
+            name: "Anime",
+            type: 3,
+            application_id: APPLICATION_ID,
+            details: title,
+            state: presenceState,
+            timestamps,
+            assets: {
+                large_image: largeImage,
+                large_text: title,
+                small_image: smallImage,
+                small_text: state.isPaused ? "paused" : "playing",
+            },
+        };
+
+        // Add buttons if provided
+        if (state.buttons && state.buttons.length > 0) {
+            activity.buttons = state.buttons.slice(0, 2).map((btn) => ({
+                label: btn.label,
+                url: btn.url,
+            }));
+        }
+
         const payload = {
             op: 3,
             d: {
                 since: null,
-                activities: isStopped
-                    ? []
-                    : [
-                          {
-                              name: "Anime",
-                              type: 3,
-                              application_id: APPLICATION_ID,
-                              details: title,
-                              state: presenceState,
-                              timestamps,
-                              assets: {
-                                  large_image: largeImage,
-                                  large_text: title,
-                                  small_image: smallImage,
-                                  small_text: state.isPaused
-                                      ? "paused"
-                                      : "playing",
-                              },
-                          },
-                      ],
+                activities: isStopped ? [] : [activity],
                 status: "online",
                 afk: false,
             },

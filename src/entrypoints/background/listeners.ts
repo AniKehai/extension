@@ -1,73 +1,77 @@
-import { processLocalhostRedirect } from "@/domains/discord";
-import { MOBILE_REDIRECT_URI } from "@/shared/constants";
+import {
+    clearAnimeState,
+    getRawState,
+    hasActiveSession,
+} from "@/domains/playback";
+import { strategyByKey } from "@/domains/scraper";
 import { logger } from "@/shared/logger";
-import { authState, gateway } from "./state";
+import { customDomains } from "@/shared/storage";
+import { activityTimeout, clearPresence, resetActivityTimeout } from "./state";
 
-export function setupTabListener(): void {
-    browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-        const targetUrl = changeInfo.url || tab.url;
-        if (!targetUrl) return;
-
-        let parsed: URL;
-        try {
-            parsed = new URL(targetUrl);
-        } catch {
-            return;
+/**
+ * Sets up tab listeners for handling tab removal and activation
+ */
+export function setupTabListeners(): void {
+    // Handle tab removal - if the tracked tab is closed, clear presence immediately
+    browser.tabs.onRemoved.addListener((tabId) => {
+        const rawState = getRawState();
+        if (hasActiveSession() && rawState.tabId === tabId) {
+            logger.log("[listeners] Tracked tab closed, clearing presence");
+            if (activityTimeout) clearTimeout(activityTimeout);
+            clearAnimeState();
+            // We need to clear presence asynchronously, but onRemoved doesn't support async
+            // The presence will be cleared when the timeout fires or next update
+            clearPresence("tab_removed").catch((err) =>
+                logger.error("[listeners] clearPresence failed:", err),
+            );
         }
+    });
 
-        const redirectUri = new URL(MOBILE_REDIRECT_URI);
-        if (
-            parsed.protocol !== redirectUri.protocol ||
-            parsed.hostname !== redirectUri.hostname ||
-            parsed.pathname !== redirectUri.pathname
-        ) {
-            return;
+    // Handle tab activation - when switching away from the tracked tab,
+    // start the activity timeout so presence clears cleanly after the configured timeout
+    browser.tabs.onActivated.addListener(async (activeInfo) => {
+        const rawState = getRawState();
+        if (hasActiveSession() && rawState.tabId !== activeInfo.tabId) {
+            logger.log(
+                "[listeners] Switched away from tracked tab, starting timeout",
+            );
+            resetActivityTimeout();
         }
-
-        browser.tabs.remove(tabId).catch(() => {});
-
-        processLocalhostRedirect(targetUrl).then(async (result) => {
-            if (result.success && result.token) {
-                await browser.storage.local.remove("auth_error");
-                await gateway.connect();
-            } else if (!result.success && result.error) {
-                await browser.storage.local.set({ auth_error: result.error });
-            }
-        });
     });
 }
 
-export function setupStorageListener(): void {
-    browser.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === "local" && changes.discord_token) {
-            if (
-                !changes.discord_token.newValue &&
-                changes.discord_token.oldValue
-            ) {
-                if (authState.isLoggingOut) return;
+/**
+ * Registers custom domain content scripts dynamically
+ */
+export async function registerCustomDomainScripts(): Promise<void> {
+    const domains = await customDomains.getValue();
+    if (!domains || Object.keys(domains).length === 0) return;
 
-                logger.warn(
-                    "Discord token expired or removed. Prompting for re-auth.",
-                );
+    const { content_scripts: contentScripts = [] } =
+        browser.runtime.getManifest();
 
-                if (browser.action?.openPopup) {
-                    browser.action.openPopup().catch((err) => {
-                        logger.warn(
-                            "Popup blocked by browser security, falling back to tab.",
-                            err,
-                        );
-                        browser.tabs.create({
-                            url: browser.runtime.getURL("/popup.html"),
-                            active: true,
-                        });
-                    });
-                } else {
-                    browser.tabs.create({
-                        url: browser.runtime.getURL("/popup.html"),
-                        active: true,
-                    });
-                }
+    for (const cs of contentScripts) {
+        if (!cs.js?.length || !cs.matches?.length) continue;
+
+        for (const [domain, siteKey] of Object.entries(domains)) {
+            if (!strategyByKey[siteKey]) continue;
+
+            const tabs = await browser.tabs.query({ url: `*://${domain}/*` });
+            for (const tab of tabs) {
+                if (tab.id === undefined) continue;
+
+                browser.scripting
+                    .executeScript({
+                        target: {
+                            tabId: tab.id,
+                            allFrames: cs.all_frames ?? false,
+                        },
+                        files: cs.js as never,
+                    })
+                    .catch((err) =>
+                        logger.warn("[customDomain]", tab.url, err),
+                    );
             }
         }
-    });
+    }
 }

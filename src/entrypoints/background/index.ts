@@ -2,7 +2,7 @@ import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { logger } from "@/shared/logger";
 import { captureError, initSentry } from "@/utils/sentry";
 import { initLastSeenVersion, setupLifecycleListeners } from "./lifecycle";
-import { setupStorageListener, setupTabListener } from "./listeners";
+import { registerCustomDomainScripts, setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
 import { gateway } from "./state";
 
@@ -35,14 +35,16 @@ export default defineBackground(async () => {
     // Set up lifecycle listeners (welcome/changelog on install/update)
     setupLifecycleListeners();
 
-    // Set up tab listener (mobile OAuth redirect handling)
-    setupTabListener();
-
-    // Set up storage listener (token expiry handling)
-    setupStorageListener();
+    // Set up tab listeners (tab removal/activation for presence management)
+    setupTabListeners();
 
     // Set up message listener (content script messages, popup commands)
     setupMessageListener();
+
+    // Register custom domain content scripts on startup
+    registerCustomDomainScripts().catch((err) =>
+        logger.error("[background] Custom domain registration failed:", err),
+    );
 
     // Refresh Discord user on startup
     refreshDiscordUserOnStartup().catch((error) => {

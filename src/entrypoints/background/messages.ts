@@ -10,7 +10,6 @@ import {
     getActivityPayload,
     getRawState,
     hasActiveSession,
-    updateAnimeState,
 } from "@/domains/playback";
 import { logger } from "@/shared/logger";
 import {
@@ -23,44 +22,40 @@ import { captureError, setSentryUser } from "@/utils/sentry";
 import {
     activityTimeout,
     authState,
+    clearPresence,
     gateway,
+    handleInfoUpdate,
+    handleStopped,
+    handleTimeUpdate,
     publishPresence,
     reinjectContentScripts,
     settingsReady,
     settingsState,
-    shouldUpdatePresence,
 } from "./state";
 
 export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
-        (message: RuntimeMessage, _sender, sendResponse) => {
+        (message: RuntimeMessage, sender, sendResponse) => {
             const handleMessage = async () => {
                 await settingsReady;
 
-                // Handle FULL_UPDATE from content script - single source of truth
-                if (message.type === "FULL_UPDATE") {
-                    const { metadata, progress, siteKey } = message;
+                // Handle INFO_UPDATE from content script (main frame)
+                if (message.type === "INFO_UPDATE") {
+                    await handleInfoUpdate(message, sender);
+                    sendResponse({ success: true });
+                    return;
+                }
 
-                    // Update playback state with both metadata and progress
-                    updateAnimeState({
-                        title: metadata.title ?? null,
-                        episode: metadata.episode ?? null,
-                        episodeName: metadata.episodeName ?? undefined,
-                        coverUrl: metadata.coverUrl ?? null,
-                        siteKey,
-                        currentMs: progress.currentMs ?? 0,
-                        durationMs: progress.durationMs ?? 0,
-                        isPaused: progress.isPaused ?? false,
-                    });
+                // Handle TIME_UPDATE from content script (video frame or direct-video main frame)
+                if (message.type === "TIME_UPDATE") {
+                    await handleTimeUpdate(message, sender);
+                    sendResponse({ success: true });
+                    return;
+                }
 
-                    // Persist current anime state for popup to watch reactively
-                    const animeState = getActivityPayload();
-                    await currentAnimeState.setValue(animeState);
-
-                    // Check if we should update Discord presence
-                    await shouldUpdatePresence({
-                        type: "FULL_UPDATE",
-                    } as RuntimeMessage);
+                // Handle STOPPED from content script
+                if (message.type === "STOPPED") {
+                    await handleStopped(message, sender);
                     sendResponse({ success: true });
                     return;
                 }
@@ -150,29 +145,12 @@ export function setupMessageListener(): void {
                     await activityEnabled.setValue(enabled);
                     if (!enabled) {
                         if (activityTimeout) clearTimeout(activityTimeout);
+                        await clearPresence("activity_disabled");
+                    } else {
+                        // Re-publish presence if there's an active session
                         if (hasActiveSession()) {
-                            const rawState = getRawState();
-                            gateway
-                                .setActivity({
-                                    type: "STOPPED",
-                                    title: rawState.title ?? "",
-                                    episode: rawState.episode ?? "",
-                                    episodeName: rawState.episodeName,
-                                    coverUrl: rawState.coverUrl ?? "",
-                                    currentMs: rawState.currentMs,
-                                    durationMs: rawState.durationMs,
-                                    isPaused: rawState.isPaused,
-                                })
-                                .catch((err) => {
-                                    logger.error("[setActivity/toggle]", err);
-                                    captureError(err, {
-                                        entrypoint: "background",
-                                        action: "set_activity_toggle",
-                                    });
-                                });
+                            await publishPresence("activity_enabled");
                         }
-                        clearAnimeState();
-                        await currentAnimeState.setValue(null);
                     }
                     sendResponse({ success: true });
                     return;
@@ -192,7 +170,9 @@ export function setupMessageListener(): void {
                         return;
                     }
 
-                    publishPresence("setPrivacy/toggle");
+                    if (hasActiveSession()) {
+                        await publishPresence("setPrivacy/toggle");
+                    }
                     sendResponse({ success: true });
                     return;
                 }
@@ -250,34 +230,6 @@ export function setupMessageListener(): void {
                     return;
                 }
 
-                if (message.type === "STOPPED") {
-                    if (hasActiveSession()) {
-                        const rawState = getRawState();
-                        gateway
-                            .setActivity({
-                                type: "STOPPED",
-                                title: rawState.title ?? "",
-                                episode: rawState.episode ?? "",
-                                episodeName: rawState.episodeName,
-                                coverUrl: rawState.coverUrl ?? "",
-                                currentMs: rawState.currentMs,
-                                durationMs: rawState.durationMs,
-                                isPaused: rawState.isPaused,
-                            })
-                            .catch((err) => {
-                                logger.error("[setActivity/stopped]", err);
-                                captureError(err, {
-                                    entrypoint: "background",
-                                    action: "set_activity_stopped",
-                                });
-                            });
-                    }
-                    if (activityTimeout) clearTimeout(activityTimeout);
-                    clearAnimeState();
-                    await currentAnimeState.setValue(null);
-                    return;
-                }
-
                 if (message.type === "FETCH_ANILIST") {
                     const coverUrl = await fetchAnilistCover(message.anilistId);
                     sendResponse({ coverUrl });
@@ -297,6 +249,12 @@ export function setupMessageListener(): void {
                     sendResponse({ success: true });
                     return;
                 }
+
+                if (message.type === "REREGISTER_CUSTOM_DOMAINS") {
+                    await reinjectContentScripts();
+                    sendResponse({ success: true });
+                    return;
+                }
             };
 
             handleMessage();
@@ -312,7 +270,8 @@ export function setupMessageListener(): void {
                 message.type === "FETCH_ANILIST" ||
                 message.type === "FETCH_ANILIST_BY_TITLE" ||
                 message.type === "FETCH_DISCORD_USER" ||
-                message.type === "REINJECT_CONTENT_SCRIPTS"
+                message.type === "REINJECT_CONTENT_SCRIPTS" ||
+                message.type === "REREGISTER_CUSTOM_DOMAINS"
             ) {
                 return true;
             }

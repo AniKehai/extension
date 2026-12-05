@@ -1,4 +1,12 @@
 export {
+    customDomains,
+    disabledSites,
+    showActivityButtons,
+    showEpisodeTitle,
+    showProgressBar,
+    showSiteName,
+} from "@/shared/storage";
+export {
     registerCustomDomainScripts,
     reRegisterCustomDomainScripts,
     unregisterAllCustomDomainScripts,
@@ -11,11 +19,3 @@ export {
     removeCustomDomainPermissions,
     requestCustomDomainPermissions,
 } from "./permissions";
-export {
-    customDomains,
-    disabledSites,
-    showActivityButtons,
-    showEpisodeTitle,
-    showProgressBar,
-    showSiteName,
-} from "./settings";

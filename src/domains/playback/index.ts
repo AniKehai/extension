@@ -7,6 +7,5 @@ export {
     getRawState,
     hasActiveSession,
     updateAnimeMetadata,
-    updateAnimeState,
     updateProgressStats,
 } from "./state";

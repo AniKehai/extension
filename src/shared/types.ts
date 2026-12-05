@@ -29,13 +29,17 @@ export type RuntimeMessage =
     | { type: "FETCH_ANILIST_BY_TITLE"; title: string }
     | { type: "FETCH_DISCORD_USER" }
     | { type: "REINJECT_CONTENT_SCRIPTS" }
+    | { type: "REREGISTER_CUSTOM_DOMAINS" }
     | {
-          type: "FULL_UPDATE";
+          type: "INFO_UPDATE";
           siteKey: string;
           metadata: AnimeMetadata;
+          pageUrl: string;
+      }
+    | {
+          type: "TIME_UPDATE";
+          siteKey: string;
           progress: ProgressStats;
-          isMainFrame: boolean;
-          isVideoFrame: boolean;
       };
 
 export interface AnimeMetadata {
