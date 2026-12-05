@@ -30,8 +30,8 @@ let wasTracking = false;
 // Context reference for invalidation checks
 let scriptCtx: ContentScriptContext | null = null;
 
-// Idempotency guard: keyed by extension runtime ID to allow new versions to take over
-const RUNTIME_ID_KEY = Symbol.for("anikehai.content.runtimeId");
+// Active instance handover: keyed by Symbol to allow cleanup of previous instance
+const CLEANUP_KEY = Symbol.for("anikehai.content.cleanup");
 
 function isContextValid(): boolean {
     return Boolean(
@@ -283,23 +283,44 @@ export default defineContentScript({
     allFrames: true,
 
     async main(ctx) {
-        // Idempotency guard: prevent duplicate initialization in same runtime
-        // Allows new extension versions (new runtime ID) to take over
-        const currentRuntimeId = browser.runtime?.id;
-        if (currentRuntimeId) {
-            const windowRecord = window as unknown as Record<symbol, string>;
-            const existingRuntimeId = windowRecord[RUNTIME_ID_KEY];
-            if (existingRuntimeId === currentRuntimeId) {
-                logger.log(
-                    "[content] Already initialized for this runtime, skipping",
-                );
-                return;
+        // Active instance handover: tear down previous instance if any
+        const windowRecord = window as unknown as Record<symbol, unknown>;
+        const previousCleanup = windowRecord[CLEANUP_KEY];
+        if (typeof previousCleanup === "function") {
+            try {
+                previousCleanup();
+            } catch {
+                // Ignore cleanup errors from previous instance
             }
-            windowRecord[RUNTIME_ID_KEY] = currentRuntimeId;
         }
 
         scriptCtx = ctx;
         initSentry("content");
+
+        // Cleanup helper to tear down this instance
+        const cleanup = (): void => {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = null;
+            try {
+                // Unwatch may throw if context is already invalidated
+                unwatchInterval();
+            } catch {
+                // Ignore
+            }
+            try {
+                unwatchDisabled();
+            } catch {
+                // Ignore
+            }
+            scriptCtx = null;
+            // Only delete if we're still the registered cleanup
+            if (windowRecord[CLEANUP_KEY] === cleanup) {
+                delete windowRecord[CLEANUP_KEY];
+            }
+        };
+
+        // Register this instance's cleanup
+        windowRecord[CLEANUP_KEY] = cleanup;
 
         ctx.addEventListener(window, "error", (event: ErrorEvent) => {
             if (isContextInvalidatedError(event.error)) {
@@ -336,6 +357,9 @@ export default defineContentScript({
             void handleLocationChange();
         });
 
+        let unwatchInterval = (): void => {};
+        let unwatchDisabled = (): void => {};
+
         try {
             await refreshSettings();
             await scrapeAndSend();
@@ -348,27 +372,24 @@ export default defineContentScript({
                 if (intervalId) clearInterval(intervalId);
                 intervalId = null;
             }
+            cleanup();
             return;
         }
 
-        const unwatchInterval = checkActivityInterval.watch((newInterval) => {
+        unwatchInterval = checkActivityInterval.watch((newInterval) => {
             if (!isContextValid()) return;
             currentCheckInterval = newInterval ?? 5;
             startInterval();
         });
 
-        const unwatchDisabled = disabledSites.watch((newDisabled) => {
+        unwatchDisabled = disabledSites.watch((newDisabled) => {
             if (!isContextValid()) return;
             currentDisabledSites = new Set(newDisabled ?? []);
             void handleLocationChange();
         });
 
         ctx.onInvalidated(() => {
-            if (intervalId) clearInterval(intervalId);
-            intervalId = null;
-            unwatchInterval();
-            unwatchDisabled();
-            scriptCtx = null;
+            cleanup();
         });
     },
 });

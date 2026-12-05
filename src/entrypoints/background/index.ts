@@ -56,7 +56,8 @@ export default defineBackground(() => {
     });
 
     // Ensure content scripts are injected on background startup (handles chrome://extensions reload, Off→On, browser restart)
-    void ensureContentScriptsInjected(false);
+    // Force reinjection so toggling Off → On (where storage.session retains runtime.id) still reinjects into open tabs
+    void ensureContentScriptsInjected(true);
 
     // Also handle browser startup (onStartup fires when browser starts with extension enabled)
     browser.runtime.onStartup.addListener(() => {

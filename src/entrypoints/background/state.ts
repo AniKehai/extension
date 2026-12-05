@@ -273,8 +273,8 @@ export async function handleInfoUpdate(
     message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
     sender: { tab?: { id?: number; active?: boolean } },
 ): Promise<void> {
-    if (!sender.tab?.active || sender.tab?.id === undefined) {
-        logger.log("[handleInfoUpdate] Ignoring update from inactive tab");
+    if (sender.tab?.id === undefined) {
+        logger.log("[handleInfoUpdate] Ignoring update from tab without id");
         return;
     }
 
@@ -288,6 +288,19 @@ export async function handleInfoUpdate(
     if (disabledSet.has(siteKey)) {
         logger.log(
             `[handleInfoUpdate] Ignoring update from disabled site: ${siteKey}`,
+        );
+        return;
+    }
+
+    // Only reject inactive tab if there's already an active session from a different tab
+    const rawState = getRawState();
+    if (
+        hasActiveSession() &&
+        rawState.tabId !== sender.tab.id &&
+        !sender.tab.active
+    ) {
+        logger.log(
+            "[handleInfoUpdate] Ignoring update from inactive tab (active session exists on different tab)",
         );
         return;
     }
@@ -316,8 +329,8 @@ export async function handleTimeUpdate(
     message: Extract<RuntimeMessage, { type: "TIME_UPDATE" }>,
     sender: { tab?: { id?: number; active?: boolean } },
 ): Promise<void> {
-    if (!sender.tab?.active || sender.tab?.id === undefined) {
-        logger.log("[handleTimeUpdate] Ignoring update from inactive tab");
+    if (sender.tab?.id === undefined) {
+        logger.log("[handleTimeUpdate] Ignoring update from tab without id");
         return;
     }
 
@@ -361,10 +374,8 @@ export async function handleStopped(
     _message: Extract<RuntimeMessage, { type: "STOPPED" }>,
     sender: { tab?: { id?: number; active?: boolean } },
 ): Promise<void> {
-    if (!sender.tab?.active || sender.tab?.id === undefined) {
-        logger.log(
-            "[handleStopped] Ignoring STOPPED from inactive/different tab",
-        );
+    if (sender.tab?.id === undefined) {
+        logger.log("[handleStopped] Ignoring STOPPED from tab without id");
         return;
     }
 
