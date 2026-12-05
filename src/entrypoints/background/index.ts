@@ -4,7 +4,7 @@ import { captureError, initSentry } from "@/utils/sentry";
 import { initLastSeenVersion, setupLifecycleListeners } from "./lifecycle";
 import { registerCustomDomainScripts, setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
-import { gateway } from "./state";
+import { gateway, setupCustomizationWatchers } from "./state";
 
 export default defineBackground(async () => {
     initSentry("background");
@@ -40,6 +40,9 @@ export default defineBackground(async () => {
 
     // Set up message listener (content script messages, popup commands)
     setupMessageListener();
+
+    // Set up customization watchers for instant presence updates
+    setupCustomizationWatchers();
 
     // Register custom domain content scripts on startup
     registerCustomDomainScripts().catch((err) =>

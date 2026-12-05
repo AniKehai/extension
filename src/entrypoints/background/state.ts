@@ -70,6 +70,30 @@ export const settingsReady = browser.storage.local
     });
 
 /**
+ * Sets up watchers for customization settings to instantly update presence
+ */
+export function setupCustomizationWatchers(): void {
+    const _watchers = [
+        activityEnabled.watch(() =>
+            publishPresence("customization/activityEnabled"),
+        ),
+        showEpisodeTitle.watch(() =>
+            publishPresence("customization/showEpisodeTitle"),
+        ),
+        showProgressBar.watch(() =>
+            publishPresence("customization/showProgressBar"),
+        ),
+        showSiteName.watch(() => publishPresence("customization/showSiteName")),
+        showActivityButtons.watch(() =>
+            publishPresence("customization/showActivityButtons"),
+        ),
+        privacyEnabled.watch(() =>
+            publishPresence("customization/privacyEnabled"),
+        ),
+    ];
+}
+
+/**
  * Builds the resolved Discord activity payload applying all customization settings
  * This is the single source of truth - what gets sent to Discord is exactly what gets stored in currentAnimeState
  */
@@ -92,11 +116,25 @@ async function buildResolvedPayload(
         showActivityButtons.getValue(),
     ]);
 
-    const _privacy = privacyEnabledValue === true;
+    const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
     const showProgress = showProgressBarValue !== false;
     const showSite = showSiteNameValue !== false;
     const _showButtons = showActivityButtonsValue !== false;
+
+    // Privacy mode: mask all identifying information
+    if (privacy) {
+        const resolved: ReturnType<typeof getActivityPayload> = {
+            title: "Anime",
+            episode: "Private Session",
+            episodeName: undefined,
+            coverUrl: "",
+            isPaused: rawState.isPaused,
+            currentMs: 0,
+            durationMs: 0,
+        };
+        return resolved;
+    }
 
     // Resolve cover URL with AniList fallback
     const resolvedCoverUrl = await resolveCoverUrl(
@@ -165,20 +203,25 @@ export async function publishPresence(context: string): Promise<void> {
 
     // Build activity buttons if enabled
     let buttons: Array<{ label: string; url: string }> | undefined;
-    if (
-        resolvedPayload.currentMs > 0 ||
-        resolvedPayload.durationMs > 0 ||
-        !resolvedPayload.isPaused
-    ) {
-        // Only add buttons if we have meaningful state
-        const pageUrl = rawState.pageUrl ?? "https://anikehai.vercel.app";
-        const showButtonsValue = await showActivityButtons.getValue();
-        if (showButtonsValue !== false) {
-            buttons = [
-                { label: "Watch on Site", url: pageUrl },
-                { label: "AniKehai", url: "https://anikehai.vercel.app" },
-            ];
+    const showButtonsValue = await showActivityButtons.getValue();
+    if (showButtonsValue !== false && rawState.pageUrl) {
+        // Validate pageUrl is HTTPS
+        let pageUrl: string;
+        try {
+            const url = new URL(rawState.pageUrl);
+            if (url.protocol === "https:") {
+                pageUrl = rawState.pageUrl;
+            } else {
+                pageUrl = "https://anikehai.vercel.app";
+            }
+        } catch {
+            pageUrl = "https://anikehai.vercel.app";
         }
+
+        buttons = [
+            { label: "Watch on Site", url: pageUrl },
+            { label: "AniKehai", url: "https://anikehai.vercel.app" },
+        ];
     }
 
     // Send to Discord gateway
