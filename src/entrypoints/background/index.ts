@@ -11,7 +11,11 @@ import { setupMessageListener } from "./messages";
 import { gateway, setupCustomizationWatchers } from "./state";
 
 export default defineBackground(() => {
-    initSentry("background");
+    // Set logger entrypoint for breadcrumb tagging
+    logger.setEntrypoint("background");
+
+    // Initialize Sentry (background-only)
+    initSentry();
 
     self.addEventListener("error", (event) => {
         captureError(

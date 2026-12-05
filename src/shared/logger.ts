@@ -1,4 +1,119 @@
+import { addBreadcrumb, clearLocalBreadcrumbs } from "./errors";
+import type { EntrypointName, ExtensionBreadcrumb } from "./types";
+
 let isEnabled = false;
+
+let currentEntrypoint: EntrypointName = "background";
+
+/**
+ * Set the current entrypoint for breadcrumb tagging.
+ * Called once at startup in each entrypoint.
+ */
+export function setLoggerEntrypoint(entrypoint: EntrypointName): void {
+    currentEntrypoint = entrypoint;
+}
+
+/**
+ * Create a namespaced logger for a specific module/category.
+ */
+export function createLogger(namespace: string) {
+    const logFn = (
+        level: ExtensionBreadcrumb["level"],
+        message: string,
+        ...data: unknown[]
+    ) => {
+        const sanitizedData =
+            data.length > 0 ? sanitizeLogData(data) : undefined;
+
+        // Print to console
+        const prefix = `[${level.toUpperCase()}] [${namespace}]`;
+        const args = [prefix, message, ...data];
+        if (level === "error") {
+            console.error(...args);
+        } else if (level === "warning") {
+            console.warn(...args);
+        } else {
+            console.log(...args);
+        }
+
+        // Record breadcrumb
+        const breadcrumb: ExtensionBreadcrumb = {
+            timestamp: Date.now(),
+            entrypoint: currentEntrypoint,
+            category: namespace,
+            level,
+            message,
+            data: sanitizedData,
+        };
+        addBreadcrumb(breadcrumb);
+
+        // If error level, also report as error
+        if (level === "error" && data.length > 0) {
+            const errorLike = data.find((d) => d instanceof Error);
+            if (errorLike instanceof Error) {
+                reportLogError(errorLike, message, namespace);
+            }
+        }
+    };
+
+    return {
+        debug: (message: string, ...data: unknown[]) =>
+            logFn("debug", message, ...data),
+        info: (message: string, ...data: unknown[]) =>
+            logFn("info", message, ...data),
+        warn: (message: string, ...data: unknown[]) =>
+            logFn("warning", message, ...data),
+        error: (message: string, ...data: unknown[]) =>
+            logFn("error", message, ...data),
+    };
+}
+
+/**
+ * Sanitize log data for breadcrumbs.
+ */
+function sanitizeLogData(
+    data: unknown[],
+): Record<string, string | number | boolean> {
+    const result: Record<string, string | number | boolean> = {};
+    for (let i = 0; i < data.length; i++) {
+        const value = data[i];
+        if (value instanceof Error) {
+            result[`error_${i}`] = `${value.name}: ${value.message}`;
+            if (value.stack) {
+                result[`stack_${i}`] = value.stack.slice(0, 200);
+            }
+        } else if (value && typeof value === "object") {
+            try {
+                result[`obj_${i}`] = JSON.stringify(value).slice(0, 200);
+            } catch {
+                result[`obj_${i}`] = "[unserializable]";
+            }
+        } else {
+            result[`arg_${i}`] = String(value).slice(0, 200);
+        }
+    }
+    return result;
+}
+
+/**
+ * Report an error from logger.error() calls.
+ */
+function reportLogError(
+    error: Error,
+    message: string,
+    namespace: string,
+): void {
+    try {
+        const { reportError } = require("./errors");
+        reportError(error, {
+            entrypoint: currentEntrypoint,
+            action: `logger.${namespace}`,
+            extra: { message },
+        });
+    } catch {
+        // Ignore
+    }
+}
 
 if (typeof browser !== "undefined" && browser.storage) {
     try {
@@ -41,6 +156,7 @@ if (typeof browser !== "undefined" && browser.storage) {
     });
 }
 
+// Backward-compatible global logger
 const evaluate = (arg: unknown) => (typeof arg === "function" ? arg() : arg);
 
 export const logger = {
@@ -58,4 +174,10 @@ export const logger = {
     error: (...args: unknown[]) => {
         console.error("[ERROR]", ...args.map(evaluate));
     },
+    // Expose the new namespaced logger factory
+    create: createLogger,
+    // Expose setEntrypoint for initialization
+    setEntrypoint: setLoggerEntrypoint,
+    // Expose clearBreadcrumbs for telemetry toggle
+    clearBreadcrumbs: () => clearLocalBreadcrumbs(currentEntrypoint),
 };

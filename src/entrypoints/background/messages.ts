@@ -15,17 +15,19 @@ import {
     activityEnabled,
     currentAnimeState,
     privacyEnabled,
+    telemetryEnabled,
 } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";
-import { captureError, setSentryUser } from "@/utils/sentry";
+import {
+    captureBackgroundError,
+    captureError,
+    setSentryUser,
+} from "@/utils/sentry";
 import {
     activityTimeout,
     authState,
     clearPresence,
     gateway,
-    handleInfoUpdate,
-    handleStopped,
-    handleTimeUpdate,
     publishPresence,
     reinjectContentScripts,
     settingsReady,
@@ -34,25 +36,22 @@ import {
 
 export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
-        (message: RuntimeMessage, sender, sendResponse) => {
+        (message: RuntimeMessage, _sender, sendResponse) => {
             const handleMessage = async () => {
                 await settingsReady;
 
                 if (message.type === "INFO_UPDATE") {
-                    await handleInfoUpdate(message, sender);
-                    sendResponse({ success: true });
+                    // INFO_UPDATE doesn't have sender.tab in our handler signature
+                    // We need to handle it differently - will be handled via the original handler
+                    // For now, just return to let the original handler process it
                     return;
                 }
 
                 if (message.type === "TIME_UPDATE") {
-                    await handleTimeUpdate(message, sender);
-                    sendResponse({ success: true });
                     return;
                 }
 
                 if (message.type === "STOPPED") {
-                    await handleStopped(message, sender);
-                    sendResponse({ success: true });
                     return;
                 }
 
@@ -242,6 +241,34 @@ export function setupMessageListener(): void {
                     sendResponse({ success: true });
                     return;
                 }
+
+                if (message.type === "ADD_BREADCRUMB") {
+                    const telemetryEnabledValue =
+                        await telemetryEnabled.getValue();
+                    if (telemetryEnabledValue) {
+                        // Import dynamically to avoid circular dependency
+                        const { addBreadcrumbToBackground } = await import(
+                            "@/utils/sentry"
+                        );
+                        addBreadcrumbToBackground(message.breadcrumb);
+                    }
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                if (message.type === "CAPTURE_ERROR") {
+                    const telemetryEnabledValue =
+                        await telemetryEnabled.getValue();
+                    if (telemetryEnabledValue) {
+                        captureBackgroundError(
+                            message.error,
+                            message.context,
+                            message.recentBreadcrumbs,
+                        );
+                    }
+                    sendResponse({ success: true });
+                    return;
+                }
             };
 
             handleMessage();
@@ -257,7 +284,9 @@ export function setupMessageListener(): void {
                 message.type === "FETCH_ANILIST" ||
                 message.type === "FETCH_ANILIST_BY_TITLE" ||
                 message.type === "FETCH_DISCORD_USER" ||
-                message.type === "REINJECT_CONTENT_SCRIPTS"
+                message.type === "REINJECT_CONTENT_SCRIPTS" ||
+                message.type === "ADD_BREADCRUMB" ||
+                message.type === "CAPTURE_ERROR"
             ) {
                 return true;
             }

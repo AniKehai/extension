@@ -1,5 +1,6 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { getContentScriptMatches, strategyByKey } from "@/domains/scraper";
+import { guardSync } from "@/shared/errors";
 import { logger } from "@/shared/logger";
 import {
     MAX_EPISODE_LENGTH,
@@ -10,7 +11,6 @@ import {
 } from "@/shared/sanitize";
 import { checkActivityInterval, disabledSites } from "@/shared/storage";
 import type { AnimeMetadata, ProgressStats } from "@/shared/types";
-import { captureError, initSentry } from "@/utils/sentry";
 
 const isMatch = (host: string, d: string) => host === d;
 const isSubdomainMatch = (host: string, d: string) =>
@@ -32,6 +32,18 @@ let scriptCtx: ContentScriptContext | null = null;
 
 // Active instance handover: keyed by Symbol to allow cleanup of previous instance
 const CLEANUP_KEY = Symbol.for("anikehai.content.cleanup");
+
+// Extension origin for filtering host-page errors
+const EXTENSION_ORIGIN =
+    typeof browser !== "undefined" ? browser.runtime.getURL("") : "";
+
+function isExtensionFrame(filename?: string, stack?: string): boolean {
+    return (
+        filename?.startsWith(EXTENSION_ORIGIN) ??
+        (false || stack?.includes(EXTENSION_ORIGIN)) ??
+        false
+    );
+}
 
 function isContextValid(): boolean {
     return Boolean(
@@ -283,6 +295,9 @@ export default defineContentScript({
     allFrames: true,
 
     async main(ctx) {
+        // Set logger entrypoint for breadcrumb tagging
+        logger.setEntrypoint("content");
+
         // Active instance handover: tear down previous instance if any
         const windowRecord = window as unknown as Record<symbol, unknown>;
         const previousCleanup = windowRecord[CLEANUP_KEY];
@@ -295,7 +310,6 @@ export default defineContentScript({
         }
 
         scriptCtx = ctx;
-        initSentry("content");
 
         // Cleanup helper to tear down this instance
         const cleanup = (): void => {
@@ -327,12 +341,21 @@ export default defineContentScript({
                 event.preventDefault();
                 return;
             }
-            captureError(
-                event.error ?? new Error(event.message ?? "Unknown error"),
+            // Only report errors originating from extension frames
+            if (!isExtensionFrame(event.filename, undefined)) {
+                return;
+            }
+            guardSync(
                 {
                     entrypoint: "content",
-                    action: "uncaught_error",
                     site: window.location.hostname,
+                    action: "uncaught_error",
+                },
+                () => {
+                    throw (
+                        event.error ??
+                        new Error(event.message ?? "Unknown error")
+                    );
                 },
             );
         });
@@ -345,11 +368,26 @@ export default defineContentScript({
                     event.preventDefault();
                     return;
                 }
-                captureError(event.reason, {
-                    entrypoint: "content",
-                    action: "unhandled_rejection",
-                    site: window.location.hostname,
-                });
+                // Only report rejections originating from extension frames
+                const stack =
+                    event.reason instanceof Error
+                        ? event.reason.stack
+                        : undefined;
+                if (!isExtensionFrame(undefined, stack)) {
+                    return;
+                }
+                guardSync(
+                    {
+                        entrypoint: "content",
+                        site: window.location.hostname,
+                        action: "unhandled_rejection",
+                    },
+                    () => {
+                        throw event.reason instanceof Error
+                            ? event.reason
+                            : new Error(String(event.reason));
+                    },
+                );
             },
         );
 
