@@ -1,9 +1,9 @@
+import { syncCustomDomainScripts } from "@/domains/customization";
 import {
     clearAnimeState,
     getRawState,
     hasActiveSession,
 } from "@/domains/playback";
-import { strategyByKey } from "@/domains/scraper";
 import { logger } from "@/shared/logger";
 import { customDomains } from "@/shared/storage";
 import { activityTimeout, clearPresence, resetActivityTimeout } from "./state";
@@ -35,32 +35,5 @@ export function setupTabListeners(): void {
 export async function registerCustomDomainScripts(): Promise<void> {
     const domains = await customDomains.getValue();
     if (!domains || Object.keys(domains).length === 0) return;
-
-    const { content_scripts: contentScripts = [] } =
-        browser.runtime.getManifest();
-
-    for (const cs of contentScripts) {
-        if (!cs.js?.length || !cs.matches?.length) continue;
-
-        for (const [domain, siteKey] of Object.entries(domains)) {
-            if (!strategyByKey[siteKey]) continue;
-
-            const tabs = await browser.tabs.query({ url: `*://${domain}/*` });
-            for (const tab of tabs) {
-                if (tab.id === undefined) continue;
-
-                browser.scripting
-                    .executeScript({
-                        target: {
-                            tabId: tab.id,
-                            allFrames: cs.all_frames ?? false,
-                        },
-                        files: cs.js as never,
-                    })
-                    .catch((err) =>
-                        logger.warn("[customDomain]", tab.url, err),
-                    );
-            }
-        }
-    }
+    await syncCustomDomainScripts(domains);
 }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import {
+    removeDomainPermission,
+    requestDomainPermission,
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
@@ -370,9 +372,28 @@ export function useExtensionStatus() {
         [disabledSitesState],
     );
 
+    const normalizeDomain = useCallback((domain: string): string => {
+        return domain
+            .toLowerCase()
+            .replace(/^https?:\/\//, "")
+            .replace(/^www\./, "")
+            .replace(/\/.*$/, "");
+    }, []);
+
     const addCustomDomain = useCallback(
         async (domain: string, siteKey: string) => {
-            const newDomains = { ...customDomainsState, [domain]: siteKey };
+            const normalizedDomain = normalizeDomain(domain);
+            if (!normalizedDomain) return;
+
+            const granted = await requestDomainPermission(normalizedDomain);
+            if (!granted) {
+                throw new Error("Permission denied for custom domain");
+            }
+
+            const newDomains = {
+                ...customDomainsState,
+                [normalizedDomain]: siteKey,
+            };
             setCustomDomainsState(newDomains);
             try {
                 await customDomains.setValue(newDomains);
@@ -389,19 +410,21 @@ export function useExtensionStatus() {
                 setCustomDomainsState(customDomainsState);
             }
         },
-        [customDomainsState],
+        [customDomainsState, normalizeDomain],
     );
 
     const removeCustomDomain = useCallback(
         async (domain: string) => {
+            const normalizedDomain = normalizeDomain(domain);
             const newDomains = { ...customDomainsState };
-            delete newDomains[domain];
+            delete newDomains[normalizedDomain];
             setCustomDomainsState(newDomains);
             try {
                 await customDomains.setValue(newDomains);
                 await browser.runtime.sendMessage({
                     type: "REREGISTER_CUSTOM_DOMAINS",
                 });
+                await removeDomainPermission(normalizedDomain);
             } catch (err) {
                 logger.error("[popup] failed to remove custom domain", err);
                 captureError(err, {
@@ -412,7 +435,7 @@ export function useExtensionStatus() {
                 setCustomDomainsState(customDomainsState);
             }
         },
-        [customDomainsState],
+        [customDomainsState, normalizeDomain],
     );
 
     const toggleLeaderboardOptIn = useCallback(

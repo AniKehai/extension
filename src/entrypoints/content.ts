@@ -29,11 +29,20 @@ let currentDisabledSites = new Set<string>();
 let currentCustomDomains: Record<string, string> = {};
 
 let intervalId: ReturnType<typeof setInterval> | null = null;
+let wasTracking = false;
 
 function resolveSiteKey(host: string): string | null {
     const customKey = currentCustomDomains[host];
     if (customKey && strategyByKey[customKey]) {
         return customKey;
+    }
+
+    for (const [domain, customSiteKey] of Object.entries(
+        currentCustomDomains,
+    )) {
+        if (strategyByKey[customSiteKey] && isSubdomainMatch(host, domain)) {
+            return customSiteKey;
+        }
     }
 
     for (const [key, strategy] of Object.entries(strategyByKey)) {
@@ -88,10 +97,6 @@ async function scrapeAndSend(): Promise<void> {
 
     const siteKey = resolveSiteKey(host);
     if (!siteKey) return;
-    if (currentDisabledSites.has(siteKey)) {
-        logger.log(`[content] Site disabled: ${siteKey}`);
-        return;
-    }
 
     const strategy = strategyByKey[siteKey];
     if (!strategy) return;
@@ -103,6 +108,17 @@ async function scrapeAndSend(): Promise<void> {
         isMainFrame && strategy.iframe_src.length === 0;
 
     if (!isMainFrame && !isVideoFrame && !isDirectVideoMainFrame) {
+        return;
+    }
+
+    const siteDisabled = currentDisabledSites.has(siteKey);
+
+    if (siteDisabled) {
+        if (isMainFrame && wasTracking) {
+            logger.log(`[content] Site disabled, sending STOPPED: ${siteKey}`);
+            sendStopped(siteKey);
+            wasTracking = false;
+        }
         return;
     }
 
@@ -140,10 +156,12 @@ async function scrapeAndSend(): Promise<void> {
                 return;
             }
             sendStopped(siteKey);
+            wasTracking = false;
             return;
         }
 
         sendInfoUpdate(siteKey, metadata, window.location.href);
+        wasTracking = true;
     }
 
     if (isVideoFrame || isDirectVideoMainFrame) {

@@ -24,6 +24,7 @@ import {
 import {
     activityEnabled,
     currentAnimeState,
+    disabledSites,
     privacyEnabled,
     showEpisodeTitle,
     showProgressBar,
@@ -82,6 +83,16 @@ export function setupCustomizationWatchers(): void {
         privacyEnabled.watch(() =>
             publishPresence("customization/privacyEnabled"),
         ),
+        disabledSites.watch(async (newDisabled) => {
+            const disabledSet = new Set(newDisabled ?? []);
+            if (hasActiveSession()) {
+                const rawState = getRawState();
+                if (rawState.siteKey && disabledSet.has(rawState.siteKey)) {
+                    if (activityTimeout) clearTimeout(activityTimeout);
+                    await clearPresence("site_disabled");
+                }
+            }
+        }),
     ];
 }
 
@@ -255,6 +266,15 @@ export async function handleInfoUpdate(
 
     const { siteKey, metadata, pageUrl } = message;
 
+    const disabledSitesValue = await disabledSites.getValue();
+    const disabledSet = new Set(disabledSitesValue ?? []);
+    if (disabledSet.has(siteKey)) {
+        logger.log(
+            `[handleInfoUpdate] Ignoring update from disabled site: ${siteKey}`,
+        );
+        return;
+    }
+
     updateAnimeMetadata({
         title: metadata.title ?? null,
         episode: metadata.episode ?? null,
@@ -292,6 +312,15 @@ export async function handleTimeUpdate(
     const rawState = getRawState();
     if (rawState.tabId !== sender.tab.id) {
         logger.log("[handleTimeUpdate] Ignoring update from different tab");
+        return;
+    }
+
+    const disabledSitesValue = await disabledSites.getValue();
+    const disabledSet = new Set(disabledSitesValue ?? []);
+    if (rawState.siteKey && disabledSet.has(rawState.siteKey)) {
+        logger.log(
+            `[handleTimeUpdate] Ignoring update from disabled site: ${rawState.siteKey}`,
+        );
         return;
     }
 
