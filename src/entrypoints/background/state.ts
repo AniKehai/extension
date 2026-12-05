@@ -9,7 +9,6 @@ import {
     updateAnimeMetadata,
     updateProgressStats,
 } from "@/domains/playback";
-import { strategyByKey } from "@/domains/scraper";
 import {
     CHECK_ACTIVITY_INTERVAL,
     RESET_ACTIVITY_TIMEOUT,
@@ -28,7 +27,7 @@ import {
     showActivityButtons,
     showEpisodeTitle,
     showProgressBar,
-    showSiteName,
+    titleAsActivityName,
 } from "@/shared/storage";
 import type { AnimeState, RuntimeMessage } from "@/shared/types";
 
@@ -77,7 +76,9 @@ export function setupCustomizationWatchers(): void {
         showProgressBar.watch(() =>
             publishPresence("customization/showProgressBar"),
         ),
-        showSiteName.watch(() => publishPresence("customization/showSiteName")),
+        titleAsActivityName.watch(() =>
+            publishPresence("customization/titleAsActivityName"),
+        ),
         showActivityButtons.watch(() =>
             publishPresence("customization/showActivityButtons"),
         ),
@@ -96,20 +97,20 @@ async function buildResolvedPayload(
         privacyEnabledValue,
         showEpisodeTitleValue,
         showProgressBarValue,
-        showSiteNameValue,
+        titleAsActivityNameValue,
         showActivityButtonsValue,
     ] = await Promise.all([
         privacyEnabled.getValue(),
         showEpisodeTitle.getValue(),
         showProgressBar.getValue(),
-        showSiteName.getValue(),
+        titleAsActivityName.getValue(),
         showActivityButtons.getValue(),
     ]);
 
     const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
     const showProgress = showProgressBarValue !== false;
-    const showSite = showSiteNameValue !== false;
+    const useTitleAsActivity = titleAsActivityNameValue === true;
     const _showButtons = showActivityButtonsValue !== false;
 
     if (privacy) {
@@ -121,6 +122,7 @@ async function buildResolvedPayload(
             isPaused: rawState.isPaused,
             currentMs: 0,
             durationMs: 0,
+            activityName: "Anime",
         };
         return resolved;
     }
@@ -137,17 +139,15 @@ async function buildResolvedPayload(
         episodeStr = `${episodeStr}: ${rawState.episodeName}`;
     }
 
-    if (showSite && rawState.siteKey) {
-        const strategy = strategyByKey[rawState.siteKey];
-        if (strategy?.displayName) {
-            episodeStr = `${episodeStr} [${strategy.displayName}]`;
-        }
-    }
-
     const sanitizedEpisode = sanitizeString(episodeStr, MAX_STATE_LENGTH);
 
+    const sanitizedTitle = sanitizeString(
+        rawState.title ?? "",
+        MAX_TITLE_LENGTH,
+    );
+
     const resolved: AnimeState = {
-        title: sanitizeString(rawState.title ?? "", MAX_TITLE_LENGTH),
+        title: sanitizedTitle,
         episode: sanitizedEpisode,
         episodeName: showEpisode ? rawState.episodeName : undefined,
         coverUrl: sanitizedCoverUrl ?? "",
@@ -155,6 +155,8 @@ async function buildResolvedPayload(
         currentMs: showProgress && !rawState.isPaused ? rawState.currentMs : 0,
         durationMs:
             showProgress && !rawState.isPaused ? rawState.durationMs : 0,
+        activityName:
+            useTitleAsActivity && sanitizedTitle ? sanitizedTitle : "Anime",
     };
 
     return resolved;

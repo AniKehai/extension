@@ -9,5 +9,5 @@ export { resetActivityTimeout } from "./resetActivityTimeout";
 export { showActivityButtons } from "./showActivityButtons";
 export { showEpisodeTitle } from "./showEpisodeTitle";
 export { showProgressBar } from "./showProgressBar";
-export { showSiteName } from "./showSiteName";
 export { telemetryEnabled } from "./telemetryEnabled";
+export { titleAsActivityName } from "./titleAsActivityName";

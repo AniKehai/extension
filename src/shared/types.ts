@@ -12,6 +12,7 @@ export interface ActiveState {
     coverUrl: string;
     currentMs: number;
     durationMs: number;
+    activityName?: string;
 }
 
 export type PlaybackState = StoppedState | ActiveState;
@@ -71,6 +72,7 @@ export interface AnimeState {
     isPaused: boolean;
     currentMs: number;
     durationMs: number;
+    activityName?: string;
 }
 
 export type ViewName = "home" | "settings";

@@ -93,10 +93,10 @@ export function SettingsView({ status }: SettingsViewProps) {
                     </div>
                     <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">
                         <ToggleSwitch
-                            checked={status.showSiteName}
-                            onChange={status.toggleShowSiteName}
-                            label="Show Site Name"
-                            description="Display the streaming site name in presence"
+                            checked={status.titleAsActivityName}
+                            onChange={status.toggleTitleAsActivityName}
+                            label="Anime Title as Activity"
+                            description='Show "Watching <Anime Title>" instead of "Watching Anime"'
                         />
                     </div>
                     <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2">

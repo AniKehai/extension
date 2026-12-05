@@ -4,7 +4,7 @@ import {
     showActivityButtons,
     showEpisodeTitle,
     showProgressBar,
-    showSiteName,
+    titleAsActivityName,
 } from "@/domains/customization";
 import { fetchDiscordUser } from "@/domains/discord";
 import { logger } from "@/shared/logger";
@@ -42,7 +42,8 @@ export function useExtensionStatus() {
         useState(5);
     const [showEpisodeTitleState, setShowEpisodeTitleState] = useState(true);
     const [showProgressBarState, setShowProgressBarState] = useState(true);
-    const [showSiteNameState, setShowSiteNameState] = useState(true);
+    const [titleAsActivityNameState, setTitleAsActivityNameState] =
+        useState(false);
     const [showActivityButtonsState, setShowActivityButtonsState] =
         useState(true);
     const [disabledSitesState, setDisabledSitesState] = useState<string[]>([]);
@@ -95,7 +96,7 @@ export function useExtensionStatus() {
         checkActivityInterval.getValue().then(setCheckActivityIntervalState);
         showEpisodeTitle.getValue().then(setShowEpisodeTitleState);
         showProgressBar.getValue().then(setShowProgressBarState);
-        showSiteName.getValue().then(setShowSiteNameState);
+        titleAsActivityName.getValue().then(setTitleAsActivityNameState);
         showActivityButtons.getValue().then(setShowActivityButtonsState);
         disabledSites.getValue().then((v) => setDisabledSitesState(v ?? []));
         customDomains.getValue().then((v) => setCustomDomainsState(v ?? {}));
@@ -132,10 +133,12 @@ export function useExtensionStatus() {
         });
         unwatchRefs.current.push(unwatchShowProgressBar);
 
-        const unwatchShowSiteName = showSiteName.watch((value) => {
-            setShowSiteNameState(value);
-        });
-        unwatchRefs.current.push(unwatchShowSiteName);
+        const unwatchTitleAsActivityName = titleAsActivityName.watch(
+            (value) => {
+                setTitleAsActivityNameState(value);
+            },
+        );
+        unwatchRefs.current.push(unwatchTitleAsActivityName);
 
         const unwatchShowActivityButtons = showActivityButtons.watch(
             (value) => {
@@ -335,23 +338,26 @@ export function useExtensionStatus() {
         [showProgressBarState],
     );
 
-    const toggleShowSiteName = useCallback(
+    const toggleTitleAsActivityName = useCallback(
         async (next: boolean) => {
-            const previous = showSiteNameState;
-            setShowSiteNameState(next);
+            const previous = titleAsActivityNameState;
+            setTitleAsActivityNameState(next);
             try {
-                await showSiteName.setValue(next);
+                await titleAsActivityName.setValue(next);
             } catch (err) {
-                logger.error("[popup] failed to update show site name", err);
+                logger.error(
+                    "[popup] failed to update title as activity name",
+                    err,
+                );
                 captureError(err, {
                     entrypoint: "popup",
-                    action: "update_show_site_name",
+                    action: "update_title_as_activity_name",
                     site: window.location.hostname,
                 });
-                setShowSiteNameState(previous);
+                setTitleAsActivityNameState(previous);
             }
         },
-        [showSiteNameState],
+        [titleAsActivityNameState],
     );
 
     const toggleShowActivityButtons = useCallback(
@@ -492,7 +498,7 @@ export function useExtensionStatus() {
         checkActivityInterval: checkActivityIntervalState,
         showEpisodeTitle: showEpisodeTitleState,
         showProgressBar: showProgressBarState,
-        showSiteName: showSiteNameState,
+        titleAsActivityName: titleAsActivityNameState,
         showActivityButtons: showActivityButtonsState,
         disabledSites: disabledSitesState,
         customDomains: customDomainsState,
@@ -512,7 +518,7 @@ export function useExtensionStatus() {
         updateCheckActivityInterval,
         toggleShowEpisodeTitle,
         toggleShowProgressBar,
-        toggleShowSiteName,
+        toggleTitleAsActivityName,
         toggleShowActivityButtons,
         toggleDisabledSite,
         addCustomDomain,

@@ -4,5 +4,5 @@ export {
     showActivityButtons,
     showEpisodeTitle,
     showProgressBar,
-    showSiteName,
+    titleAsActivityName,
 } from "@/shared/storage";

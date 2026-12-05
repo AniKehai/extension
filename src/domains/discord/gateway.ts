@@ -20,6 +20,7 @@ type ActivityPayload = PlaybackState & {
     currentMs: number;
     durationMs: number;
     isPaused: boolean;
+    activityName?: string;
     buttons?: Array<{ label: string; url: string }>;
 };
 
@@ -223,6 +224,9 @@ export class DiscordGateway {
         );
         const coverUrl = sanitizeCoverUrl(state.coverUrl);
 
+        const activityName =
+            sanitizeString(state.activityName, MAX_TITLE_LENGTH) || "Anime";
+
         let largeImage: string | undefined;
         let smallImage: string | undefined;
 
@@ -253,7 +257,7 @@ export class DiscordGateway {
         ).slice(0, MAX_STATE_LENGTH);
 
         const activity: Record<string, unknown> = {
-            name: "Anime",
+            name: activityName,
             type: 3,
             application_id: APPLICATION_ID,
             details: title,
