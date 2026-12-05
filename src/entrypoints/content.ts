@@ -1,3 +1,4 @@
+import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { getContentScriptMatches, strategyByKey } from "@/domains/scraper";
 import { logger } from "@/shared/logger";
 import {
@@ -23,8 +24,29 @@ const pageLoadTime = Date.now();
 let currentCheckInterval = 5;
 let currentDisabledSites = new Set<string>();
 
-let intervalId: ReturnType<typeof setInterval> | null = null;
+let intervalId: number | null = null;
 let wasTracking = false;
+
+// Context reference for invalidation checks
+let scriptCtx: ContentScriptContext | null = null;
+
+// Idempotency guard: keyed by extension runtime ID to allow new versions to take over
+const RUNTIME_ID_KEY = Symbol.for("anikehai.content.runtimeId");
+
+function isContextValid(): boolean {
+    return Boolean(
+        scriptCtx &&
+            !scriptCtx.isInvalid &&
+            typeof browser !== "undefined" &&
+            browser.runtime?.id,
+    );
+}
+
+function isContextInvalidatedError(err: unknown): boolean {
+    if (!err) return false;
+    const message = err instanceof Error ? err.message : String(err);
+    return message.includes("Extension context invalidated");
+}
 
 function resolveSiteKey(host: string): string | null {
     for (const [key, strategy] of Object.entries(strategyByKey)) {
@@ -45,141 +67,215 @@ function sendInfoUpdate(
     metadata: AnimeMetadata,
     pageUrl: string,
 ): void {
-    browser.runtime
-        .sendMessage({
-            type: "INFO_UPDATE",
-            siteKey,
-            metadata,
-            pageUrl,
-        })
-        .catch((err) => logger.warn("sendInfoUpdate failed:", err));
+    if (!isContextValid()) return;
+    try {
+        browser.runtime
+            .sendMessage({
+                type: "INFO_UPDATE",
+                siteKey,
+                metadata,
+                pageUrl,
+            })
+            .catch((err) => {
+                if (!isContextInvalidatedError(err)) {
+                    logger.warn("sendInfoUpdate failed:", err);
+                }
+            });
+    } catch (err) {
+        if (!isContextInvalidatedError(err)) {
+            logger.warn("sendInfoUpdate failed:", err);
+        }
+    }
 }
 
 function sendTimeUpdate(siteKey: string, progress: ProgressStats): void {
-    browser.runtime
-        .sendMessage({
-            type: "TIME_UPDATE",
-            siteKey,
-            progress,
-        })
-        .catch((err) => logger.warn("sendTimeUpdate failed:", err));
+    if (!isContextValid()) return;
+    try {
+        browser.runtime
+            .sendMessage({
+                type: "TIME_UPDATE",
+                siteKey,
+                progress,
+            })
+            .catch((err) => {
+                if (!isContextInvalidatedError(err)) {
+                    logger.warn("sendTimeUpdate failed:", err);
+                }
+            });
+    } catch (err) {
+        if (!isContextInvalidatedError(err)) {
+            logger.warn("sendTimeUpdate failed:", err);
+        }
+    }
 }
 
 function sendStopped(siteKey: string): void {
-    browser.runtime
-        .sendMessage({
-            type: "STOPPED",
-            siteKey,
-        })
-        .catch((err) => logger.warn("sendStopped failed:", err));
+    if (!isContextValid()) return;
+    try {
+        browser.runtime
+            .sendMessage({
+                type: "STOPPED",
+                siteKey,
+            })
+            .catch((err) => {
+                if (!isContextInvalidatedError(err)) {
+                    logger.warn("sendStopped failed:", err);
+                }
+            });
+    } catch (err) {
+        if (!isContextInvalidatedError(err)) {
+            logger.warn("sendStopped failed:", err);
+        }
+    }
 }
 
 async function scrapeAndSend(): Promise<void> {
-    const host = window.location.hostname;
+    if (!isContextValid()) return;
 
-    const siteKey = resolveSiteKey(host);
-    if (!siteKey) return;
+    try {
+        const host = window.location.hostname;
 
-    const strategy = strategyByKey[siteKey];
-    if (!strategy) return;
+        const siteKey = resolveSiteKey(host);
+        if (!siteKey) return;
 
-    const isIframe = window !== window.top;
-    const isMainFrame: boolean = !isIframe;
-    const isVideoFrame: boolean = isIframe;
-    const isDirectVideoMainFrame: boolean =
-        isMainFrame && strategy.iframe_src.length === 0;
+        const strategy = strategyByKey[siteKey];
+        if (!strategy) return;
 
-    if (!isMainFrame && !isVideoFrame && !isDirectVideoMainFrame) {
-        return;
-    }
+        const isIframe = window !== window.top;
+        const isMainFrame: boolean = !isIframe;
+        const isVideoFrame: boolean = isIframe;
+        const isDirectVideoMainFrame: boolean =
+            isMainFrame && strategy.iframe_src.length === 0;
 
-    const siteDisabled = currentDisabledSites.has(siteKey);
-
-    if (siteDisabled) {
-        if (isMainFrame && wasTracking) {
-            logger.log(`[content] Site disabled, sending STOPPED: ${siteKey}`);
-            sendStopped(siteKey);
-            wasTracking = false;
-        }
-        return;
-    }
-
-    const isKaaLtEpisodePage =
-        isMainFrame &&
-        host === "kaa.lt" &&
-        KAA_EPISODE_PATH_REGEX.test(window.location.pathname) &&
-        !!(
-            document.querySelector(".v-card__title") ||
-            document.querySelector(".v-image__image") ||
-            document.querySelector(".episode-list-item")
-        );
-
-    const now = Date.now();
-    const inGracePeriod: boolean =
-        isKaaLtEpisodePage && now - pageLoadTime < GRACE_PERIOD_MS;
-
-    if (isMainFrame) {
-        const meta = strategy.getAnimeMetadata();
-        const metadata: AnimeMetadata = {
-            title: sanitizeString(meta.title, MAX_TITLE_LENGTH),
-            episode: sanitizeString(meta.episode, MAX_EPISODE_LENGTH),
-            episodeName: sanitizeString(
-                meta.episodeName,
-                MAX_EPISODE_NAME_LENGTH,
-            ),
-            coverUrl: sanitizeCoverUrl(meta.coverUrl),
-        };
-
-        const hasValidMetadata = metadata.title && metadata.episode;
-
-        if (!hasValidMetadata) {
-            if (inGracePeriod) {
-                logger.log("[kaa] Grace period: skipping STOPPED");
-                return;
-            }
-            sendStopped(siteKey);
-            wasTracking = false;
+        if (!isMainFrame && !isVideoFrame && !isDirectVideoMainFrame) {
             return;
         }
 
-        sendInfoUpdate(siteKey, metadata, window.location.href);
-        wasTracking = true;
-    }
+        const siteDisabled = currentDisabledSites.has(siteKey);
 
-    if (isVideoFrame || isDirectVideoMainFrame) {
-        const stats = strategy.getProgressStats();
-        const progress: ProgressStats = {
-            currentMs: stats.currentMs ?? 0,
-            durationMs: stats.durationMs ?? 0,
-            isPaused: stats.isPaused ?? true,
-        };
+        if (siteDisabled) {
+            if (isMainFrame && wasTracking) {
+                logger.log(
+                    `[content] Site disabled, sending STOPPED: ${siteKey}`,
+                );
+                sendStopped(siteKey);
+                wasTracking = false;
+            }
+            return;
+        }
 
-        const hasValidProgress =
-            (progress.durationMs ?? 0) > 0 ||
-            (progress.currentMs ?? 0) > 0 ||
-            !progress.isPaused;
-        if (hasValidProgress) {
-            sendTimeUpdate(siteKey, progress);
+        const isKaaLtEpisodePage =
+            isMainFrame &&
+            host === "kaa.lt" &&
+            KAA_EPISODE_PATH_REGEX.test(window.location.pathname) &&
+            !!(
+                document.querySelector(".v-card__title") ||
+                document.querySelector(".v-image__image") ||
+                document.querySelector(".episode-list-item")
+            );
+
+        const now = Date.now();
+        const inGracePeriod: boolean =
+            isKaaLtEpisodePage && now - pageLoadTime < GRACE_PERIOD_MS;
+
+        if (isMainFrame) {
+            const meta = strategy.getAnimeMetadata();
+            const metadata: AnimeMetadata = {
+                title: sanitizeString(meta.title, MAX_TITLE_LENGTH),
+                episode: sanitizeString(meta.episode, MAX_EPISODE_LENGTH),
+                episodeName: sanitizeString(
+                    meta.episodeName,
+                    MAX_EPISODE_NAME_LENGTH,
+                ),
+                coverUrl: sanitizeCoverUrl(meta.coverUrl),
+            };
+
+            const hasValidMetadata = metadata.title && metadata.episode;
+
+            if (!hasValidMetadata) {
+                if (inGracePeriod) {
+                    logger.log("[kaa] Grace period: skipping STOPPED");
+                    return;
+                }
+                sendStopped(siteKey);
+                wasTracking = false;
+                return;
+            }
+
+            sendInfoUpdate(siteKey, metadata, window.location.href);
+            wasTracking = true;
+        }
+
+        if (isVideoFrame || isDirectVideoMainFrame) {
+            const stats = strategy.getProgressStats();
+            const progress: ProgressStats = {
+                currentMs: stats.currentMs ?? 0,
+                durationMs: stats.durationMs ?? 0,
+                isPaused: stats.isPaused ?? true,
+            };
+
+            const hasValidProgress =
+                (progress.durationMs ?? 0) > 0 ||
+                (progress.currentMs ?? 0) > 0 ||
+                !progress.isPaused;
+            if (hasValidProgress) {
+                sendTimeUpdate(siteKey, progress);
+            }
+        }
+    } catch (err) {
+        if (!isContextInvalidatedError(err)) {
+            logger.error("scrapeAndSend failed:", err);
+        }
+        // Stop interval on context invalidation to prevent further errors
+        if (isContextInvalidatedError(err) || !isContextValid()) {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = null;
         }
     }
 }
 
 function startInterval(): void {
+    if (!isContextValid() || !scriptCtx) return;
     if (intervalId) clearInterval(intervalId);
-    intervalId = setInterval(() => {
-        scrapeAndSend();
+    intervalId = scriptCtx.setInterval(() => {
+        void scrapeAndSend();
     }, currentCheckInterval * 1000);
 }
 
 async function refreshSettings(): Promise<void> {
-    currentCheckInterval = (await checkActivityInterval.getValue()) ?? 5;
-    currentDisabledSites = new Set((await disabledSites.getValue()) ?? []);
-    startInterval();
+    if (!isContextValid()) return;
+
+    try {
+        currentCheckInterval = (await checkActivityInterval.getValue()) ?? 5;
+        currentDisabledSites = new Set((await disabledSites.getValue()) ?? []);
+        startInterval();
+    } catch (err) {
+        if (!isContextInvalidatedError(err) && isContextValid()) {
+            logger.warn("refreshSettings failed:", err);
+        }
+        // Stop interval on context invalidation
+        if (isContextInvalidatedError(err) || !isContextValid()) {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = null;
+        }
+    }
 }
 
 async function handleLocationChange(): Promise<void> {
-    await refreshSettings();
-    await scrapeAndSend();
+    if (!isContextValid()) return;
+
+    try {
+        await refreshSettings();
+        await scrapeAndSend();
+    } catch (err) {
+        if (!isContextInvalidatedError(err)) {
+            logger.error("handleLocationChange failed:", err);
+        }
+        if (isContextInvalidatedError(err) || !isContextValid()) {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = null;
+        }
+    }
 }
 
 export default defineContentScript({
@@ -187,9 +283,29 @@ export default defineContentScript({
     allFrames: true,
 
     async main(ctx) {
+        // Idempotency guard: prevent duplicate initialization in same runtime
+        // Allows new extension versions (new runtime ID) to take over
+        const currentRuntimeId = browser.runtime?.id;
+        if (currentRuntimeId) {
+            const windowRecord = window as unknown as Record<symbol, string>;
+            const existingRuntimeId = windowRecord[RUNTIME_ID_KEY];
+            if (existingRuntimeId === currentRuntimeId) {
+                logger.log(
+                    "[content] Already initialized for this runtime, skipping",
+                );
+                return;
+            }
+            windowRecord[RUNTIME_ID_KEY] = currentRuntimeId;
+        }
+
+        scriptCtx = ctx;
         initSentry("content");
 
-        window.addEventListener("error", (event) => {
+        ctx.addEventListener(window, "error", (event: ErrorEvent) => {
+            if (isContextInvalidatedError(event.error)) {
+                event.preventDefault();
+                return;
+            }
             captureError(
                 event.error ?? new Error(event.message ?? "Unknown error"),
                 {
@@ -200,34 +316,59 @@ export default defineContentScript({
             );
         });
 
-        window.addEventListener("unhandledrejection", (event) => {
-            captureError(event.reason, {
-                entrypoint: "content",
-                action: "unhandled_rejection",
-                site: window.location.hostname,
-            });
+        ctx.addEventListener(
+            window,
+            "unhandledrejection",
+            (event: PromiseRejectionEvent) => {
+                if (isContextInvalidatedError(event.reason)) {
+                    event.preventDefault();
+                    return;
+                }
+                captureError(event.reason, {
+                    entrypoint: "content",
+                    action: "unhandled_rejection",
+                    site: window.location.hostname,
+                });
+            },
+        );
+
+        ctx.addEventListener(window, "wxt:locationchange", () => {
+            void handleLocationChange();
         });
 
-        window.addEventListener("wxt:locationchange", handleLocationChange);
-
-        await refreshSettings();
-
-        await scrapeAndSend();
+        try {
+            await refreshSettings();
+            await scrapeAndSend();
+        } catch (err) {
+            if (!isContextInvalidatedError(err)) {
+                logger.error("[content] Initialization failed:", err);
+            }
+            // Stop interval on context invalidation
+            if (isContextInvalidatedError(err) || !isContextValid()) {
+                if (intervalId) clearInterval(intervalId);
+                intervalId = null;
+            }
+            return;
+        }
 
         const unwatchInterval = checkActivityInterval.watch((newInterval) => {
+            if (!isContextValid()) return;
             currentCheckInterval = newInterval ?? 5;
             startInterval();
         });
 
         const unwatchDisabled = disabledSites.watch((newDisabled) => {
+            if (!isContextValid()) return;
             currentDisabledSites = new Set(newDisabled ?? []);
-            handleLocationChange();
+            void handleLocationChange();
         });
 
         ctx.onInvalidated(() => {
             if (intervalId) clearInterval(intervalId);
+            intervalId = null;
             unwatchInterval();
             unwatchDisabled();
+            scriptCtx = null;
         });
     },
 });

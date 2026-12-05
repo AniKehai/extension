@@ -1,7 +1,11 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { logger } from "@/shared/logger";
 import { captureError, initSentry } from "@/utils/sentry";
-import { initLastSeenVersion, setupLifecycleListeners } from "./lifecycle";
+import {
+    ensureContentScriptsInjected,
+    initLastSeenVersion,
+    setupLifecycleListeners,
+} from "./lifecycle";
 import { setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
 import { gateway, setupCustomizationWatchers } from "./state";
@@ -49,5 +53,13 @@ export default defineBackground(() => {
     // Refresh Discord user on startup (async, non-blocking)
     refreshDiscordUserOnStartup().catch((error) => {
         logger.error("Background startup: Discord user refresh failed", error);
+    });
+
+    // Ensure content scripts are injected on background startup (handles chrome://extensions reload, Off→On, browser restart)
+    void ensureContentScriptsInjected(false);
+
+    // Also handle browser startup (onStartup fires when browser starts with extension enabled)
+    browser.runtime.onStartup.addListener(() => {
+        void ensureContentScriptsInjected(false);
     });
 });

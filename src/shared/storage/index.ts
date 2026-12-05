@@ -1,5 +1,6 @@
 export { activityEnabled } from "./activityEnabled";
 export { checkActivityInterval } from "./checkActivityInterval";
+export { contentScriptsInjected } from "./contentScriptsInjected";
 export { currentAnimeState } from "./currentAnime";
 export { disabledSites } from "./disabledSites";
 export { leaderboardOptIn } from "./leaderboardOptIn";

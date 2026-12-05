@@ -1,9 +1,12 @@
 let isEnabled = false;
 
-if (typeof browser !== "undefined" && browser.storage) {
-    browser.storage.local.get("enable_logs").then((res) => {
-        isEnabled = !!res.enable_logs;
-    });
+if (typeof browser !== "undefined" && browser.storage && browser.runtime?.id) {
+    browser.storage.local
+        .get("enable_logs")
+        .then((res) => {
+            isEnabled = !!res.enable_logs;
+        })
+        .catch(() => {});
 
     browser.storage.onChanged.addListener((changes, areaName) => {
         if (areaName === "local" && changes.enable_logs) {
@@ -15,7 +18,7 @@ if (typeof browser !== "undefined" && browser.storage) {
         get: () => isEnabled,
         set: (value: boolean) => {
             isEnabled = value;
-            browser.storage.local.set({ enable_logs: value });
+            browser.storage.local.set({ enable_logs: value }).catch(() => {});
             console.log(
                 `%c[AniKehai] Developer logging ${value ? "ENABLED" : "DISABLED"}`,
                 "color: #22d3ee; font-weight: bold;",
