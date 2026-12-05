@@ -116,7 +116,7 @@ async function buildResolvedPayload(
     const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
     const showProgress = showProgressBarValue !== false;
-    const useTitleAsActivity = titleAsActivityNameValue === true;
+    const useTitleAsActivity = titleAsActivityNameValue !== false;
 
     if (privacy) {
         const resolved: AnimeState = {

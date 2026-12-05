@@ -7,11 +7,7 @@ import {
     sanitizeCoverUrl,
     sanitizeString,
 } from "@/shared/sanitize";
-import {
-    checkActivityInterval,
-    customDomains,
-    disabledSites,
-} from "@/shared/storage";
+import { checkActivityInterval, disabledSites } from "@/shared/storage";
 import type { AnimeMetadata, ProgressStats } from "@/shared/types";
 import { captureError, initSentry } from "@/utils/sentry";
 
@@ -26,25 +22,11 @@ const pageLoadTime = Date.now();
 
 let currentCheckInterval = 5;
 let currentDisabledSites = new Set<string>();
-let currentCustomDomains: Record<string, string> = {};
 
 let intervalId: ReturnType<typeof setInterval> | null = null;
 let wasTracking = false;
 
 function resolveSiteKey(host: string): string | null {
-    const customKey = currentCustomDomains[host];
-    if (customKey && strategyByKey[customKey]) {
-        return customKey;
-    }
-
-    for (const [domain, customSiteKey] of Object.entries(
-        currentCustomDomains,
-    )) {
-        if (strategyByKey[customSiteKey] && isSubdomainMatch(host, domain)) {
-            return customSiteKey;
-        }
-    }
-
     for (const [key, strategy] of Object.entries(strategyByKey)) {
         if (strategy.domains.some((domain) => isMatch(host, domain))) {
             return key;
@@ -192,7 +174,6 @@ function startInterval(): void {
 async function refreshSettings(): Promise<void> {
     currentCheckInterval = (await checkActivityInterval.getValue()) ?? 5;
     currentDisabledSites = new Set((await disabledSites.getValue()) ?? []);
-    currentCustomDomains = (await customDomains.getValue()) ?? {};
     startInterval();
 }
 
@@ -243,16 +224,10 @@ export default defineContentScript({
             handleLocationChange();
         });
 
-        const unwatchCustomDomains = customDomains.watch((newDomains) => {
-            currentCustomDomains = newDomains ?? {};
-            handleLocationChange();
-        });
-
         ctx.onInvalidated(() => {
             if (intervalId) clearInterval(intervalId);
             unwatchInterval();
             unwatchDisabled();
-            unwatchCustomDomains();
         });
     },
 });

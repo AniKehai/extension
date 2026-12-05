@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import {
-    removeDomainPermission,
-    requestDomainPermission,
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
@@ -13,10 +11,8 @@ import {
     activityEnabled,
     checkActivityInterval,
     currentAnimeState,
-    customDomains,
     disabledSites,
     leaderboardOptIn,
-    pendingCustomDomain,
     privacyEnabled,
     resetActivityTimeout,
     telemetryEnabled,
@@ -33,32 +29,6 @@ import {
     setResetActivityTimeout,
 } from "../lib/runtime-messages";
 
-// Sanitize custom domains: validate plain object, normalize keys, filter invalid entries
-function sanitizeCustomDomains(raw: unknown): Record<string, string> {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-
-    const result: Record<string, string> = {};
-    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-        if (typeof key !== "string" || typeof value !== "string") continue;
-        if (!key.trim() || !value.trim()) continue;
-
-        const normalizedKey = key
-            .toLowerCase()
-            .replace(/^https?:\/\//, "")
-            .replace(/^www\./, "")
-            .replace(/\/.*$/, "");
-
-        if (!normalizedKey) continue;
-
-        const domainRegex =
-            /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-        if (!domainRegex.test(normalizedKey)) continue;
-
-        result[normalizedKey] = value;
-    }
-    return result;
-}
-
 export function useExtensionStatus() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isGatewayReady, setIsGatewayReady] = useState(false);
@@ -71,13 +41,8 @@ export function useExtensionStatus() {
     const [showEpisodeTitleState, setShowEpisodeTitleState] = useState(true);
     const [showProgressBarState, setShowProgressBarState] = useState(true);
     const [titleAsActivityNameState, setTitleAsActivityNameState] =
-        useState(false);
+        useState(true);
     const [disabledSitesState, setDisabledSitesState] = useState<string[]>([]);
-    const [customDomainsState, setCustomDomainsState] = useState<
-        Record<string, string>
-    >({});
-    const [removingDomain, setRemovingDomain] = useState<string | null>(null);
-    const [removeError, setRemoveError] = useState<string | null>(null);
     const [leaderboardOptInState, setLeaderboardOptInState] = useState(false);
     const [telemetryEnabledState, setTelemetryEnabledState] = useState(true);
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
@@ -127,7 +92,6 @@ export function useExtensionStatus() {
                     showProgressBarValue,
                     titleAsActivityNameValue,
                     disabledSitesValue,
-                    customDomainsValue,
                     leaderboardOptInValue,
                     telemetryEnabledValue,
                 ] = await Promise.all([
@@ -139,7 +103,6 @@ export function useExtensionStatus() {
                     showProgressBar.getValue(),
                     titleAsActivityName.getValue(),
                     disabledSites.getValue(),
-                    customDomains.getValue(),
                     leaderboardOptIn.getValue(),
                     telemetryEnabled.getValue(),
                 ]);
@@ -154,9 +117,6 @@ export function useExtensionStatus() {
                 setShowProgressBarState(showProgressBarValue);
                 setTitleAsActivityNameState(titleAsActivityNameValue);
                 setDisabledSitesState(disabledSitesValue ?? []);
-                setCustomDomainsState(
-                    sanitizeCustomDomains(customDomainsValue),
-                );
                 setLeaderboardOptInState(leaderboardOptInValue);
                 setTelemetryEnabledState(telemetryEnabledValue);
 
@@ -210,11 +170,6 @@ export function useExtensionStatus() {
             setDisabledSitesState(value ?? []);
         });
         unwatchRefs.current.push(unwatchDisabledSites);
-
-        const unwatchCustomDomains = customDomains.watch((value) => {
-            setCustomDomainsState(sanitizeCustomDomains(value));
-        });
-        unwatchRefs.current.push(unwatchCustomDomains);
 
         const unwatchLeaderboardOptIn = leaderboardOptIn.watch((value) => {
             setLeaderboardOptInState(value);
@@ -474,97 +429,6 @@ export function useExtensionStatus() {
         [disabledSitesState],
     );
 
-    const normalizeDomain = useCallback((domain: string): string => {
-        return domain
-            .toLowerCase()
-            .replace(/^https?:\/\//, "")
-            .replace(/^www\./, "")
-            .replace(/\/.*$/, "");
-    }, []);
-
-    const addCustomDomain = useCallback(
-        async (domain: string, siteKey: string) => {
-            const normalizedDomain = normalizeDomain(domain);
-            if (!normalizedDomain) return;
-
-            // Store pending domain before requesting permission (popup may close)
-            await pendingCustomDomain.setValue({
-                domain: normalizedDomain,
-                siteKey,
-            });
-
-            const granted = await requestDomainPermission(normalizedDomain);
-            if (!granted) {
-                await pendingCustomDomain.setValue(null);
-                throw new Error("Permission denied for custom domain");
-            }
-
-            // Permission already granted (or Firefox) - complete immediately
-            const latestDomains = sanitizeCustomDomains(
-                await customDomains.getValue(),
-            );
-            const newDomains = {
-                ...latestDomains,
-                [normalizedDomain]: siteKey,
-            };
-            setCustomDomainsState(newDomains);
-            try {
-                await customDomains.setValue(newDomains);
-                await browser.runtime.sendMessage({
-                    type: "REREGISTER_CUSTOM_DOMAINS",
-                });
-                await pendingCustomDomain.setValue(null);
-            } catch (err) {
-                logger.error("[popup] failed to add custom domain", err);
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "add_custom_domain",
-                    site: window.location.hostname,
-                });
-                setCustomDomainsState(latestDomains);
-                await pendingCustomDomain.setValue(null);
-            }
-        },
-        [normalizeDomain],
-    );
-
-    const removeCustomDomain = useCallback(
-        async (domain: string) => {
-            const normalizedDomain = normalizeDomain(domain);
-            setRemovingDomain(normalizedDomain);
-            setRemoveError(null);
-
-            // Always read freshest map from storage
-            const latestDomains = sanitizeCustomDomains(
-                await customDomains.getValue(),
-            );
-            const newDomains = { ...latestDomains };
-            delete newDomains[domain];
-            delete newDomains[normalizedDomain];
-            setCustomDomainsState(newDomains);
-
-            try {
-                await customDomains.setValue(newDomains);
-                await browser.runtime.sendMessage({
-                    type: "REREGISTER_CUSTOM_DOMAINS",
-                });
-                await removeDomainPermission(normalizedDomain);
-            } catch (err) {
-                logger.error("[popup] failed to remove custom domain", err);
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "remove_custom_domain",
-                    site: window.location.hostname,
-                });
-                setRemoveError("Failed to remove domain. Please try again.");
-                setCustomDomainsState(latestDomains); // Revert to latest
-            } finally {
-                setRemovingDomain(null);
-            }
-        },
-        [normalizeDomain],
-    );
-
     const toggleLeaderboardOptIn = useCallback(
         async (next: boolean) => {
             const previous = leaderboardOptInState;
@@ -617,9 +481,6 @@ export function useExtensionStatus() {
         showProgressBar: showProgressBarState,
         titleAsActivityName: titleAsActivityNameState,
         disabledSites: disabledSitesState,
-        customDomains: customDomainsState,
-        removingDomain,
-        removeError,
         leaderboardOptIn: leaderboardOptInState,
         telemetryEnabled: telemetryEnabledState,
         currentAnime,
@@ -638,8 +499,6 @@ export function useExtensionStatus() {
         toggleShowProgressBar,
         toggleTitleAsActivityName,
         toggleDisabledSite,
-        addCustomDomain,
-        removeCustomDomain,
         toggleLeaderboardOptIn,
         toggleTelemetryEnabled,
     };

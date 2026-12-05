@@ -25,7 +25,6 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 "alarms",
                 ...(browser === "chrome" ? ["identity"] : []),
             ],
-            optional_host_permissions: ["*://*/*"],
             host_permissions: [
                 ...matches,
                 "https://discord.com/*",

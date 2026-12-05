@@ -1,5 +1,4 @@
 import { fetchAniListCoverByTitle, fetchAnilistCover } from "@/domains/anilist";
-import { syncCustomDomainScripts } from "@/domains/customization";
 import {
     clearCachedDiscordUser,
     fetchDiscordUser,
@@ -15,7 +14,6 @@ import { logger } from "@/shared/logger";
 import {
     activityEnabled,
     currentAnimeState,
-    customDomains,
     privacyEnabled,
 } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";
@@ -244,13 +242,6 @@ export function setupMessageListener(): void {
                     sendResponse({ success: true });
                     return;
                 }
-
-                if (message.type === "REREGISTER_CUSTOM_DOMAINS") {
-                    const domains = await customDomains.getValue();
-                    await syncCustomDomainScripts(domains ?? {});
-                    sendResponse({ success: true });
-                    return;
-                }
             };
 
             handleMessage();
@@ -266,8 +257,7 @@ export function setupMessageListener(): void {
                 message.type === "FETCH_ANILIST" ||
                 message.type === "FETCH_ANILIST_BY_TITLE" ||
                 message.type === "FETCH_DISCORD_USER" ||
-                message.type === "REINJECT_CONTENT_SCRIPTS" ||
-                message.type === "REREGISTER_CUSTOM_DOMAINS"
+                message.type === "REINJECT_CONTENT_SCRIPTS"
             ) {
                 return true;
             }

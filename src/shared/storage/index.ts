@@ -1,7 +1,6 @@
 export { activityEnabled } from "./activityEnabled";
 export { checkActivityInterval } from "./checkActivityInterval";
 export { currentAnimeState } from "./currentAnime";
-export { customDomains, pendingCustomDomain } from "./customDomains";
 export { disabledSites } from "./disabledSites";
 export { leaderboardOptIn } from "./leaderboardOptIn";
 export { privacyEnabled } from "./privacyEnabled";

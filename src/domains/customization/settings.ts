@@ -1,5 +1,4 @@
 export {
-    customDomains,
     disabledSites,
     showEpisodeTitle,
     showProgressBar,

@@ -2,11 +2,7 @@ import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { logger } from "@/shared/logger";
 import { captureError, initSentry } from "@/utils/sentry";
 import { initLastSeenVersion, setupLifecycleListeners } from "./lifecycle";
-import {
-    registerCustomDomainScripts,
-    setupCustomDomainListeners,
-    setupTabListeners,
-} from "./listeners";
+import { setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
 import { gateway, setupCustomizationWatchers } from "./state";
 
@@ -42,20 +38,12 @@ export default defineBackground(() => {
     // Set up customization watchers for instant presence updates
     setupCustomizationWatchers();
 
-    // Set up custom domain listeners (permissions.onAdded, customDomains.watch)
-    setupCustomDomainListeners();
-
     // Connect to Discord Gateway
     gateway.connect();
 
     // Initialize last seen version for update detection (async, non-blocking)
     initLastSeenVersion().catch((err) =>
         logger.error("[background] initLastSeenVersion failed:", err),
-    );
-
-    // Register custom domain content scripts on startup (async, non-blocking)
-    registerCustomDomainScripts().catch((err) =>
-        logger.error("[background] Custom domain registration failed:", err),
     );
 
     // Refresh Discord user on startup (async, non-blocking)

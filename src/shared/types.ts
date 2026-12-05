@@ -30,7 +30,6 @@ export type RuntimeMessage =
     | { type: "FETCH_ANILIST_BY_TITLE"; title: string }
     | { type: "FETCH_DISCORD_USER" }
     | { type: "REINJECT_CONTENT_SCRIPTS" }
-    | { type: "REREGISTER_CUSTOM_DOMAINS" }
     | {
           type: "INFO_UPDATE";
           siteKey: string;
