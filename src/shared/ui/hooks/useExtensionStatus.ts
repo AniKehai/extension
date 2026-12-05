@@ -16,6 +16,7 @@ import {
     customDomains,
     disabledSites,
     leaderboardOptIn,
+    pendingCustomDomain,
     privacyEnabled,
     resetActivityTimeout,
     telemetryEnabled,
@@ -31,6 +32,32 @@ import {
     setPrivacyEnabled,
     setResetActivityTimeout,
 } from "../lib/runtime-messages";
+
+// Sanitize custom domains: validate plain object, normalize keys, filter invalid entries
+function sanitizeCustomDomains(raw: unknown): Record<string, string> {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (typeof key !== "string" || typeof value !== "string") continue;
+        if (!key.trim() || !value.trim()) continue;
+
+        const normalizedKey = key
+            .toLowerCase()
+            .replace(/^https?:\/\//, "")
+            .replace(/^www\./, "")
+            .replace(/\/.*$/, "");
+
+        if (!normalizedKey) continue;
+
+        const domainRegex =
+            /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+        if (!domainRegex.test(normalizedKey)) continue;
+
+        result[normalizedKey] = value;
+    }
+    return result;
+}
 
 export function useExtensionStatus() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -49,6 +76,8 @@ export function useExtensionStatus() {
     const [customDomainsState, setCustomDomainsState] = useState<
         Record<string, string>
     >({});
+    const [removingDomain, setRemovingDomain] = useState<string | null>(null);
+    const [removeError, setRemoveError] = useState<string | null>(null);
     const [leaderboardOptInState, setLeaderboardOptInState] = useState(false);
     const [telemetryEnabledState, setTelemetryEnabledState] = useState(true);
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
@@ -80,26 +109,65 @@ export function useExtensionStatus() {
                 action: "read_status",
                 site: window.location.hostname,
             });
-        } finally {
-            setIsBootstrapping(false);
         }
     }, []);
 
     useEffect(() => {
-        refresh();
+        let mounted = true;
 
-        // Read initial values from storage
-        activityEnabled.getValue().then(setActivityEnabledState);
-        privacyEnabled.getValue().then(setPrivacyEnabledState);
-        resetActivityTimeout.getValue().then(setResetActivityTimeoutState);
-        checkActivityInterval.getValue().then(setCheckActivityIntervalState);
-        showEpisodeTitle.getValue().then(setShowEpisodeTitleState);
-        showProgressBar.getValue().then(setShowProgressBarState);
-        titleAsActivityName.getValue().then(setTitleAsActivityNameState);
-        disabledSites.getValue().then((v) => setDisabledSitesState(v ?? []));
-        customDomains.getValue().then((v) => setCustomDomainsState(v ?? {}));
-        leaderboardOptIn.getValue().then(setLeaderboardOptInState);
-        telemetryEnabled.getValue().then(setTelemetryEnabledState);
+        // Read initial values from storage and bootstrap auth status
+        (async () => {
+            try {
+                const [
+                    activityEnabledValue,
+                    privacyEnabledValue,
+                    resetActivityTimeoutValue,
+                    checkActivityIntervalValue,
+                    showEpisodeTitleValue,
+                    showProgressBarValue,
+                    titleAsActivityNameValue,
+                    disabledSitesValue,
+                    customDomainsValue,
+                    leaderboardOptInValue,
+                    telemetryEnabledValue,
+                ] = await Promise.all([
+                    activityEnabled.getValue(),
+                    privacyEnabled.getValue(),
+                    resetActivityTimeout.getValue(),
+                    checkActivityInterval.getValue(),
+                    showEpisodeTitle.getValue(),
+                    showProgressBar.getValue(),
+                    titleAsActivityName.getValue(),
+                    disabledSites.getValue(),
+                    customDomains.getValue(),
+                    leaderboardOptIn.getValue(),
+                    telemetryEnabled.getValue(),
+                ]);
+
+                if (!mounted) return;
+
+                setActivityEnabledState(activityEnabledValue);
+                setPrivacyEnabledState(privacyEnabledValue);
+                setResetActivityTimeoutState(resetActivityTimeoutValue);
+                setCheckActivityIntervalState(checkActivityIntervalValue);
+                setShowEpisodeTitleState(showEpisodeTitleValue);
+                setShowProgressBarState(showProgressBarValue);
+                setTitleAsActivityNameState(titleAsActivityNameValue);
+                setDisabledSitesState(disabledSitesValue ?? []);
+                setCustomDomainsState(
+                    sanitizeCustomDomains(customDomainsValue),
+                );
+                setLeaderboardOptInState(leaderboardOptInValue);
+                setTelemetryEnabledState(telemetryEnabledValue);
+
+                // Bootstrap auth status by calling refresh() before clearing isBootstrapping
+                await refresh();
+                if (mounted) setIsBootstrapping(false);
+            } catch (err) {
+                logger.error("[popup] failed to read initial storage", err);
+                if (mounted) setIsBootstrapping(false);
+            }
+        })();
 
         const unwatchActivity = activityEnabled.watch((value) => {
             setActivityEnabledState(value);
@@ -144,7 +212,7 @@ export function useExtensionStatus() {
         unwatchRefs.current.push(unwatchDisabledSites);
 
         const unwatchCustomDomains = customDomains.watch((value) => {
-            setCustomDomainsState(value ?? {});
+            setCustomDomainsState(sanitizeCustomDomains(value));
         });
         unwatchRefs.current.push(unwatchCustomDomains);
 
@@ -167,7 +235,41 @@ export function useExtensionStatus() {
         // Read initial current anime state
         currentAnimeState.getValue().then(setCurrentAnime);
 
+        // Reactive storage listener for discord_token and auth_error changes
+        const onStorageChanged = (
+            changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
+            areaName: string,
+        ) => {
+            if (areaName !== "local") return;
+
+            if (changes.discord_token) {
+                const nextToken = changes.discord_token.newValue;
+                const hasToken =
+                    typeof nextToken === "string" && nextToken.length > 0;
+                setIsAuthenticated(hasToken);
+                if (!hasToken) {
+                    setIsGatewayReady(false);
+                } else {
+                    // Token added (e.g., OAuth completed in another tab) - refresh full status
+                    void refresh();
+                }
+            }
+
+            if (changes.auth_error) {
+                const nextError = changes.auth_error.newValue;
+                if (typeof nextError === "string" && nextError.length > 0) {
+                    setError(nextError);
+                    setIsAuthLoading(false);
+                    void browser.storage.local.remove("auth_error");
+                }
+            }
+        };
+
+        browser.storage.onChanged.addListener(onStorageChanged);
+
         return () => {
+            mounted = false;
+            browser.storage.onChanged.removeListener(onStorageChanged);
             for (const unwatch of unwatchRefs.current) {
                 unwatch();
             }
@@ -385,13 +487,24 @@ export function useExtensionStatus() {
             const normalizedDomain = normalizeDomain(domain);
             if (!normalizedDomain) return;
 
+            // Store pending domain before requesting permission (popup may close)
+            await pendingCustomDomain.setValue({
+                domain: normalizedDomain,
+                siteKey,
+            });
+
             const granted = await requestDomainPermission(normalizedDomain);
             if (!granted) {
+                await pendingCustomDomain.setValue(null);
                 throw new Error("Permission denied for custom domain");
             }
 
+            // Permission already granted (or Firefox) - complete immediately
+            const latestDomains = sanitizeCustomDomains(
+                await customDomains.getValue(),
+            );
             const newDomains = {
-                ...customDomainsState,
+                ...latestDomains,
                 [normalizedDomain]: siteKey,
             };
             setCustomDomainsState(newDomains);
@@ -400,6 +513,7 @@ export function useExtensionStatus() {
                 await browser.runtime.sendMessage({
                     type: "REREGISTER_CUSTOM_DOMAINS",
                 });
+                await pendingCustomDomain.setValue(null);
             } catch (err) {
                 logger.error("[popup] failed to add custom domain", err);
                 captureError(err, {
@@ -407,18 +521,28 @@ export function useExtensionStatus() {
                     action: "add_custom_domain",
                     site: window.location.hostname,
                 });
-                setCustomDomainsState(customDomainsState);
+                setCustomDomainsState(latestDomains);
+                await pendingCustomDomain.setValue(null);
             }
         },
-        [customDomainsState, normalizeDomain],
+        [normalizeDomain],
     );
 
     const removeCustomDomain = useCallback(
         async (domain: string) => {
             const normalizedDomain = normalizeDomain(domain);
-            const newDomains = { ...customDomainsState };
+            setRemovingDomain(normalizedDomain);
+            setRemoveError(null);
+
+            // Always read freshest map from storage
+            const latestDomains = sanitizeCustomDomains(
+                await customDomains.getValue(),
+            );
+            const newDomains = { ...latestDomains };
+            delete newDomains[domain];
             delete newDomains[normalizedDomain];
             setCustomDomainsState(newDomains);
+
             try {
                 await customDomains.setValue(newDomains);
                 await browser.runtime.sendMessage({
@@ -432,10 +556,13 @@ export function useExtensionStatus() {
                     action: "remove_custom_domain",
                     site: window.location.hostname,
                 });
-                setCustomDomainsState(customDomainsState);
+                setRemoveError("Failed to remove domain. Please try again.");
+                setCustomDomainsState(latestDomains); // Revert to latest
+            } finally {
+                setRemovingDomain(null);
             }
         },
-        [customDomainsState, normalizeDomain],
+        [normalizeDomain],
     );
 
     const toggleLeaderboardOptIn = useCallback(
@@ -491,6 +618,8 @@ export function useExtensionStatus() {
         titleAsActivityName: titleAsActivityNameState,
         disabledSites: disabledSitesState,
         customDomains: customDomainsState,
+        removingDomain,
+        removeError,
         leaderboardOptIn: leaderboardOptInState,
         telemetryEnabled: telemetryEnabledState,
         currentAnime,

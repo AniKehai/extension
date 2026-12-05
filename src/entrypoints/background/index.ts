@@ -2,7 +2,11 @@ import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { logger } from "@/shared/logger";
 import { captureError, initSentry } from "@/utils/sentry";
 import { initLastSeenVersion, setupLifecycleListeners } from "./lifecycle";
-import { registerCustomDomainScripts, setupTabListeners } from "./listeners";
+import {
+    registerCustomDomainScripts,
+    setupCustomDomainListeners,
+    setupTabListeners,
+} from "./listeners";
 import { setupMessageListener } from "./messages";
 import { gateway, setupCustomizationWatchers } from "./state";
 
@@ -43,6 +47,9 @@ export default defineBackground(async () => {
 
     // Set up customization watchers for instant presence updates
     setupCustomizationWatchers();
+
+    // Set up custom domain listeners (permissions.onAdded, customDomains.watch)
+    setupCustomDomainListeners();
 
     // Register custom domain content scripts on startup
     registerCustomDomainScripts().catch((err) =>

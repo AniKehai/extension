@@ -1,5 +1,5 @@
 import { ExternalLink, Link, LogOut, Plus, Trash2, User } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { strategies } from "@/domains/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
@@ -149,60 +149,130 @@ export function SettingsView({ status }: SettingsViewProps) {
 
             {/* Custom Mirror Domains */}
             <div className="flex flex-col gap-2">
-                <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
-                    Custom Mirror Domains
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                        Custom Mirror Domains
+                    </p>
+                    {Object.keys(status.customDomains).length > 0 && (
+                        <span className="text-[10px] font-medium text-cyan bg-cyan/10 px-2 py-0.5 rounded-full">
+                            {Object.keys(status.customDomains).length}
+                        </span>
+                    )}
+                </div>
                 <div className="flex flex-col gap-2">
-                    {Object.entries(status.customDomains).map(
-                        ([domain, siteKey]) => {
-                            const strategy = siteStrategies.find(
-                                (s) =>
-                                    (s as typeof s & { key: string }).key ===
-                                    siteKey,
-                            );
-                            const displayName = strategy
-                                ? (strategy.displayName ??
-                                  siteKey
-                                      .split("-")
-                                      .map(
-                                          (part) =>
-                                              part.charAt(0).toUpperCase() +
-                                              part.slice(1),
-                                      )
-                                      .join(" "))
-                                : siteKey;
+                    {/* Added Mirrors List */}
+                    {Object.keys(status.customDomains).length === 0 ? (
+                        <div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-4 text-center">
+                            <p className="text-[12.5px] text-muted">
+                                No custom mirrors added yet
+                            </p>
+                            <p className="text-[11px] text-muted/70 mt-1">
+                                Add a mirror domain below to extend support
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-2">
+                            <p className="text-[10px] font-semibold text-muted/70 uppercase tracking-wide px-1">
+                                Added Mirrors
+                            </p>
+                            <AnimatePresence>
+                                {Object.entries(status.customDomains).map(
+                                    ([domain, siteKey]) => {
+                                        const strategy = siteStrategies.find(
+                                            (s) =>
+                                                (
+                                                    s as typeof s & {
+                                                        key: string;
+                                                    }
+                                                ).key === siteKey,
+                                        );
+                                        const displayName = strategy
+                                            ? (strategy.displayName ??
+                                              siteKey
+                                                  .split("-")
+                                                  .map(
+                                                      (part) =>
+                                                          part
+                                                              .charAt(0)
+                                                              .toUpperCase() +
+                                                          part.slice(1),
+                                                  )
+                                                  .join(" "))
+                                            : siteKey;
 
-                            return (
-                                <div
-                                    key={domain}
-                                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2"
-                                >
-                                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                                        <span className="text-[12.5px] font-mono text-cyan truncate">
-                                            {domain}
-                                        </span>
-                                        <span className="text-[11px] text-muted">
-                                            → {displayName}
-                                        </span>
-                                    </div>
-                                    <motion.button
-                                        type="button"
-                                        whileTap={{ scale: 0.9 }}
-                                        onClick={() =>
-                                            status.removeCustomDomain(domain)
-                                        }
-                                        className="h-6 w-6 flex items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 transition-colors hover:bg-red-500/20 shrink-0"
-                                        aria-label={`Remove ${domain}`}
-                                    >
-                                        <Trash2 size={12} />
-                                    </motion.button>
-                                </div>
-                            );
-                        },
+                                        const normalizedDomain = domain
+                                            .toLowerCase()
+                                            .replace(/^https?:\/\//, "")
+                                            .replace(/^www\./, "")
+                                            .replace(/\/.*$/, "");
+                                        const isRemoving =
+                                            status.removingDomain ===
+                                            normalizedDomain;
+                                        const removeError = isRemoving
+                                            ? status.removeError
+                                            : null;
+
+                                        return (
+                                            <motion.div
+                                                key={domain}
+                                                initial={{ opacity: 0, x: -16 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                exit={{ opacity: 0, x: -16 }}
+                                                transition={{
+                                                    duration: 0.22,
+                                                    ease: "easeOut",
+                                                }}
+                                            >
+                                                <div className="flex flex-col gap-2">
+                                                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-panel-2/60 px-3 py-2.5">
+                                                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                                                            <span className="text-[12.5px] font-mono text-cyan truncate">
+                                                                {domain}
+                                                            </span>
+                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-lg border border-white/10 bg-panel/50 text-[11px] text-muted shrink-0">
+                                                                {displayName}
+                                                            </span>
+                                                        </div>
+                                                        <motion.button
+                                                            type="button"
+                                                            whileTap={{
+                                                                scale: 0.95,
+                                                            }}
+                                                            onClick={() =>
+                                                                status.removeCustomDomain(
+                                                                    domain,
+                                                                )
+                                                            }
+                                                            disabled={
+                                                                isRemoving
+                                                            }
+                                                            className="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-medium text-red-500 transition-colors hover:bg-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                                                            aria-label={`Remove ${domain}`}
+                                                        >
+                                                            <Trash2 size={12} />
+                                                            Remove
+                                                        </motion.button>
+                                                    </div>
+                                                    {removeError && (
+                                                        <div className="flex items-center gap-1.5 px-1 text-[11px] text-red-500">
+                                                            <span className="shrink-0">
+                                                                ⚠
+                                                            </span>
+                                                            {removeError}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </motion.div>
+                                        );
+                                    },
+                                )}
+                            </AnimatePresence>
+                        </div>
                     )}
                     <CustomDomainForm
                         siteStrategies={siteStrategies}
                         onAdd={status.addCustomDomain}
+                        existingDomains={status.customDomains}
                     />
                 </div>
             </div>
@@ -324,32 +394,59 @@ export function SettingsView({ status }: SettingsViewProps) {
 interface CustomDomainFormProps {
     siteStrategies: (typeof strategies)[number][];
     onAdd: (domain: string, siteKey: string) => Promise<void>;
+    existingDomains: Record<string, string>;
 }
 
-function CustomDomainForm({ siteStrategies, onAdd }: CustomDomainFormProps) {
+function CustomDomainForm({
+    siteStrategies,
+    onAdd,
+    existingDomains,
+}: CustomDomainFormProps) {
     const [domain, setDomain] = useState("");
     const [siteKey, setSiteKey] = useState("");
     const [isAdding, setIsAdding] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    // Normalize domain input (strip protocol, www, paths)
+    const normalizeDomain = (input: string): string => {
+        return input
+            .toLowerCase()
+            .replace(/^https?:\/\//, "")
+            .replace(/^www\./, "")
+            .replace(/\/.*$/, "");
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!domain.trim() || !siteKey) return;
 
-        const cleanDomain = domain.trim().toLowerCase();
+        const normalizedDomain = normalizeDomain(domain.trim());
 
         // Basic domain validation
         const domainRegex =
             /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-        if (!domainRegex.test(cleanDomain)) {
+        if (!domainRegex.test(normalizedDomain)) {
             setError("Please enter a valid domain (e.g., myanime.example.com)");
+            return;
+        }
+
+        // Duplicate check: normalized domain already exists
+        const existingNormalized = Object.keys(existingDomains).map((d) =>
+            d
+                .toLowerCase()
+                .replace(/^https?:\/\//, "")
+                .replace(/^www\./, "")
+                .replace(/\/.*$/, ""),
+        );
+        if (existingNormalized.includes(normalizedDomain)) {
+            setError("This domain is already added");
             return;
         }
 
         setIsAdding(true);
         setError(null);
         try {
-            await onAdd(cleanDomain, siteKey);
+            await onAdd(normalizedDomain, siteKey);
             setDomain("");
             setSiteKey("");
         } catch (_err) {
@@ -370,13 +467,13 @@ function CustomDomainForm({ siteStrategies, onAdd }: CustomDomainFormProps) {
                     value={domain}
                     onChange={(e) => setDomain(e.target.value)}
                     placeholder="custom.domain.com"
-                    className="flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:ring-1 focus:ring-cyan/50"
+                    className="min-w-0 flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:ring-1 focus:ring-cyan/50"
                     disabled={isAdding}
                 />
                 <select
                     value={siteKey}
                     onChange={(e) => setSiteKey(e.target.value)}
-                    className="flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] text-ink focus:outline-none focus:ring-1 focus:ring-cyan/50 appearance-none cursor-pointer"
+                    className="min-w-0 flex-1 h-8 rounded-lg border border-white/10 bg-panel/50 px-3 text-[12px] text-ink focus:outline-none focus:ring-1 focus:ring-cyan/50 appearance-none cursor-pointer"
                     disabled={isAdding}
                 >
                     <option value="">Select</option>
