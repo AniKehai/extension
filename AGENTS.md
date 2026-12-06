@@ -392,7 +392,7 @@ bun run build:chrome && bun run build:firefox && bun run build:edge
 ### 12.1 Commit Messages
 
 - Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`
-- End with: `Co-Authored-By: Claude Code <noreply@anthropic.com>`
+- **No `Co-Authored-By` trailers** — per §12.4 and CLAUDE.md Rule 8
 
 ### 12.2 Branch Strategy
 

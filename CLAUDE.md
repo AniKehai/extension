@@ -75,4 +75,4 @@ bun run build:chrome && bun run build:firefox && bun run build:edge
 
 ## Current Version
 
-`v2.9.3` → Target: `v3.0.0`
+`v3.0.0-alpha.2`
