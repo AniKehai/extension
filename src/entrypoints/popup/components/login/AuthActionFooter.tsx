@@ -1,6 +1,6 @@
+import { Link } from "lucide-react";
 import { motion } from "motion/react";
 import { Button } from "@/shared/ui/components/Button";
-import { DiscordIcon } from "@/shared/ui/components/DiscordIcon";
 
 interface AuthActionFooterProps {
     onConnect: () => void;
@@ -13,10 +13,10 @@ export function AuthActionFooter({
 }: AuthActionFooterProps) {
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: "easeOut", delay: 0.2 }}
-            className="flex flex-col items-center gap-4 w-full"
+            transition={{ duration: 0.4, ease: "easeOut", delay: 0.3 }}
+            className="flex w-full items-center justify-center"
         >
             <Button
                 variant="discord"
@@ -25,23 +25,13 @@ export function AuthActionFooter({
                 disabled={isConnecting}
                 isLoading={isConnecting}
                 loadingText="Connecting…"
-                leadingIcon={<DiscordIcon size={20} />}
-                className="w-full max-w-[300px]"
+                leadingIcon={
+                    <Link size={15} strokeWidth={2} className="text-white" />
+                }
+                className="w-full shrink-0 px-4 py-3 text-[13px] text-white"
             >
-                Connect with Discord
+                Link with Discord
             </Button>
-            <p className="text-caption text-on-surface-variant/70 text-center max-w-[320px]">
-                By connecting, you authorize AniKehai to update your Discord
-                rich presence. No personal data is stored.{" "}
-                <a
-                    href="https://anikehai.vercel.app/privacy"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary hover:underline"
-                >
-                    Privacy Policy
-                </a>
-            </p>
         </motion.div>
     );
 }

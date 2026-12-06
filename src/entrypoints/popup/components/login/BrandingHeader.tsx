@@ -1,23 +1,32 @@
 import { motion } from "motion/react";
-import { BrandLogo } from "@/shared/ui/components/BrandLogo";
 
 export function BrandingHeader() {
     return (
-        <motion.div
-            initial={{ opacity: 0, y: -20 }}
+        <motion.header
+            initial={{ opacity: 0, y: -16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: "easeOut" }}
-            className="flex flex-col items-center text-center"
+            className="flex w-full items-center justify-between border-b border-outline-variant pb-3.25"
         >
-            <BrandLogo size="lg" showVersion={false} className="mb-4" />
-            <h1 className="font-display text-display font-semibold text-on-surface">
-                Your Anime, Your Presence
-            </h1>
-            <p className="mt-2 text-body text-on-surface-variant max-w-[320px]">
-                Share what you're watching on Discord with beautiful,
-                customizable rich presence. Works on all your favorite anime
-                sites.
-            </p>
-        </motion.div>
+            <div className="flex items-center gap-3">
+                <span className="font-display font-bold text-[18px] tracking-[-0.2px] text-on-surface leading-0 whitespace-nowrap">
+                    AniKehai
+                </span>
+                <div className="flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container px-2.25 py-1.75">
+                    <div
+                        className="bg-outline rounded-full size-1.25"
+                        aria-hidden="true"
+                    />
+                    <span className="font-sans font-semibold text-[11px] tracking-[0.4px] text-on-surface-variant leading-0 whitespace-nowrap">
+                        Not Linked
+                    </span>
+                </div>
+            </div>
+            <div className="rounded-full border border-outline-variant bg-surface-container px-2.25">
+                <span className="font-sans font-medium text-[11px] text-on-surface-variant leading-0 whitespace-nowrap">
+                    v3.0.0
+                </span>
+            </div>
+        </motion.header>
     );
 }
