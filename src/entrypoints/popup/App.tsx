@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
 import { AppShell } from "./components/AppShell";
-import { AuthGateModal } from "./components/AuthGateModal";
+import { LoginScreen } from "./components/login/LoginScreen";
 
 export default function App() {
     const status = useExtensionStatus();
@@ -23,28 +23,34 @@ export default function App() {
     }
 
     return (
-        <div className="flex h-full w-full flex-col bg-surface">
-            <div
-                aria-hidden={!status.isAuthenticated}
-                inert={!status.isAuthenticated ? true : undefined}
-                className={
-                    status.isAuthenticated
-                        ? "flex-1 flex flex-col min-h-0"
-                        : "flex-1 flex flex-col min-h-0 pointer-events-none select-none opacity-40 blur-[2px]"
-                }
-            >
-                <AppShell status={status} />
-            </div>
-
-            <AnimatePresence>
-                {!status.isAuthenticated && (
-                    <AuthGateModal
-                        onLogin={status.login}
-                        isLoading={status.isAuthLoading}
+        <AnimatePresence mode="wait" initial={false}>
+            {status.isAuthenticated ? (
+                <motion.div
+                    key="app-shell"
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 16 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    className="flex h-full w-full flex-col bg-surface"
+                >
+                    <AppShell status={status} />
+                </motion.div>
+            ) : (
+                <motion.div
+                    key="login-screen"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    className="flex h-full w-full flex-col bg-surface"
+                >
+                    <LoginScreen
+                        onConnect={status.login}
+                        isConnecting={status.isAuthLoading}
                         error={status.error}
                     />
-                )}
-            </AnimatePresence>
-        </div>
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }
