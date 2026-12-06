@@ -15,6 +15,12 @@ function generateCodeVerifier() {
     return base64Url(array);
 }
 
+function generateOAuthState() {
+    const array = new Uint8Array(32);
+    crypto.getRandomValues(array);
+    return base64Url(array);
+}
+
 async function generateCodeChallenge(verifier: string) {
     const encoder = new TextEncoder();
     const data = encoder.encode(verifier);
@@ -22,7 +28,7 @@ async function generateCodeChallenge(verifier: string) {
     return base64Url(digest);
 }
 
-function buildAuthUrl(redirectUri: string, challenge: string) {
+function buildAuthUrl(redirectUri: string, challenge: string, state: string) {
     const authUrl = new URL("https://discord.com/oauth2/authorize");
     authUrl.searchParams.set("client_id", APPLICATION_ID);
     authUrl.searchParams.set("response_type", "code");
@@ -30,19 +36,41 @@ function buildAuthUrl(redirectUri: string, challenge: string) {
     authUrl.searchParams.set("scope", "openid sdk.social_layer_presence");
     authUrl.searchParams.set("code_challenge", challenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
+    authUrl.searchParams.set("state", state);
     return authUrl.toString();
+}
+
+function validateRedirectUrl(
+    urlStr: string,
+    expectedOrigin: string,
+    expectedPath: string,
+): boolean {
+    try {
+        const url = new URL(urlStr);
+        return url.origin === expectedOrigin && url.pathname === expectedPath;
+    } catch {
+        return false;
+    }
 }
 
 export async function loginWithDiscord(): Promise<LoginResponse> {
     try {
         const verifier = generateCodeVerifier();
         const challenge = await generateCodeChallenge(verifier);
+        const state = generateOAuthState();
 
-        await browser.storage.local.set({ oauth_verifier: verifier });
+        await browser.storage.local.set({
+            oauth_verifier: verifier,
+            oauth_state: state,
+        });
 
-        if (browser?.identity?.getRedirectURL) {
+        const hasLaunchWebAuthFlow =
+            typeof browser?.identity?.getRedirectURL === "function" &&
+            typeof browser?.identity?.launchWebAuthFlow === "function";
+
+        if (hasLaunchWebAuthFlow) {
             const redirectUri = browser.identity.getRedirectURL();
-            const authUrl = buildAuthUrl(redirectUri, challenge);
+            const authUrl = buildAuthUrl(redirectUri, challenge, state);
 
             const responseUrl = await browser.identity.launchWebAuthFlow({
                 url: authUrl,
@@ -51,24 +79,41 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
 
             if (!responseUrl) throw new Error("No response url generated.");
 
-            const code = new URL(responseUrl).searchParams.get("code");
+            // Validate state, origin, and path
+            const expectedOrigin = new URL(redirectUri).origin;
+            const expectedPath = new URL(redirectUri).pathname;
+            if (
+                !validateRedirectUrl(responseUrl, expectedOrigin, expectedPath)
+            ) {
+                throw new Error("Invalid redirect URL origin or path");
+            }
+            const responseUrlObj = new URL(responseUrl);
+            const returnedState = responseUrlObj.searchParams.get("state");
+            if (returnedState !== state) {
+                throw new Error("OAuth state mismatch");
+            }
+
+            const code = responseUrlObj.searchParams.get("code");
             if (!code) throw new Error("No authorization code returned.");
 
             await exchangeCodeForToken(code, redirectUri, verifier);
-            await browser.storage.local.remove("oauth_verifier");
+            await browser.storage.local.remove([
+                "oauth_verifier",
+                "oauth_state",
+            ]);
 
             await fetchDiscordUser(true);
 
             return { status: "token" };
         }
 
-        const authUrl = buildAuthUrl(MOBILE_REDIRECT_URI, challenge);
+        const authUrl = buildAuthUrl(MOBILE_REDIRECT_URI, challenge, state);
         await browser.tabs.create({ url: authUrl });
 
         return { status: "pending" };
     } catch (error) {
         logger.error("Auth Error:", error);
-        await browser.storage.local.remove("oauth_verifier");
+        await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
         return {
             status: "failed",
             error: error instanceof Error ? error.message : "Auth Error",
@@ -293,26 +338,51 @@ export async function processLocalhostRedirect(
             url.searchParams.get("error_description") ||
             url.searchParams.get("error");
         if (errorParam) {
-            await browser.storage.local.remove("oauth_verifier");
+            await browser.storage.local.remove([
+                "oauth_verifier",
+                "oauth_state",
+            ]);
             return {
                 success: false,
                 error: decodeURIComponent(errorParam.replace(/\+/g, " ")),
             };
         }
 
+        // Validate state parameter
+        const returnedState = url.searchParams.get("state");
+        const storage = await browser.storage.local.get("oauth_state");
+        const expectedState = storage.oauth_state as string;
+        if (!expectedState || returnedState !== expectedState) {
+            await browser.storage.local.remove([
+                "oauth_verifier",
+                "oauth_state",
+            ]);
+            return {
+                success: false,
+                error: "OAuth state mismatch. Please try logging in again.",
+            };
+        }
+
         const code = url.searchParams.get("code");
         if (!code) {
-            await browser.storage.local.remove("oauth_verifier");
+            await browser.storage.local.remove([
+                "oauth_verifier",
+                "oauth_state",
+            ]);
             return {
                 success: false,
                 error: "No authorization code was returned.",
             };
         }
 
-        const storage = await browser.storage.local.get("oauth_verifier");
-        const verifier = storage.oauth_verifier as string;
+        const tokenStorage = await browser.storage.local.get("oauth_verifier");
+        const verifier = tokenStorage.oauth_verifier as string;
 
         if (!verifier || typeof verifier !== "string") {
+            await browser.storage.local.remove([
+                "oauth_verifier",
+                "oauth_state",
+            ]);
             return {
                 success: false,
                 error: "Session verifier lost. Please try logging in again.",
@@ -324,14 +394,14 @@ export async function processLocalhostRedirect(
             MOBILE_REDIRECT_URI,
             verifier,
         );
-        await browser.storage.local.remove("oauth_verifier");
+        await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
 
         await fetchDiscordUser(true);
 
         return { success: true, token };
     } catch (e) {
         logger.error("Mobile Exchange Error:", e);
-        await browser.storage.local.remove("oauth_verifier");
+        await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
         const message =
             e instanceof Error
                 ? e.message

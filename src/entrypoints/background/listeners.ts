@@ -1,10 +1,14 @@
+import { processLocalhostRedirect } from "@/domains/discord/auth";
 import {
     clearAnimeState,
     getRawState,
     hasActiveSession,
 } from "@/domains/playback";
+import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { activityTimeout, clearPresence, resetActivityTimeout } from "./state";
+
+const handledAuthUrls = new Set<string>();
 
 export function setupTabListeners(): void {
     browser.tabs.onRemoved.addListener((tabId) => {
@@ -26,6 +30,36 @@ export function setupTabListeners(): void {
                 "[listeners] Switched away from tracked tab, starting timeout",
             );
             resetActivityTimeout();
+        }
+    });
+
+    browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+        const currentUrl = changeInfo.url ?? tab.url;
+        if (!currentUrl?.startsWith(MOBILE_REDIRECT_URI)) {
+            return;
+        }
+
+        if (handledAuthUrls.has(currentUrl)) {
+            return;
+        }
+        handledAuthUrls.add(currentUrl);
+
+        try {
+            logger.log("[listeners] Intercepted mobile redirect callback");
+            const result = await processLocalhostRedirect(currentUrl);
+            if (result.success) {
+                logger.log(
+                    "[listeners] Mobile auth succeeded, connecting gateway",
+                );
+                const { gateway } = await import("./state");
+                await gateway.connect();
+            } else if (result.error) {
+                logger.error("[listeners] Mobile auth failed:", result.error);
+                await browser.storage.local.set({ auth_error: result.error });
+            }
+        } finally {
+            handledAuthUrls.delete(currentUrl);
+            await browser.tabs.remove(tabId).catch(() => {});
         }
     });
 }
