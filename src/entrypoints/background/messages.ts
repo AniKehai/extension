@@ -21,6 +21,9 @@ import {
     authState,
     clearPresence,
     gateway,
+    handleInfoUpdate,
+    handleStopped,
+    handleTimeUpdate,
     publishPresence,
     reinjectContentScripts,
     settingsReady,
@@ -29,22 +32,22 @@ import {
 
 export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
-        (message: RuntimeMessage, _sender, sendResponse) => {
+        (message: RuntimeMessage, sender, sendResponse) => {
             const handleMessage = async () => {
                 await settingsReady;
 
                 if (message.type === "INFO_UPDATE") {
-                    // INFO_UPDATE doesn't have sender.tab in our handler signature
-                    // We need to handle it differently - will be handled via the original handler
-                    // For now, just return to let the original handler process it
+                    await handleInfoUpdate(message, sender);
                     return;
                 }
 
                 if (message.type === "TIME_UPDATE") {
+                    await handleTimeUpdate(message, sender);
                     return;
                 }
 
                 if (message.type === "STOPPED") {
+                    await handleStopped(message, sender);
                     return;
                 }
 
@@ -224,7 +227,9 @@ export function setupMessageListener(): void {
                 }
             };
 
-            handleMessage();
+            handleMessage().catch((err) => {
+                logger.error("[messages] Failed to handle message:", err);
+            });
 
             if (
                 message.type === "LOGIN_DISCORD" ||
