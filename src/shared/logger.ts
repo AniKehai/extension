@@ -1,75 +1,15 @@
-import { addBreadcrumb, clearLocalBreadcrumbs, reportError } from "./errors";
-import type { EntrypointName, ExtensionBreadcrumb } from "./types";
-
 let isEnabled = false;
-
-let currentEntrypoint: EntrypointName = "background";
+let currentEntrypoint = "background";
 
 /**
- * Set the current entrypoint for breadcrumb tagging.
- * Called once at startup in each entrypoint.
+ * Evaluate lazy function arguments (functions) to their resolved values.
  */
-export function setLoggerEntrypoint(entrypoint: EntrypointName): void {
-    currentEntrypoint = entrypoint;
+function evaluateArgs(args: unknown[]): unknown[] {
+    return args.map((arg) => (typeof arg === "function" ? arg() : arg));
 }
 
 /**
- * Create a namespaced logger for a specific module/category.
- */
-export function createLogger(namespace: string) {
-    const logFn = (
-        level: ExtensionBreadcrumb["level"],
-        message: string,
-        ...data: unknown[]
-    ) => {
-        const sanitizedData =
-            data.length > 0 ? sanitizeLogData(data) : undefined;
-
-        // Print to console
-        const prefix = `[${level.toUpperCase()}] [${namespace}]`;
-        const args = [prefix, message, ...data];
-        if (level === "error") {
-            console.error(...args);
-        } else if (level === "warning") {
-            console.warn(...args);
-        } else {
-            console.log(...args);
-        }
-
-        // Record breadcrumb
-        const breadcrumb: ExtensionBreadcrumb = {
-            timestamp: Date.now(),
-            entrypoint: currentEntrypoint,
-            category: namespace,
-            level,
-            message,
-            data: sanitizedData,
-        };
-        addBreadcrumb(breadcrumb);
-
-        // If error level, also report as error
-        if (level === "error" && data.length > 0) {
-            const errorLike = data.find((d) => d instanceof Error);
-            if (errorLike instanceof Error) {
-                reportLogError(errorLike, message, namespace);
-            }
-        }
-    };
-
-    return {
-        debug: (message: string, ...data: unknown[]) =>
-            logFn("debug", message, ...data),
-        info: (message: string, ...data: unknown[]) =>
-            logFn("info", message, ...data),
-        warn: (message: string, ...data: unknown[]) =>
-            logFn("warning", message, ...data),
-        error: (message: string, ...data: unknown[]) =>
-            logFn("error", message, ...data),
-    };
-}
-
-/**
- * Sanitize log data for breadcrumbs.
+ * Sanitize log data for console output.
  */
 function sanitizeLogData(
     data: unknown[],
@@ -96,22 +36,43 @@ function sanitizeLogData(
 }
 
 /**
- * Report an error from logger.error() calls.
+ * Create a namespaced logger for a specific module/category.
  */
-function reportLogError(
-    error: Error,
-    message: string,
-    namespace: string,
-): void {
-    try {
-        reportError(error, {
-            entrypoint: currentEntrypoint,
-            action: `logger.${namespace}`,
-            extra: { message },
-        });
-    } catch {
-        // Ignore
-    }
+export function createLogger(namespace: string) {
+    const logFn = (
+        level: "debug" | "info" | "warning" | "error",
+        message: string,
+        ...data: unknown[]
+    ) => {
+        // Evaluate lazy functions once
+        const evaluatedData = evaluateArgs(data);
+        const _sanitizedData =
+            evaluatedData.length > 0
+                ? sanitizeLogData(evaluatedData)
+                : undefined;
+
+        // Print to console (with evaluated data)
+        const prefix = `[${level.toUpperCase()}] [${namespace}]`;
+        const args = [prefix, message, ...evaluatedData];
+        if (level === "error") {
+            console.error(...args);
+        } else if (level === "warning") {
+            console.warn(...args);
+        } else {
+            console.log(...args);
+        }
+    };
+
+    return {
+        debug: (message: string, ...data: unknown[]) =>
+            logFn("debug", message, ...data),
+        info: (message: string, ...data: unknown[]) =>
+            logFn("info", message, ...data),
+        warn: (message: string, ...data: unknown[]) =>
+            logFn("warning", message, ...data),
+        error: (message: string, ...data: unknown[]) =>
+            logFn("error", message, ...data),
+    };
 }
 
 if (typeof browser !== "undefined" && browser.storage) {
@@ -156,9 +117,8 @@ if (typeof browser !== "undefined" && browser.storage) {
 }
 
 // Backward-compatible global logger
-const evaluate = (arg: unknown) => (typeof arg === "function" ? arg() : arg);
 
-function createDefaultLogFn(level: ExtensionBreadcrumb["level"]) {
+function createDefaultLogFn(level: "debug" | "info" | "warning" | "error") {
     return (...args: unknown[]) => {
         if (level === "error" && !isEnabled) {
             // Still report errors even when logging is disabled
@@ -166,38 +126,23 @@ function createDefaultLogFn(level: ExtensionBreadcrumb["level"]) {
             return;
         }
 
-        const message = args.map(evaluate).join(" ");
-        const sanitizedData =
-            args.length > 0 ? sanitizeLogData(args) : undefined;
+        // Evaluate lazy functions once
+        const evaluatedArgs = evaluateArgs(args);
+        const message = evaluatedArgs.join(" ");
+        const _sanitizedData =
+            evaluatedArgs.length > 0
+                ? sanitizeLogData(evaluatedArgs)
+                : undefined;
 
-        // Print to console
-        const prefix = `[${level.toUpperCase()}] [global]`;
-        const consoleArgs = [prefix, message, ...args];
+        // Print to console (with evaluated args)
+        const prefix = `[${level.toUpperCase()}] [${currentEntrypoint}]`;
+        const consoleArgs = [prefix, message, ...evaluatedArgs];
         if (level === "error") {
             console.error(...consoleArgs);
         } else if (level === "warning") {
             console.warn(...consoleArgs);
         } else {
             console.log(...consoleArgs);
-        }
-
-        // Record breadcrumb
-        const breadcrumb: ExtensionBreadcrumb = {
-            timestamp: Date.now(),
-            entrypoint: currentEntrypoint,
-            category: "global",
-            level,
-            message,
-            data: sanitizedData,
-        };
-        addBreadcrumb(breadcrumb);
-
-        // If error level, also report as error
-        if (level === "error" && args.length > 0) {
-            const errorLike = args.find((d) => d instanceof Error);
-            if (errorLike instanceof Error) {
-                reportLogError(errorLike, message, "global");
-            }
         }
     };
 }
@@ -211,8 +156,8 @@ export const logger = {
     error: createDefaultLogFn("error"),
     // Expose the new namespaced logger factory
     create: createLogger,
-    // Expose setEntrypoint for initialization
-    setEntrypoint: setLoggerEntrypoint,
-    // Expose clearBreadcrumbs for telemetry toggle
-    clearBreadcrumbs: () => clearLocalBreadcrumbs(currentEntrypoint),
+    // Set entrypoint for logging context
+    setEntrypoint: (entrypoint: string) => {
+        currentEntrypoint = entrypoint;
+    },
 };

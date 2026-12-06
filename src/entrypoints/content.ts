@@ -1,6 +1,5 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { getContentScriptMatches, strategyByKey } from "@/domains/scraper";
-import { guardSync } from "@/shared/errors";
 import { logger } from "@/shared/logger";
 import {
     MAX_EPISODE_LENGTH,
@@ -37,7 +36,7 @@ const CLEANUP_KEY = Symbol.for("anikehai.content.cleanup");
 const EXTENSION_ORIGIN =
     typeof browser !== "undefined" ? browser.runtime.getURL("") : "";
 
-function isExtensionFrame(filename?: string, stack?: string): boolean {
+function _isExtensionFrame(filename?: string, stack?: string): boolean {
     const filenameMatch = Boolean(filename?.startsWith(EXTENSION_ORIGIN));
     const stackMatch = Boolean(stack?.includes(EXTENSION_ORIGIN));
     return filenameMatch || stackMatch;
@@ -293,9 +292,6 @@ export default defineContentScript({
     allFrames: true,
 
     async main(ctx) {
-        // Set logger entrypoint for breadcrumb tagging
-        logger.setEntrypoint("content");
-
         // Active instance handover: tear down previous instance if any
         const windowRecord = window as unknown as Record<symbol, unknown>;
         const previousCleanup = windowRecord[CLEANUP_KEY];
@@ -333,63 +329,6 @@ export default defineContentScript({
 
         // Register this instance's cleanup
         windowRecord[CLEANUP_KEY] = cleanup;
-
-        ctx.addEventListener(window, "error", (event: ErrorEvent) => {
-            if (isContextInvalidatedError(event.error)) {
-                event.preventDefault();
-                return;
-            }
-            // Only report errors originating from extension frames
-            const errorStack =
-                event.error instanceof Error ? event.error.stack : undefined;
-            if (!isExtensionFrame(event.filename, errorStack)) {
-                return;
-            }
-            guardSync(
-                {
-                    entrypoint: "content",
-                    site: window.location.hostname,
-                    action: "uncaught_error",
-                },
-                () => {
-                    throw (
-                        event.error ??
-                        new Error(event.message ?? "Unknown error")
-                    );
-                },
-            );
-        });
-
-        ctx.addEventListener(
-            window,
-            "unhandledrejection",
-            (event: PromiseRejectionEvent) => {
-                if (isContextInvalidatedError(event.reason)) {
-                    event.preventDefault();
-                    return;
-                }
-                // Only report rejections originating from extension frames
-                const stack =
-                    event.reason instanceof Error
-                        ? event.reason.stack
-                        : undefined;
-                if (!isExtensionFrame(undefined, stack)) {
-                    return;
-                }
-                guardSync(
-                    {
-                        entrypoint: "content",
-                        site: window.location.hostname,
-                        action: "unhandled_rejection",
-                    },
-                    () => {
-                        throw event.reason instanceof Error
-                            ? event.reason
-                            : new Error(String(event.reason));
-                    },
-                );
-            },
-        );
 
         ctx.addEventListener(window, "wxt:locationchange", () => {
             void handleLocationChange();

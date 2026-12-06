@@ -26,7 +26,6 @@
         "postinstall": "wxt prepare && lefthook install"
     },
     "dependencies": {
-        "@sentry/browser": "^11.21.0",
         "lucide-react": "^1.84.0",
         "motion": "^14.14.0",
         "react": "^19.3.1",
@@ -36,7 +35,6 @@
         "@biomejs/biome": "2.6.9",
         "@commitlint/cli": "^21.3.0",
         "@commitlint/config-conventional": "^21.3.0",
-        "@sentry/cli": "^3.8.2",
         "@tailwindcss/vite": "^4.3.5",
         "@types/bun": "^1.4.5",
         "@types/react": "^19.3.3",
@@ -50,7 +48,6 @@
         "wxt": "^0.21.5"
     },
     "trustedDependencies": [
-        "@sentry/cli",
         "lefthook"
     ]
 }

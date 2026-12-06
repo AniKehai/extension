@@ -1,7 +1,5 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
-import { registerBackgroundErrorSink } from "@/shared/errors";
 import { logger } from "@/shared/logger";
-import { captureBackgroundError, initSentry } from "@/utils/sentry";
 import {
     ensureContentScriptsInjected,
     initLastSeenVersion,
@@ -12,30 +10,21 @@ import { setupMessageListener } from "./messages";
 import { gateway, setupCustomizationWatchers } from "./state";
 
 export default defineBackground(() => {
-    // Set logger entrypoint for breadcrumb tagging
+    // Set logger entrypoint
     logger.setEntrypoint("background");
 
-    // Initialize Sentry (background-only)
-    initSentry().then(() => {
-        // Register background error sink after Sentry is initialized
-        registerBackgroundErrorSink(captureBackgroundError);
-    });
-
     self.addEventListener("error", (event) => {
-        captureBackgroundError(
+        logger.error(
+            "[background] Uncaught error:",
             event.error ?? new Error(event.message ?? "Unknown error"),
-            {
-                entrypoint: "background",
-                action: "uncaught_error",
-            },
         );
     });
 
     self.addEventListener("unhandledrejection", (event) => {
-        captureBackgroundError(event.reason, {
-            entrypoint: "background",
-            action: "unhandled_rejection",
-        });
+        logger.error(
+            "[background] Unhandled rejection:",
+            event.reason ?? new Error("Unknown rejection"),
+        );
     });
 
     // Set up lifecycle listeners (welcome/changelog on install/update)

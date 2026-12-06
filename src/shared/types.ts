@@ -49,30 +49,6 @@ export interface AnimeState {
     activityName?: string;
 }
 
-export type EntrypointName = "background" | "content" | "popup" | "welcome";
-
-export interface SerializedError {
-    name: string;
-    message: string;
-    stack?: string;
-}
-
-export interface ExtensionBreadcrumb {
-    timestamp: number;
-    entrypoint: EntrypointName;
-    category: string;
-    level: "debug" | "info" | "warning" | "error";
-    message: string;
-    data?: Record<string, string | number | boolean>;
-}
-
-export interface ErrorContext {
-    entrypoint: EntrypointName;
-    site?: string;
-    action: string;
-    extra?: Record<string, unknown>;
-}
-
 export type ViewName = "home" | "settings";
 
 export type RuntimeMessage =
@@ -98,16 +74,6 @@ export type RuntimeMessage =
           type: "TIME_UPDATE";
           siteKey: string;
           progress: ProgressStats;
-      }
-    | {
-          type: "ADD_BREADCRUMB";
-          breadcrumb: ExtensionBreadcrumb;
-      }
-    | {
-          type: "CAPTURE_ERROR";
-          error: SerializedError;
-          context: ErrorContext;
-          recentBreadcrumbs?: ExtensionBreadcrumb[];
       };
 
 export interface StatusResponse {

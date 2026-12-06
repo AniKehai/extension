@@ -2,7 +2,6 @@ import { fetchAniListCoverByTitle, fetchAnilistCover } from "@/domains/anilist";
 import {
     clearCachedDiscordUser,
     fetchDiscordUser,
-    getCachedDiscordUser,
     loginWithDiscord,
 } from "@/domains/discord";
 import {
@@ -15,14 +14,8 @@ import {
     activityEnabled,
     currentAnimeState,
     privacyEnabled,
-    telemetryEnabled,
 } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";
-import {
-    captureBackgroundError,
-    captureError,
-    setSentryUser,
-} from "@/utils/sentry";
 import {
     activityTimeout,
     authState,
@@ -62,13 +55,6 @@ export function setupMessageListener(): void {
                         const result = await loginWithDiscord();
                         if (result.status === "token") {
                             await gateway.connect();
-                            const user = await getCachedDiscordUser();
-                            if (user) {
-                                setSentryUser({
-                                    id: user.id,
-                                    username: user.username,
-                                });
-                            }
                             sendResponse({ status: "token" });
                         } else {
                             sendResponse(result);
@@ -106,10 +92,6 @@ export function setupMessageListener(): void {
                             });
                         } catch (err) {
                             logger.error("[setActivity/logout]", err);
-                            captureError(err, {
-                                entrypoint: "background",
-                                action: "set_activity_logout",
-                            });
                         }
                     }
 
@@ -127,7 +109,6 @@ export function setupMessageListener(): void {
                             "discord_token_expires_at",
                         ]);
                         await clearCachedDiscordUser();
-                        setSentryUser(null);
                     } finally {
                         authState.isLoggingOut = false;
                     }
@@ -241,34 +222,6 @@ export function setupMessageListener(): void {
                     sendResponse({ success: true });
                     return;
                 }
-
-                if (message.type === "ADD_BREADCRUMB") {
-                    const telemetryEnabledValue =
-                        await telemetryEnabled.getValue();
-                    if (telemetryEnabledValue) {
-                        // Import dynamically to avoid circular dependency
-                        const { addBreadcrumbToBackground } = await import(
-                            "@/utils/sentry"
-                        );
-                        addBreadcrumbToBackground(message.breadcrumb);
-                    }
-                    sendResponse({ success: true });
-                    return;
-                }
-
-                if (message.type === "CAPTURE_ERROR") {
-                    const telemetryEnabledValue =
-                        await telemetryEnabled.getValue();
-                    if (telemetryEnabledValue) {
-                        captureBackgroundError(
-                            message.error,
-                            message.context,
-                            message.recentBreadcrumbs,
-                        );
-                    }
-                    sendResponse({ success: true });
-                    return;
-                }
             };
 
             handleMessage();
@@ -284,9 +237,7 @@ export function setupMessageListener(): void {
                 message.type === "FETCH_ANILIST" ||
                 message.type === "FETCH_ANILIST_BY_TITLE" ||
                 message.type === "FETCH_DISCORD_USER" ||
-                message.type === "REINJECT_CONTENT_SCRIPTS" ||
-                message.type === "ADD_BREADCRUMB" ||
-                message.type === "CAPTURE_ERROR"
+                message.type === "REINJECT_CONTENT_SCRIPTS"
             ) {
                 return true;
             }

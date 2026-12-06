@@ -6,7 +6,6 @@ import {
     titleAsActivityName,
 } from "@/domains/customization";
 import { fetchDiscordUser } from "@/domains/discord";
-import { reportError } from "@/shared/errors";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
@@ -69,11 +68,6 @@ export function useExtensionStatus() {
             }
         } catch (err) {
             logger.error("[popup] failed to read status", err);
-            reportError(err, {
-                entrypoint: "popup",
-                action: "read_status",
-                site: window.location.hostname,
-            });
         }
     }, []);
 
@@ -267,11 +261,6 @@ export function useExtensionStatus() {
                 await setActivityEnabled(next);
             } catch (err) {
                 logger.error("[popup] failed to update activity flag", err);
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_activity_flag",
-                    site: window.location.hostname,
-                });
                 setActivityEnabledState(previous);
             }
         },
@@ -286,11 +275,6 @@ export function useExtensionStatus() {
                 await setPrivacyEnabled(next);
             } catch (err) {
                 logger.error("[popup] failed to update privacy flag", err);
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_privacy_flag",
-                    site: window.location.hostname,
-                });
                 setPrivacyEnabledState(previous);
             }
         },
@@ -308,11 +292,6 @@ export function useExtensionStatus() {
                     "[popup] failed to update reset activity timeout",
                     err,
                 );
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_reset_activity_timeout",
-                    site: window.location.hostname,
-                });
                 setResetActivityTimeoutState(previous);
             }
         },
@@ -330,11 +309,6 @@ export function useExtensionStatus() {
                     "[popup] failed to update check activity interval",
                     err,
                 );
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_check_activity_interval",
-                    site: window.location.hostname,
-                });
                 setCheckActivityIntervalState(previous);
             }
         },
@@ -352,11 +326,6 @@ export function useExtensionStatus() {
                     "[popup] failed to update show episode title",
                     err,
                 );
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_show_episode_title",
-                    site: window.location.hostname,
-                });
                 setShowEpisodeTitleState(previous);
             }
         },
@@ -371,11 +340,6 @@ export function useExtensionStatus() {
                 await showProgressBar.setValue(next);
             } catch (err) {
                 logger.error("[popup] failed to update show progress bar", err);
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_show_progress_bar",
-                    site: window.location.hostname,
-                });
                 setShowProgressBarState(previous);
             }
         },
@@ -393,11 +357,6 @@ export function useExtensionStatus() {
                     "[popup] failed to update title as activity name",
                     err,
                 );
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_title_as_activity_name",
-                    site: window.location.hostname,
-                });
                 setTitleAsActivityNameState(previous);
             }
         },
@@ -414,11 +373,6 @@ export function useExtensionStatus() {
                 await disabledSites.setValue(newDisabled);
             } catch (err) {
                 logger.error("[popup] failed to update disabled sites", err);
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_disabled_sites",
-                    site: window.location.hostname,
-                });
                 setDisabledSitesState(disabledSitesState);
             }
         },
@@ -436,11 +390,6 @@ export function useExtensionStatus() {
                     "[popup] failed to update leaderboard opt-in",
                     err,
                 );
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_leaderboard_opt_in",
-                    site: window.location.hostname,
-                });
                 setLeaderboardOptInState(previous);
             }
         },
@@ -455,11 +404,6 @@ export function useExtensionStatus() {
                 await telemetryEnabled.setValue(next);
             } catch (err) {
                 logger.error("[popup] failed to update telemetry enabled", err);
-                reportError(err, {
-                    entrypoint: "popup",
-                    action: "update_telemetry_enabled",
-                    site: window.location.hostname,
-                });
                 setTelemetryEnabledState(previous);
             }
         },

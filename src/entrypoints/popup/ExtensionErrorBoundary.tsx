@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { reportError } from "@/shared/errors";
 import { logger } from "@/shared/logger";
 
 interface Props {
@@ -22,19 +21,11 @@ export class ExtensionErrorBoundary extends Component<Props, State> {
         return { hasError: true, error };
     }
 
-    override componentDidCatch(error: Error, info: ErrorInfo): void {
+    override componentDidCatch(error: Error, _info: ErrorInfo): void {
         logger.error(
             `[${this.props.entrypoint}] ExtensionErrorBoundary caught error:`,
             error,
         );
-
-        reportError(error, {
-            entrypoint: this.props.entrypoint,
-            action: "react.render",
-            extra: {
-                componentStack: info.componentStack ?? "",
-            },
-        });
     }
 
     handleReload = (): void => {

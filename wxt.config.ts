@@ -29,7 +29,6 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 ...matches,
                 "https://discord.com/*",
                 "wss://gateway.discord.gg/*",
-                "https://*.sentry.io/*",
                 "https://graphql.anilist.co/*",
             ],
             browser_specific_settings: {
