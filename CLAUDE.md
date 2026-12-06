@@ -62,6 +62,9 @@ bun run build:chrome && bun run build:firefox && bun run build:edge
 | Background       | `src/entrypoints/background/` |
 | Content Script   | `src/entrypoints/content.ts`  |
 | Popup UI         | `src/entrypoints/popup/`      |
+| Welcome UI       | `src/entrypoints/welcome/`    |
+| Changelog UI     | `src/entrypoints/changelog/`  |
+| Shared UI        | `src/shared/ui/`              |
 | Shared Storage   | `src/shared/storage/`         |
 | Discord Domain   | `src/domains/discord/`        |
 | Playback/Lease   | `src/domains/playback/`       |

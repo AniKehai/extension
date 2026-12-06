@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App.tsx";
 import "@/shared/ui/global.css";
 import { logger } from "@/shared/logger";
-import { ExtensionErrorBoundary } from "./ExtensionErrorBoundary";
+import { ExtensionErrorBoundary } from "@/shared/ui/components/ExtensionErrorBoundary";
 
 const rootElement = document.getElementById("root");
 

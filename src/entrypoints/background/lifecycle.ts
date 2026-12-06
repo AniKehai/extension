@@ -87,7 +87,7 @@ export function setupLifecycleListeners(): void {
         if (details.reason === "install") {
             logger.log("[Lifecycle] Extension installed, opening welcome page");
             await browser.tabs.create({
-                url: browser.runtime.getURL("/popup.html"),
+                url: browser.runtime.getURL("/welcome.html") as string,
             });
             await browser.storage.local.set({
                 last_seen_version: currentVersion,
@@ -110,7 +110,7 @@ export function setupLifecycleListeners(): void {
                     `[Lifecycle] Extension updated from ${previousVersion} to ${currentVersion}, opening changelog`,
                 );
                 await browser.tabs.create({
-                    url: browser.runtime.getURL("/popup.html"),
+                    url: browser.runtime.getURL("/changelog.html") as string,
                 });
                 await browser.storage.local.set({
                     last_seen_version: currentVersion,

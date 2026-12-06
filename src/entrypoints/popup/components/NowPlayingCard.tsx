@@ -1,7 +1,7 @@
 import { Pause, Play } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import type { AnimeState } from "../../../shared/types";
+import type { AnimeState } from "@/shared/types";
 
 interface NowPlayingCardProps {
     anime: AnimeState;
@@ -27,10 +27,10 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.25, ease: "easeOut" }}
-                className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-panel-2/40 px-4 py-4"
+                className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-outline-variant bg-surface-container/40 px-4 py-4"
             >
                 <div className="flex w-full gap-4">
-                    <div className="relative shrink-0 h-28 w-20 overflow-hidden rounded-xl border border-white/10 bg-panel-2">
+                    <div className="relative shrink-0 h-28 w-20 overflow-hidden rounded-xl border border-outline-variant bg-surface-low">
                         {anime.coverUrl && !imageFailed ? (
                             <img
                                 src={anime.coverUrl}
@@ -40,7 +40,7 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                                 className="h-full w-full object-cover"
                             />
                         ) : (
-                            <div className="grid h-full w-full place-items-center px-3 text-center text-[10px] text-muted">
+                            <div className="grid h-full w-full place-items-center px-3 text-center text-[10px] text-on-surface-variant">
                                 No cover art yet
                             </div>
                         )}
@@ -48,10 +48,10 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
 
                     <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5 text-left">
                         <div className="min-w-0">
-                            <h3 className="line-clamp-2 text-[13px] font-bold leading-snug text-ink">
+                            <h3 className="line-clamp-2 text-[13px] font-bold leading-snug text-on-surface">
                                 {anime.title}
                             </h3>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-muted">
+                            <p className="mt-1 line-clamp-2 text-[11px] text-on-surface-variant">
                                 {episode}
                             </p>
                         </div>

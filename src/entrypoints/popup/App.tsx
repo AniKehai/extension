@@ -8,9 +8,9 @@ export default function App() {
 
     if (status.isBootstrapping) {
         return (
-            <div className="grid h-55 w-95 place-items-center bg-void">
+            <div className="flex h-full w-full items-center justify-center bg-surface">
                 <motion.div
-                    className="h-8 w-8 rounded-full border-2 border-white/10 border-t-cyan"
+                    className="h-8 w-8 rounded-full border-2 border-outline-variant border-t-primary"
                     animate={{ rotate: 360 }}
                     transition={{
                         duration: 0.8,
@@ -23,18 +23,14 @@ export default function App() {
     }
 
     return (
-        <div
-            className={`relative w-95 overflow-hidden bg-void text-ink ${
-                status.isAuthenticated ? "" : "min-h-115"
-            }`}
-        >
+        <div className="flex h-full w-full flex-col bg-surface">
             <div
                 aria-hidden={!status.isAuthenticated}
                 inert={!status.isAuthenticated ? true : undefined}
                 className={
                     status.isAuthenticated
-                        ? "relative"
-                        : "relative pointer-events-none select-none opacity-40 blur-[2px]"
+                        ? "flex-1 flex flex-col min-h-0"
+                        : "flex-1 flex flex-col min-h-0 pointer-events-none select-none opacity-40 blur-[2px]"
                 }
             >
                 <AppShell status={status} />

@@ -142,22 +142,34 @@ type TabId = number & { __brand: "TabId" };
 - **No Context providers** — Avoid React Context. Use storage watchers instead.
 - **No global stores** — No Zustand, Redux, Jotai.
 
-### 4.3 Tailwind CSS v4 (`@theme`)
+### 4.3 Tailwind CSS v4 (`@theme`) — Stitch Design System
 
 ```css
 @theme {
-    --color-void: #0b0b14;
-    --color-panel: #15151f;
-    --color-panel-2: #1c1c2a;
-    --color-ink: #edebf5;
-    --color-muted: #8b8aa3;
-    --color-cyan: #22d3ee;
-    --color-dusk: #7c5cff;
-    --color-amber: #ffb454;
-    --font-sans: "Inter", system-ui, sans-serif;
+    /* Surfaces & Borders */
+    --color-surface: #13141a;
+    --color-surface-low: #191b23;
+    --color-surface-container: #1e202a;
+    --color-surface-high: #272a36;
+    --color-outline-variant: #2c2f3e;
+    --color-outline: #6e7489;
+
+    /* Text & Accents */
+    --color-on-surface: #f1f5f9;
+    --color-on-surface-variant: #9ba1b4;
+    --color-primary: #22d3ee;
+    --color-on-primary: #042f38;
+    --color-discord: #5865f2;
+    --color-success: #34d399;
+    --color-error: #f87171;
+
+    /* Typography */
+    --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
 }
 ```
-Usage: `bg-void`, `text-ink`, `border-white/10`, `hover:border-dusk/40`.
+Usage: `bg-surface`, `text-on-surface`, `border-outline-variant`, `hover:border-primary/40`, `font-display`, `font-sans`, `font-mono`.
 
 ---
 
@@ -168,8 +180,9 @@ Usage: `bg-void`, `text-ink`, `border-white/10`, `hover:border-dusk/40`.
 ```typescript
 // Background — defineBackground(() => { ... })
 // Content — defineContentScript({ matches, allFrames, main(ctx) { ... } })
-// Popup — defineUnlistedScript({ entrypoint: "popup" }) + HTML
-// Welcome/Changelog — defineUnlistedScript({ entrypoint: "welcome" }) + HTML
+// Popup — defineUnlistedScript({ entrypoint: "popup" }) + HTML (450×600, data-surface="popup")
+// Welcome — defineUnlistedScript({ entrypoint: "welcome" }) + HTML (full viewport)
+// Changelog — defineUnlistedScript({ entrypoint: "changelog" }) + HTML (full viewport)
 ```
 
 ### 5.2 Storage (`wxt/utils/storage`)

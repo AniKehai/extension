@@ -1,7 +1,8 @@
-import { Settings, User } from "lucide-react";
+import { Settings } from "lucide-react";
 import { motion } from "motion/react";
-import type { ViewName } from "../../../shared/types";
+import type { ViewName } from "@/shared/types";
 import { useDiscordUser } from "../hooks/useDiscordUser";
+import { Avatar } from "./Avatar";
 import { type ConnectionState, StatusBadge } from "./StatusBadge";
 
 interface HeaderProps {
@@ -17,24 +18,18 @@ export function Header({
     onToggleSettings,
     showSettings = true,
 }: HeaderProps) {
-    const { avatarUrl, displayName } = useDiscordUser();
-    const initials = displayName
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase();
+    const { user } = useDiscordUser();
 
     return (
         <header className="flex items-center justify-between px-5 pt-4 pb-3">
             <div className="flex items-baseline gap-2">
-                <span className="text-lg font-extrabold tracking-tight text-ink">
+                <span className="font-display font-bold text-lg text-on-surface">
                     AniKehai
                 </span>
             </div>
 
             <div className="flex items-center gap-3">
-                {state === "connecting" && <StatusBadge />}
+                {state === "connecting" && <StatusBadge state="connecting" />}
                 {showSettings && (
                     <motion.button
                         type="button"
@@ -45,13 +40,13 @@ export function Header({
                         }
                         onClick={onToggleSettings}
                         whileTap={{ scale: 0.9, rotate: 45 }}
-                        className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-panel-2/70 text-muted transition-colors hover:text-ink"
+                        className="grid h-8 w-8 place-items-center rounded-full border border-outline-variant bg-surface-low text-on-surface-variant transition-colors hover:text-on-surface"
                     >
                         <Settings
                             size={16}
                             strokeWidth={2}
                             className={
-                                view === "settings" ? "text-cyan" : undefined
+                                view === "settings" ? "text-primary" : undefined
                             }
                         />
                     </motion.button>
@@ -63,27 +58,7 @@ export function Header({
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                 >
-                    {avatarUrl ? (
-                        <img
-                            src={avatarUrl}
-                            alt={`${displayName}'s avatar`}
-                            className="rounded-full h-9 w-9 ring-2 ring-white/10 object-cover"
-                        />
-                    ) : (
-                        <div
-                            role="img"
-                            aria-label={`${displayName}'s profile`}
-                            className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-cyan-500/20 to-purple-500/20 ring-2 ring-white/10 text-cyan"
-                        >
-                            {initials ? (
-                                <span className="text-sm font-semibold">
-                                    {initials}
-                                </span>
-                            ) : (
-                                <User size={18} strokeWidth={2} />
-                            )}
-                        </div>
-                    )}
+                    <Avatar user={user} size="md" />
                 </motion.div>
             </div>
         </header>

@@ -4,50 +4,71 @@
 
 ---
 
-## 1. Color Tokens (Semantic)
+## 1. Color Tokens (Semantic) — Stitch Design System
 
 ### 1.1 Core Palette
 
-| Token                | Value       | Usage                                |
-| -------------------- | ----------- | ------------------------------------ |
-| `--bg-canvas`        | `#0b0b14`   | Page background (void)               |
-| `--bg-surface`       | `#15151f`   | Primary panels, cards                |
-| `--bg-elevated`      | `#1c1c2a`   | Elevated panels, modals              |
-| `--text-primary`     | `#edebf5`   | Primary text (ink)                   |
-| `--text-secondary`   | `#8b8aa3`   | Secondary/muted text                 |
-| `--accent-primary`   | `#22d3ee`   | Primary actions, focus, links (cyan) |
-| `--accent-secondary` | `#7c5cff`   | Secondary actions, branding (dusk)   |
-| `--border-subtle`    | `#ffffff1a` | Borders, dividers (white/10)         |
-| `--color-amber`      | `#ffb454`   | Warnings, pending states             |
+| Token                        | Value     | Usage                                 |
+| ---------------------------- | --------- | ------------------------------------- |
+| `--color-surface`            | `#13141A` | Page background (canvas)              |
+| `--color-surface-low`        | `#191B23` | Surface container low                 |
+| `--color-surface-container`  | `#1E202A` | Cards / panels                        |
+| `--color-surface-high`       | `#272A36` | Elevated interactive elements / hover |
+| `--color-outline-variant`    | `#2C2F3E` | Subtle borders                        |
+| `--color-outline`            | `#6E7489` | Muted borders / icons                 |
+| `--color-on-surface`         | `#F1F5F9` | Primary text                          |
+| `--color-on-surface-variant` | `#9BA1B4` | Secondary/muted text                  |
+| `--color-primary`            | `#22D3EE` | Primary actions, focus, links (cyan)  |
+| `--color-on-primary`         | `#042F38` | Text on cyan buttons                  |
+| `--color-discord`            | `#5865F2` | Discord blurple                       |
+| `--color-success`            | `#34D399` | Success, connected                    |
+| `--color-error`              | `#F87171` | Error, destructive                    |
 
-### 1.2 State Colors
-
-| Token             | Value     | Usage                             |
-| ----------------- | --------- | --------------------------------- |
-| `--color-success` | `#22c55e` | Connected, enabled                |
-| `--color-warning` | `#f59e0b` | Pending, connecting               |
-| `--color-error`   | `#ef4444` | Disconnected, errors, destructive |
-| `--color-info`    | `#3b82f6` | Info, neutral actions             |
-
-### 1.3 Semantic Aliases (Tailwind `@theme`)
+### 1.2 Semantic Aliases (Tailwind `@theme`)
 
 ```css
 @theme {
-    --color-void: var(--bg-canvas);
-    --color-panel: var(--bg-surface);
-    --color-panel-2: var(--bg-elevated);
-    --color-ink: var(--text-primary);
-    --color-muted: var(--text-secondary);
-    --color-cyan: var(--accent-primary);
-    --color-dusk: var(--accent-secondary);
-    --color-amber: var(--color-amber);
+    /* Surfaces */
+    --color-surface: var(--color-surface);
+    --color-surface-low: var(--color-surface-low);
+    --color-surface-container: var(--color-surface-container);
+    --color-surface-high: var(--color-surface-high);
+
+    /* Borders */
+    --color-outline-variant: var(--color-outline-variant);
+    --color-outline: var(--color-outline);
+
+    /* Text */
+    --color-on-surface: var(--color-on-surface);
+    --color-on-surface-variant: var(--color-on-surface-variant);
+
+    /* Accents */
+    --color-primary: var(--color-primary);
+    --color-on-primary: var(--color-on-primary);
+    --color-discord: var(--color-discord);
     --color-success: var(--color-success);
-    --color-warning: var(--color-warning);
     --color-error: var(--color-error);
-    --color-info: var(--color-info);
+
+    /* Typography */
+    --font-display: var(--font-display);
     --font-sans: var(--font-sans);
+    --font-mono: var(--font-mono);
+
+    /* Border Radius */
+    --radius-sm: var(--radius-sm);
+    --radius-md: var(--radius-md);
+    --radius-lg: var(--radius-lg);
+    --radius-xl: var(--radius-xl);
+    --radius-full: var(--radius-full);
+
+    /* Duration */
+    --duration-fast: var(--duration-fast);
+    --duration-normal: var(--duration-normal);
+    --duration-slow: var(--duration-slow);
 }
 ```
+
+Usage: `bg-surface`, `text-on-surface`, `border-outline-variant`, `hover:border-primary/40`, `font-display`, `font-sans`, `font-mono`.
 
 ---
 
@@ -56,8 +77,9 @@
 ### 2.1 Font Stack
 
 ```css
---font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
---font-mono: "JetBrains Mono", "Fira Code", monospace;
+--font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+--font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+--font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
 ```
 
 ### 2.2 Type Scale
@@ -75,10 +97,13 @@
 
 ### 2.3 Text Color Mapping
 
-- Primary: `text-ink` / `text-[var(--text-primary)]`
-- Secondary: `text-muted` / `text-[var(--text-secondary)]`
-- Accent: `text-cyan` / `text-[var(--accent-primary)]`
-- Muted accent: `text-dusk` / `text-[var(--accent-secondary)]`
+- Primary: `text-on-surface` / `text-[var(--color-on-surface)]`
+- Secondary: `text-on-surface-variant` / `text-[var(--color-on-surface-variant)]`
+- Accent: `text-primary` / `text-[var(--color-primary)]`
+- On Primary: `text-on-primary` / `text-[var(--color-on-primary)]`
+- Discord: `text-discord` / `text-[var(--color-discord)]`
+- Success: `text-success` / `text-[var(--color-success)]`
+- Error: `text-error` / `text-[var(--color-error)]`
 
 ---
 
@@ -98,9 +123,9 @@
 
 ### 3.2 Container
 
-- **Popup width:** 380px (`w-95` = 380px)
-- **Popup height:** 430px (`h-[430px]`)
-- **Max content width:** 350px (`max-w-55` = 350px in tailwind config)
+- **Popup width:** 450px (locked via `data-surface="popup"`)
+- **Popup height:** 600px (locked via `data-surface="popup"`)
+- **Max content width (welcome/changelog):** 800px (`max-w-5xl`)
 - **Horizontal padding:** 20px (`px-5`)
 
 ### 3.3 Border Radius
@@ -178,50 +203,42 @@ const spin = {
 ### 5.1 Panel (Base Card)
 
 ```tsx
-<div className="rounded-2xl border border-white/10 bg-panel-2/60 px-3.5 py-3">
+<Panel variant="default" padding="md">
     {/* Content */}
-</div>;
+</Panel>;
 ```
+
 Variants:
 
-- **Default:** `bg-panel-2/60 border-white/10`
-- **Hoverable:** `transition-colors hover:border-dusk/40`
-- **Interactive:** `cursor-pointer` + hover variant
+- **Default:** `border-outline-variant bg-surface-container`
+- **Low:** `border-outline-variant bg-surface-low`
+- **High:** `border-outline-variant bg-surface-high`
+
+Padding: `none` | `sm` (p-3) | `md` (p-4) | `lg` (p-6)
 
 ### 5.2 ToggleSwitch
 
 ```tsx
-// Controlled, with motion tap feedback
-<motion.button
-    whileTap={{ scale: 0.95 }}
-    onClick={onChange}
-    className={cn(
-        "relative h-6 w-11 rounded-full transition-colors",
-        checked ? "bg-cyan" : "bg-white/10",
-    )}
->
-    <motion.span
-        animate={{ x: checked ? 24 : 2 }}
-        className="h-5 w-5 rounded-full bg-white shadow-lg"
-    />
-</motion.button>;
+<ToggleSwitch
+    checked={checked}
+    onChange={onChange}
+    label="Label"
+    description="Description"
+/>;
 ```
 
 ### 5.3 StatusBadge (Connection State)
 
 ```tsx
-const variants = {
-    live: "bg-green-500/20 text-green-400 border-green-500/30",
-    connecting: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-    offline: "bg-white/5 text-muted border-white/10",
-};
-// Class: `inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium`
+<StatusBadge state="live" />      // Connected (green)
+<StatusBadge state="connecting" /> // Connecting (cyan)
+<StatusBadge state="offline" />   // Disconnected (muted)
 ```
 
 ### 5.4 Select (Styled Native)
 
 ```tsx
-<select className="w-10 h-6 rounded-lg border border-white/10 bg-panel/50 px-2 text-[12px] font-mono text-ink focus:outline-none focus:ring-1 focus:ring-cyan/50 appearance-none cursor-pointer py-1 leading-normal">
+<select className="w-10 h-6 rounded-lg border border-outline-variant bg-surface-low/50 px-2 text-[12px] font-mono text-on-surface focus:outline-none focus:ring-1 focus:ring-primary/50 appearance-none cursor-pointer py-1 leading-normal">
 ```
 
 - Width fixed for known options (intervals: `w-10`)
@@ -233,26 +250,49 @@ const variants = {
     href={url}
     target="_blank"
     rel="noreferrer"
-    className="flex items-center justify-between rounded-2xl border border-white/10 bg-panel-2/60 px-3.5 py-2.5 text-[12.5px] font-medium text-ink transition-colors hover:border-dusk/40"
+    className="flex items-center justify-between rounded-2xl border border-outline-variant bg-surface-container px-3.5 py-2.5 text-[12.5px] font-medium text-on-surface transition-colors hover:border-primary/40"
 >
     <span className="flex items-center gap-2">
-        <Link size={15} className="text-dusk" />
+        <Link size={15} className="text-discord" />
         Label
     </span>
-    <ExternalLink size={13} className="text-muted" />
+    <ExternalLink size={13} className="text-on-surface-variant" />
 </a>;
 ```
 
 ### 5.6 Destructive Button
 
 ```tsx
-<motion.button whileTap={{ scale: 0.95 }} className="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-medium text-red-500 transition-colors hover:bg-red-500/20 shrink-0">
+<motion.button whileTap={{ scale: 0.95 }} className="flex items-center gap-1.5 rounded-xl border border-error/30 bg-error/10 px-3 py-1.5 text-[11px] font-medium text-error transition-colors hover:bg-error/20 shrink-0">
 ```
 
 ### 5.7 InkDivider (Decorative)
 
 ```tsx
-<div className="relative h-px bg-linear-to-r from-transparent via-white/10 to-transparent" />;
+<InkDivider />;
+```
+Renders an SVG divider with `text-outline-variant` color.
+
+### 5.8 Avatar
+
+```tsx
+<Avatar user={user} size="md" />;
+```
+Sizes: `sm` (h-8 w-8) | `md` (h-10 w-10) | `lg` (h-12 w-12)
+
+### 5.9 BrandLogo
+
+```tsx
+<BrandLogo size="md" showVersion />;
+```
+Sizes: `sm` (h-8 w-8) | `md` (h-10 w-10) | `lg` (h-12 w-12)
+
+### 5.10 PageShell (Welcome/Changelog Layout)
+
+```tsx
+<PageShell headerRight={<CustomHeaderRight />} footer={<CustomFooter />}>
+    {/* Main content */}
+</PageShell>;
 ```
 
 ---
@@ -262,47 +302,43 @@ const variants = {
 ### 6.1 Shell Structure
 
 ```tsx
-<div className="flex min-h-115 flex-col pb-4">
-    <Header /> // Fixed top
-    <InkDivider className="mt-2 px-5" /> // Divider
-    <div className="relative mt-4 flex flex-col overflow-hidden px-5">
-        <AnimatePresence>
-            {" "}
-            // View switcher
-            {view === "home" ? <HomeView /> : <SettingsView />}
-        </AnimatePresence>
+<div className="flex h-full flex-col bg-surface">
+    <Header ... />
+    <InkDivider className="px-5" />
+    <div className="flex-1 min-h-0 px-5 overflow-y-auto overflow-x-hidden">
+        <AnimatePresence>...</AnimatePresence>
     </div>
-    <div className="mt-auto pt-6 text-center text-[10.5px] text-muted/70">
+    <div className="shrink-0 px-5 py-4 text-center text-[10.5px] text-on-surface-variant/70">
         AniKehai · v{version}
     </div>
-</div>;
+</div>
 ```
 
 ### 6.2 Home View (Now Playing / Idle)
 
 ```tsx
-<div className="flex flex-1 flex-col justify-center pt-2">
-  {currentAnime ? <NowPlayingCard /> : <IdlePanel />}
-  <div className="mt-4 flex flex-col gap-3">
-    <ToggleSwitch label="Go Incognito" ... />
-    <ToggleSwitch label="Hide Activity" ... />
-  </div>
+<div className="flex flex-col pt-2">
+    {currentAnime ? <NowPlayingCard /> : <IdlePanel />}
+    <div className="mt-4 flex flex-col gap-3">
+        <ToggleSwitch label="Go Incognito" ... />
+        <ToggleSwitch label="Hide Activity" ... />
+    </div>
 </div>
 ```
 
 ### 6.3 NowPlayingCard
 
 - **Cover:** 112x160px (`h-28 w-20`), rounded-xl, object-cover
-- **Fallback:** "No cover art yet" centered in panel-2
-- **Title:** 13px bold, line-clamp-2
-- **Episode:** 11px muted, line-clamp-2
+- **Fallback:** "No cover art yet" centered in surface-low
+- **Title:** 13px bold, line-clamp-2, text-on-surface
+- **Episode:** 11px muted, line-clamp-2, text-on-surface-variant
 - **Status Pill:** 9px icon + 9px mono text, rounded-full, bg-black/55, backdrop-blur-sm
 
 ### 6.4 IdlePanel
 
-- Ghost icon 26px, muted
-- "Nothing's playing" 13px medium ink/80
-- Description 11px muted, max-w-55, centered
+- Ghost icon 26px, text-on-surface-variant
+- "Nothing's playing" 13px medium text-on-surface/80
+- Description 11px text-on-surface-variant, max-w-55, centered
 
 ---
 
@@ -310,36 +346,30 @@ const variants = {
 
 ### 7.1 Global CSS Import
 
-```html
-<!-- welcome.html / changelog.html -->
-<link rel="stylesheet" href="/global.css" />
-```
-`global.css` contains all semantic tokens + base styles.
+All three entrypoints import `@/shared/ui/global.css` which contains all semantic tokens + base styles.
 
-### 7.2 Page Container
+### 7.2 Page Container (PageShell)
 
 ```tsx
-<div className="min-h-screen bg-void text-ink font-sans flex flex-col">
-    <main className="flex-1 max-w-md mx-auto w-full px-5 py-10">
-        {/* Step content */}
+<PageShell>
+    <main className="flex-1 max-w-5xl mx-auto w-full px-5 py-8">
+        {/* Content */}
     </main>
-</div>;
+</PageShell>;
 ```
 
-### 7.3 Step Wizard (Welcome)
+### 7.3 Welcome Page
 
-- **Progress indicator:** 2 steps, cyan/dusk gradient line
-- **Step card:** Panel-2, rounded-2xl, p-6
-- **Primary CTA:** Full width, h-11, bg-cyan, text-void, font-medium
-- **Secondary:** Ghost, text-muted, hover:text-ink
+- **Hero:** BrandLogo (lg) + display heading + description
+- **Connection Status:** Panel with StatusBadge + Discord connect button
+- **Privacy Toggles:** Panel with ToggleSwitch for Go Incognito / Hide Activity
+- **CTA:** Link button to Discord server
 
-### 7.4 Changelog List
+### 7.4 Changelog Page
 
-- **Version header:** `text-[10px] font-semibold text-muted/70 uppercase tracking-wide`
-- **Entry card:** Panel-2, rounded-xl, p-4, gap-3
-- **Title:** 13px bold ink
-- **Date:** 11px muted
-- **Changes:** `text-[11px] text-muted/80 space-y-1.5` with `•` bullets
+- **Header:** BrandLogo (lg) with version badge
+- **Placeholder:** Panel with "Changelog Coming Soon" message
+- **Version List:** Placeholder for dynamic changelog entries from API
 
 ---
 
@@ -354,7 +384,7 @@ const variants = {
 
 ## 9. Accessibility
 
-- **Focus visible:** `focus:outline-none focus:ring-2 focus:ring-cyan/50 focus:ring-offset-2 focus:ring-offset-void`
+- **Focus visible:** `focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-surface`
 - **Semantic HTML:** `<button>`, `<select>`, `<a>`, `<h1-3>`, `<main>`, `<section>`
 - **ARIA:** `aria-label` on icon-only buttons, `role="img"` on avatar fallback
 - **Reduced motion:** `@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }`
@@ -365,25 +395,36 @@ const variants = {
 
 ```css
 :root {
-    --bg-canvas: #0b0b14;
-    --bg-surface: #15151f;
-    --bg-elevated: #1c1c2a;
-    --text-primary: #edebf5;
-    --text-secondary: #8b8aa3;
-    --accent-primary: #22d3ee;
-    --accent-secondary: #7c5cff;
-    --border-subtle: #ffffff1a;
-    --color-amber: #ffb454;
-    --color-success: #22c55e;
-    --color-warning: #f59e0b;
-    --color-error: #ef4444;
-    --color-info: #3b82f6;
-    --font-sans: "Inter", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", monospace;
+    /* Surfaces & Borders */
+    --color-surface: #13141a;
+    --color-surface-low: #191b23;
+    --color-surface-container: #1e202a;
+    --color-surface-high: #272a36;
+    --color-outline-variant: #2c2f3e;
+    --color-outline: #6e7489;
+
+    /* Text & Accents */
+    --color-on-surface: #f1f5f9;
+    --color-on-surface-variant: #9ba1b4;
+    --color-primary: #22d3ee;
+    --color-on-primary: #042f38;
+    --color-discord: #5865f2;
+    --color-success: #34d399;
+    --color-error: #f87171;
+
+    /* Typography */
+    --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* Border Radius */
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 20px;
+    --radius-full: 9999px;
+
+    /* Duration */
     --duration-fast: 150ms;
     --duration-normal: 220ms;
     --duration-slow: 300ms;
