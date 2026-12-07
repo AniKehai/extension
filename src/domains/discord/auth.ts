@@ -1,5 +1,7 @@
+import { apiClient } from "@/shared/api";
 import { APPLICATION_ID, MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
+import { backendJwt } from "@/shared/storage";
 import type { DiscordUser, LoginResponse } from "@/shared/types";
 
 function base64Url(bytes: Uint8Array | ArrayBuffer) {
@@ -96,11 +98,18 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             const code = responseUrlObj.searchParams.get("code");
             if (!code) throw new Error("No authorization code returned.");
 
-            await exchangeCodeForToken(code, redirectUri, verifier);
+            const accessToken = await exchangeCodeForToken(
+                code,
+                redirectUri,
+                verifier,
+            );
             await browser.storage.local.remove([
                 "oauth_verifier",
                 "oauth_state",
             ]);
+
+            // Exchange Discord access token for backend JWT
+            await exchangeForBackendToken(accessToken);
 
             await fetchDiscordUser(true);
 
@@ -158,6 +167,24 @@ const TOKEN_KEYS = [
     "discord_refresh_token",
     "discord_token_expires_at",
 ];
+
+/**
+ * Exchange Discord access token for backend JWT
+ */
+async function exchangeForBackendToken(accessToken: string): Promise<void> {
+    try {
+        const response = await apiClient.authDiscord({ accessToken });
+        await backendJwt.setValue(response.token);
+        apiClient.setToken(response.token);
+        logger.log(
+            "[auth] Backend JWT obtained, guild member:",
+            response.user.isGuildMember,
+        );
+    } catch (e) {
+        logger.error("[auth] Failed to exchange for backend token:", e);
+        // Don't throw - core Discord RP should still work
+    }
+}
 
 let inFlightRefresh: Promise<string | null> | null = null;
 
@@ -389,16 +416,19 @@ export async function processLocalhostRedirect(
             };
         }
 
-        const token = await exchangeCodeForToken(
+        const accessToken = await exchangeCodeForToken(
             code,
             MOBILE_REDIRECT_URI,
             verifier,
         );
         await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
 
+        // Exchange Discord access token for backend JWT
+        await exchangeForBackendToken(accessToken);
+
         await fetchDiscordUser(true);
 
-        return { success: true, token };
+        return { success: true, token: accessToken };
     } catch (e) {
         logger.error("Mobile Exchange Error:", e);
         await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);

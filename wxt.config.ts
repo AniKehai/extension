@@ -26,6 +26,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 "https://discord.com/*",
                 "wss://gateway.discord.gg/*",
                 "https://graphql.anilist.co/*",
+                "https://api.anikehai.workers.dev/*",
             ],
             browser_specific_settings: {
                 gecko: {

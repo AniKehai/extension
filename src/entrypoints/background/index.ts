@@ -1,4 +1,6 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
+import { initHeartbeat } from "@/domains/leaderboard";
+import { initTelemetry } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
 import {
     ensureContentScriptsInjected,
@@ -53,6 +55,16 @@ export default defineBackground(async () => {
     // Refresh Discord user on startup (async, non-blocking)
     refreshDiscordUserOnStartup().catch((error) => {
         logger.error("Background startup: Discord user refresh failed", error);
+    });
+
+    // Initialize leaderboard heartbeat (async, non-blocking)
+    initHeartbeat().catch((error) => {
+        logger.error("[background] initHeartbeat failed:", error);
+    });
+
+    // Initialize telemetry (async, non-blocking)
+    initTelemetry().catch((error) => {
+        logger.error("[background] initTelemetry failed:", error);
     });
 
     // Ensure content scripts are injected on background startup (handles chrome://extensions reload, Off→On, browser restart)

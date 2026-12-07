@@ -1,17 +1,11 @@
 import { ChartNoAxesColumn, Clock, type LucideIcon } from "lucide-react";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
+import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
 
-interface WatchTimeSummaryProps {
-    /** Watch time today, in ms. `undefined` while no source is available. */
-    todayMs?: number;
-    /** Watch time this week, in ms. `undefined` while no source is available. */
-    weekMs?: number;
-}
+function formatWatchTime(seconds?: number): string {
+    if (seconds === undefined || seconds === null) return "—";
 
-function formatWatchTime(ms?: number): string {
-    if (ms === undefined) return "—";
-
-    const totalMinutes = Math.floor(Math.max(0, ms) / 60000);
+    const totalMinutes = Math.floor(Math.max(0, seconds) / 60);
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
 
@@ -50,7 +44,12 @@ function StatCard({
     );
 }
 
-export function WatchTimeSummary({ todayMs, weekMs }: WatchTimeSummaryProps) {
+export function WatchTimeSummary() {
+    const { userStats } = useExtensionStatus();
+
+    const todaySeconds = userStats?.stats.daily.watchSeconds ?? 0;
+    const weekSeconds = userStats?.stats.weekly.watchSeconds ?? 0;
+
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">
             <SectionLabel>Watchtime</SectionLabel>
@@ -59,14 +58,14 @@ export function WatchTimeSummary({ todayMs, weekMs }: WatchTimeSummaryProps) {
                     label="Today"
                     icon={Clock}
                     iconClassName="text-on-surface-variant"
-                    value={formatWatchTime(todayMs)}
+                    value={formatWatchTime(todaySeconds)}
                     valueClassName="text-on-surface"
                 />
                 <StatCard
                     label="This week"
                     icon={ChartNoAxesColumn}
                     iconClassName="text-primary"
-                    value={formatWatchTime(weekMs)}
+                    value={formatWatchTime(weekSeconds)}
                     valueClassName="text-primary"
                 />
             </div>

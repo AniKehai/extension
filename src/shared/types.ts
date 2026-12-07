@@ -116,3 +116,28 @@ export interface DiscordUser {
     mfa_enabled?: boolean;
     premium_type?: number;
 }
+
+export interface UserPeriodStat {
+    periodKey: string;
+    watchSeconds: number;
+    rank: number | null;
+}
+
+export interface UserStatsStorageData {
+    isGuildMember: boolean;
+    leaderboardOptIn: boolean;
+    inviteUrl: string | null;
+    stats: {
+        daily: UserPeriodStat;
+        weekly: UserPeriodStat;
+        monthly: UserPeriodStat;
+        allTime: UserPeriodStat;
+    };
+    user: {
+        discordId: string;
+        username: string;
+        globalName: string | null;
+        avatarUrl: string | null;
+    };
+    fetchedAt: number;
+}

@@ -45,6 +45,7 @@
     --color-discord: #5865f2;
     --color-success: #34d399;
     --color-error: #f87171;
+    --color-amber: #ffb454;
 
     /* Typography */
     --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
@@ -89,6 +90,7 @@
     --color-discord: var(--color-discord);
     --color-success: var(--color-success);
     --color-error: var(--color-error);
+    --color-amber: var(--color-amber);
 
     /* Typography */
     --font-display: var(--font-display);

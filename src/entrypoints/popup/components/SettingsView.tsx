@@ -1,9 +1,10 @@
-import { ExternalLink, Link, LogOut } from "lucide-react";
+import { ExternalLink, Link, LogOut, Trophy } from "lucide-react";
 import { motion } from "motion/react";
 import { strategies } from "@/domains/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import type { ViewName } from "@/shared/types";
 import { Avatar } from "@/shared/ui/components/Avatar";
+import { Panel } from "@/shared/ui/components/Panel";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
 import { SettingRow } from "@/shared/ui/components/SettingRow";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
@@ -151,10 +152,29 @@ function SitesSection({ status }: SectionProps) {
     );
 }
 
+function formatWatchTime(seconds: number): string {
+    const totalMinutes = Math.floor(Math.max(0, seconds) / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+function StatRow({ label, value }: { label: string; value: string }) {
+    return (
+        <div className="flex items-center justify-between text-sm">
+            <span className="text-on-surface-variant">{label}</span>
+            <span className="font-mono font-semibold text-on-surface">
+                {value}
+            </span>
+        </div>
+    );
+}
+
 function AccountSection({ status }: SectionProps) {
     const { displayName, user } = useDiscordUser();
     const username = user?.username ?? "";
     const version = getVersion();
+    const userStats = status.userStats;
 
     return (
         <>
@@ -180,6 +200,77 @@ function AccountSection({ status }: SectionProps) {
                     Log out
                 </motion.button>
             </div>
+
+            {userStats && (
+                <Group title="Your Stats">
+                    <Panel variant="default" className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                            <Trophy size={15} className="text-amber" />
+                            <span>Leaderboard Rank</span>
+                        </div>
+                        <StatRow
+                            label="Daily Rank"
+                            value={
+                                userStats.stats.daily.rank
+                                    ? `#${userStats.stats.daily.rank}`
+                                    : "—"
+                            }
+                        />
+                        <StatRow
+                            label="Weekly Rank"
+                            value={
+                                userStats.stats.weekly.rank
+                                    ? `#${userStats.stats.weekly.rank}`
+                                    : "—"
+                            }
+                        />
+                        <StatRow
+                            label="Monthly Rank"
+                            value={
+                                userStats.stats.monthly.rank
+                                    ? `#${userStats.stats.monthly.rank}`
+                                    : "—"
+                            }
+                        />
+                        <StatRow
+                            label="All Time Rank"
+                            value={
+                                userStats.stats.allTime.rank
+                                    ? `#${userStats.stats.allTime.rank}`
+                                    : "—"
+                            }
+                        />
+                        <div className="border-t border-outline-variant pt-2" />
+                        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                            <span>Watch Time</span>
+                        </div>
+                        <StatRow
+                            label="Today"
+                            value={formatWatchTime(
+                                userStats.stats.daily.watchSeconds,
+                            )}
+                        />
+                        <StatRow
+                            label="This Week"
+                            value={formatWatchTime(
+                                userStats.stats.weekly.watchSeconds,
+                            )}
+                        />
+                        <StatRow
+                            label="This Month"
+                            value={formatWatchTime(
+                                userStats.stats.monthly.watchSeconds,
+                            )}
+                        />
+                        <StatRow
+                            label="All Time"
+                            value={formatWatchTime(
+                                userStats.stats.allTime.watchSeconds,
+                            )}
+                        />
+                    </Panel>
+                </Group>
+            )}
 
             <Group title="Leaderboard">
                 <ToggleSwitch

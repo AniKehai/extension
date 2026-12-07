@@ -6,6 +6,7 @@ import {
     titleAsActivityName,
 } from "@/domains/customization";
 import { fetchDiscordUser } from "@/domains/discord";
+import { fetchUserStats, updateLeaderboardOptIn } from "@/domains/leaderboard";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
@@ -17,8 +18,13 @@ import {
     privacyEnabled,
     resetActivityTimeout,
     telemetryEnabled,
+    userStats as userStatsStorage,
 } from "@/shared/storage";
-import type { AnimeState, ViewName } from "../../../shared/types";
+import type {
+    AnimeState,
+    UserStatsStorageData,
+    ViewName,
+} from "../../../shared/types";
 import {
     getStatus,
     loginDiscord,
@@ -45,6 +51,9 @@ export function useExtensionStatus() {
     const [disabledSitesState, setDisabledSitesState] = useState<string[]>([]);
     const [leaderboardOptInState, setLeaderboardOptInState] = useState(false);
     const [telemetryEnabledState, setTelemetryEnabledState] = useState(true);
+    const [userStats, setUserStats] = useState<UserStatsStorageData | null>(
+        null,
+    );
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
@@ -90,6 +99,7 @@ export function useExtensionStatus() {
                     leaderboardOptInValue,
                     telemetryEnabledValue,
                     isGatewayReadyValue,
+                    userStatsValue,
                 ] = await Promise.all([
                     activityEnabled.getValue(),
                     privacyEnabled.getValue(),
@@ -102,6 +112,7 @@ export function useExtensionStatus() {
                     leaderboardOptIn.getValue(),
                     telemetryEnabled.getValue(),
                     isGatewayReadyStorage.getValue(),
+                    userStatsStorage.getValue(),
                 ]);
 
                 if (!mounted) return;
@@ -117,6 +128,7 @@ export function useExtensionStatus() {
                 setLeaderboardOptInState(leaderboardOptInValue);
                 setTelemetryEnabledState(telemetryEnabledValue);
                 setIsGatewayReady(isGatewayReadyValue);
+                setUserStats(userStatsValue);
 
                 // Bootstrap auth status by calling refresh() before clearing isBootstrapping
                 await refresh();
@@ -169,15 +181,26 @@ export function useExtensionStatus() {
         });
         unwatchRefs.current.push(unwatchDisabledSites);
 
-        const unwatchLeaderboardOptIn = leaderboardOptIn.watch((value) => {
-            setLeaderboardOptInState(value);
-        });
+        const unwatchLeaderboardOptIn = leaderboardOptIn.watch(
+            (value: boolean) => {
+                setLeaderboardOptInState(value);
+            },
+        );
         unwatchRefs.current.push(unwatchLeaderboardOptIn);
 
-        const unwatchTelemetryEnabled = telemetryEnabled.watch((value) => {
-            setTelemetryEnabledState(value);
-        });
+        const unwatchTelemetryEnabled = telemetryEnabled.watch(
+            (value: boolean) => {
+                setTelemetryEnabledState(value);
+            },
+        );
         unwatchRefs.current.push(unwatchTelemetryEnabled);
+
+        const unwatchUserStats = userStatsStorage.watch(
+            (value: UserStatsStorageData | null) => {
+                setUserStats(value);
+            },
+        );
+        unwatchRefs.current.push(unwatchUserStats);
 
         const unwatchIsGatewayReady = isGatewayReadyStorage.watch((ready) => {
             setIsGatewayReady(ready);
@@ -397,6 +420,10 @@ export function useExtensionStatus() {
             setLeaderboardOptInState(next);
             try {
                 await leaderboardOptIn.setValue(next);
+                // Also update via API if authenticated
+                if (isAuthenticated) {
+                    await updateLeaderboardOptIn(next);
+                }
             } catch (err) {
                 logger.error(
                     "[popup] failed to update leaderboard opt-in",
@@ -405,7 +432,7 @@ export function useExtensionStatus() {
                 setLeaderboardOptInState(previous);
             }
         },
-        [leaderboardOptInState],
+        [leaderboardOptInState, isAuthenticated],
     );
 
     const toggleTelemetryEnabled = useCallback(
@@ -422,6 +449,12 @@ export function useExtensionStatus() {
         [telemetryEnabledState],
     );
 
+    const refreshUserStats = useCallback(async () => {
+        if (isAuthenticated) {
+            await fetchUserStats();
+        }
+    }, [isAuthenticated]);
+
     return {
         isAuthenticated,
         isGatewayReady,
@@ -435,6 +468,7 @@ export function useExtensionStatus() {
         disabledSites: disabledSitesState,
         leaderboardOptIn: leaderboardOptInState,
         telemetryEnabled: telemetryEnabledState,
+        userStats,
         currentAnime,
         isBootstrapping,
         isAuthLoading,
@@ -453,6 +487,7 @@ export function useExtensionStatus() {
         toggleDisabledSite,
         toggleLeaderboardOptIn,
         toggleTelemetryEnabled,
+        refreshUserStats,
     };
 }
 

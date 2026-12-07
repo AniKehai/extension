@@ -1,5 +1,6 @@
 import { resolveCoverUrl } from "@/domains/anilist";
 import { DiscordGateway } from "@/domains/discord";
+import { onPresenceUpdate } from "@/domains/leaderboard";
 import {
     clearAnimeState,
     commitBroadcast,
@@ -357,6 +358,7 @@ export async function handleInfoUpdate(
 
     commitBroadcast(newEstimatedStart);
     await publishPresence("setActivity/info_update");
+    void onPresenceUpdate();
 }
 
 export async function handleTimeUpdate(
@@ -402,6 +404,7 @@ export async function handleTimeUpdate(
 
     commitBroadcast(newEstimatedStart);
     await publishPresence("setActivity/time_update");
+    void onPresenceUpdate();
 }
 
 export async function handleStopped(
