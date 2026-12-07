@@ -7,9 +7,9 @@ import {
 } from "./lifecycle";
 import { setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
-import { gateway, setupCustomizationWatchers } from "./state";
+import { gateway, initGateway, setupCustomizationWatchers } from "./state";
 
-export default defineBackground(() => {
+export default defineBackground(async () => {
     // Set logger entrypoint
     logger.setEntrypoint("background");
 
@@ -38,6 +38,9 @@ export default defineBackground(() => {
 
     // Set up customization watchers for instant presence updates
     setupCustomizationWatchers();
+
+    // Initialize Discord Gateway (sets up ready state callback and resets isGatewayReady)
+    await initGateway();
 
     // Connect to Discord Gateway
     gateway.connect();

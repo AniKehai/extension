@@ -26,6 +26,7 @@ import {
     activityEnabled,
     currentAnimeState,
     disabledSites,
+    isGatewayReady,
     privacyEnabled,
     showEpisodeTitle,
     showProgressBar,
@@ -35,7 +36,20 @@ import type { AnimeState, RuntimeMessage } from "@/shared/types";
 
 export const gateway = new DiscordGateway();
 
+let publishPresenceQueue: Promise<void> = Promise.resolve();
+
 export let activityTimeout: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Initializes the Discord gateway with the ready state callback.
+ * Resets isGatewayReady to false and wires up the onReadyChange callback.
+ */
+export async function initGateway(): Promise<void> {
+    await isGatewayReady.setValue(false);
+    gateway.setReadyChangeCallback((ready) => {
+        void isGatewayReady.setValue(ready);
+    });
+}
 
 export const authState = {
     isLoggingOut: false,
@@ -184,34 +198,41 @@ async function buildResolvedPayload(
 }
 
 export async function publishPresence(context: string): Promise<void> {
-    if (!hasActiveSession()) {
-        await clearPresence("no_active_session");
-        return;
-    }
+    // Serialize presence updates through a promise queue to prevent
+    // out-of-order TIME_UPDATE/INFO_UPDATE from overwriting customization changes.
+    const next = publishPresenceQueue.then(async () => {
+        if (!hasActiveSession()) {
+            await clearPresence("no_active_session");
+            return;
+        }
 
-    const activityEnabledValue = await activityEnabled.getValue();
-    if (!activityEnabledValue || !gateway.isConnected()) {
-        await clearPresence("activity_disabled_or_disconnected");
-        return;
-    }
+        const activityEnabledValue = await activityEnabled.getValue();
+        if (!activityEnabledValue || !gateway.isConnected()) {
+            await clearPresence("activity_disabled_or_disconnected");
+            return;
+        }
 
-    const rawState = getRawState();
-    const resolvedPayload = await buildResolvedPayload(rawState);
-    if (!resolvedPayload) {
-        await clearPresence("no_resolved_payload");
-        return;
-    }
+        const rawState = getRawState();
+        const resolvedPayload = await buildResolvedPayload(rawState);
+        if (!resolvedPayload) {
+            await clearPresence("no_resolved_payload");
+            return;
+        }
 
-    try {
-        await gateway.setActivity({
-            type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
-            ...resolvedPayload,
-        });
-    } catch (err) {
-        logger.error(`[${context}]`, err);
-    }
+        try {
+            await gateway.setActivity({
+                type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
+                ...resolvedPayload,
+            });
+        } catch (err) {
+            logger.error(`[${context}]`, err);
+        }
 
-    await currentAnimeState.setValue(resolvedPayload);
+        await currentAnimeState.setValue(resolvedPayload);
+    });
+
+    publishPresenceQueue = next.catch(() => {});
+    return next;
 }
 
 export async function clearPresence(context: string): Promise<void> {

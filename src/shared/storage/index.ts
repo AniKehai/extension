@@ -3,6 +3,7 @@ export { checkActivityInterval } from "./checkActivityInterval";
 export { contentScriptsInjected } from "./contentScriptsInjected";
 export { currentAnimeState } from "./currentAnime";
 export { disabledSites } from "./disabledSites";
+export { isGatewayReady } from "./isGatewayReady";
 export { leaderboardOptIn } from "./leaderboardOptIn";
 export { privacyEnabled } from "./privacyEnabled";
 export { resetActivityTimeout } from "./resetActivityTimeout";

@@ -24,6 +24,8 @@ type ActivityPayload = PlaybackState & {
     activityName?: string;
 };
 
+type ReadyChangeCallback = (ready: boolean) => void;
+
 export class DiscordGateway {
     private ws: WebSocket | null = null;
     private token: string | null = null;
@@ -35,12 +37,15 @@ export class DiscordGateway {
     private presenceQueue: Promise<void> = Promise.resolve();
     private seq: number | null = null;
     private cachedActivity: ActivityPayload | null = null;
+    private onReadyChange: ReadyChangeCallback | null = null;
+    private hadTimestamps = false;
 
     async connect() {
         this.isManualDisconnect = false;
         this.lastSentPresenceJson = null;
         this.presenceQueue = Promise.resolve();
         this.seq = null;
+        this.hadTimestamps = false;
 
         const storage = await browser.storage.local.get([
             "discord_token",
@@ -116,6 +121,7 @@ export class DiscordGateway {
                 this.isReady = true;
                 this.reconnectAttempts = 0;
                 logger.log("[Gateway] Ready and authenticated!");
+                this.onReadyChange?.(true);
 
                 if (this.cachedActivity) {
                     this.setActivity(this.cachedActivity);
@@ -131,8 +137,12 @@ export class DiscordGateway {
 
         currentWs.onclose = async (event: CloseEvent) => {
             if (this.ws !== currentWs) return;
+            const wasReady = this.isReady;
             this.isReady = false;
             this.stopHeartbeat();
+            if (wasReady) {
+                this.onReadyChange?.(false);
+            }
 
             if (event.code === 4004) {
                 logger.warn(
@@ -290,7 +300,29 @@ export class DiscordGateway {
             return;
         }
 
+        // If we previously had timestamps and now we don't (and not stopped),
+        // send a clear payload first so Discord tears down the progress bar timer.
+        if (
+            !isStopped &&
+            this.hadTimestamps &&
+            timestamps === undefined &&
+            this.ws.readyState === WebSocket.OPEN
+        ) {
+            const clearPayload = {
+                op: 3,
+                d: {
+                    since: null,
+                    activities: [],
+                    status: "online",
+                    afk: false,
+                },
+            };
+            this.ws.send(JSON.stringify(clearPayload));
+            logger.log("[Gateway] Sent clear payload to remove timestamps");
+        }
+
         this.lastSentPresenceJson = serializedPayload;
+        this.hadTimestamps = !isStopped && timestamps !== undefined;
 
         logger.log("[Gateway] Sending presence payload:", () =>
             JSON.stringify(payload, null, 2),
@@ -300,15 +332,24 @@ export class DiscordGateway {
 
     public disconnect() {
         this.isManualDisconnect = true;
+        const wasReady = this.isReady;
         this.isReady = false;
         this.stopHeartbeat();
         this.lastSentPresenceJson = null;
         this.presenceQueue = Promise.resolve();
+        this.hadTimestamps = false;
         this.ws?.close();
         this.ws = null;
+        if (wasReady) {
+            this.onReadyChange?.(false);
+        }
     }
 
     public isConnected(): boolean {
         return this.isReady;
+    }
+
+    public setReadyChangeCallback(callback: ReadyChangeCallback | null): void {
+        this.onReadyChange = callback;
     }
 }

@@ -12,6 +12,7 @@ import {
     checkActivityInterval,
     currentAnimeState,
     disabledSites,
+    isGatewayReady as isGatewayReadyStorage,
     leaderboardOptIn,
     privacyEnabled,
     resetActivityTimeout,
@@ -88,6 +89,7 @@ export function useExtensionStatus() {
                     disabledSitesValue,
                     leaderboardOptInValue,
                     telemetryEnabledValue,
+                    isGatewayReadyValue,
                 ] = await Promise.all([
                     activityEnabled.getValue(),
                     privacyEnabled.getValue(),
@@ -99,6 +101,7 @@ export function useExtensionStatus() {
                     disabledSites.getValue(),
                     leaderboardOptIn.getValue(),
                     telemetryEnabled.getValue(),
+                    isGatewayReadyStorage.getValue(),
                 ]);
 
                 if (!mounted) return;
@@ -113,6 +116,7 @@ export function useExtensionStatus() {
                 setDisabledSitesState(disabledSitesValue ?? []);
                 setLeaderboardOptInState(leaderboardOptInValue);
                 setTelemetryEnabledState(telemetryEnabledValue);
+                setIsGatewayReady(isGatewayReadyValue);
 
                 // Bootstrap auth status by calling refresh() before clearing isBootstrapping
                 await refresh();
@@ -174,6 +178,14 @@ export function useExtensionStatus() {
             setTelemetryEnabledState(value);
         });
         unwatchRefs.current.push(unwatchTelemetryEnabled);
+
+        const unwatchIsGatewayReady = isGatewayReadyStorage.watch((ready) => {
+            setIsGatewayReady(ready);
+            if (ready) {
+                setIsAuthLoading(false);
+            }
+        });
+        unwatchRefs.current.push(unwatchIsGatewayReady);
 
         // Watch current anime state from background (reactive, no polling)
         const unwatchCurrentAnime = currentAnimeState.watch((anime) => {
