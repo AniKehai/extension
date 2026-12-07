@@ -1,4 +1,4 @@
-export function getVersion(): string {
+export function getExtensionVersion(): string {
     try {
         const manifest = browser.runtime.getManifest() as {
             version: string;

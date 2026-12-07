@@ -1,4 +1,6 @@
 export {
+    fireInstallTelemetry,
+    fireUpdateTelemetry,
     flushNow,
     initTelemetry,
     recordError,

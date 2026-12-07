@@ -5,6 +5,7 @@
  */
 
 import { installId } from "@/shared/storage";
+import { getExtensionVersion } from "@/shared/version";
 
 export type TelemetryEventType =
     | "install"
@@ -25,10 +26,6 @@ function getBrowser(): string {
     if (ua.includes("firefox")) return "firefox";
     if (ua.includes("edg")) return "edge";
     return "chrome";
-}
-
-function getExtensionVersion(): string {
-    return browser.runtime.getManifest().version;
 }
 
 function getUtcHour(): number {

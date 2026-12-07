@@ -10,7 +10,7 @@ import { SettingRow } from "@/shared/ui/components/SettingRow";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
-import { getVersion } from "@/shared/version";
+import { getExtensionVersion } from "@/shared/version";
 
 type SettingsSection = Exclude<ViewName, "home">;
 
@@ -173,7 +173,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
 function AccountSection({ status }: SectionProps) {
     const { displayName, user } = useDiscordUser();
     const username = user?.username ?? "";
-    const version = getVersion();
+    const version = getExtensionVersion();
     const userStats = status.userStats;
 
     return (

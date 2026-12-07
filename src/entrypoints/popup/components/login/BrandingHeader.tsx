@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
-import { getVersion } from "@/shared/version";
+import { getExtensionVersion } from "@/shared/version";
 
 export function BrandingHeader() {
-    const version = getVersion();
+    const version = getExtensionVersion();
 
     return (
         <motion.header

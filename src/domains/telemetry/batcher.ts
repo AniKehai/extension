@@ -114,24 +114,6 @@ export async function initTelemetry(): Promise<void> {
     if (isInitialized) return;
     isInitialized = true;
 
-    // Fire install event on first run
-    const storage = await browser.storage.local.get("telemetry_install_sent");
-    if (!storage.telemetry_install_sent) {
-        const installEvent = await buildInstallEvent();
-        enqueueEvent(installEvent);
-        await browser.storage.local.set({ telemetry_install_sent: true });
-    }
-
-    // Fire update event on version change
-    const currentVersion = browser.runtime.getManifest().version;
-    const { last_known_version } =
-        await browser.storage.local.get("last_known_version");
-    if (last_known_version !== currentVersion) {
-        const updateEvent = await buildUpdateEvent();
-        enqueueEvent(updateEvent);
-        await browser.storage.local.set({ last_known_version: currentVersion });
-    }
-
     // Schedule periodic session pings
     scheduleFlush();
 
@@ -139,6 +121,24 @@ export async function initTelemetry(): Promise<void> {
     // We'll rely on the periodic flush
 
     logger.log("[telemetry] Initialized");
+}
+
+/**
+ * Fire install telemetry event (called from lifecycle listener on install)
+ */
+export async function fireInstallTelemetry(): Promise<void> {
+    const installEvent = await buildInstallEvent();
+    enqueueEvent(installEvent);
+    await flush();
+}
+
+/**
+ * Fire update telemetry event (called from lifecycle listener on update)
+ */
+export async function fireUpdateTelemetry(): Promise<void> {
+    const updateEvent = await buildUpdateEvent();
+    enqueueEvent(updateEvent);
+    await flush();
 }
 
 /**
