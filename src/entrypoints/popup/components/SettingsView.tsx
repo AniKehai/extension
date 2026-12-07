@@ -1,10 +1,12 @@
 import { ExternalLink, Link, LogOut } from "lucide-react";
 import { motion } from "motion/react";
+import { browser } from "wxt/browser";
 import { strategies } from "@/domains/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import type { ViewName } from "@/shared/types";
 import { Avatar } from "@/shared/ui/components/Avatar";
-import { Panel } from "@/shared/ui/components/Panel";
+import { SectionLabel } from "@/shared/ui/components/SectionLabel";
+import { SettingRow } from "@/shared/ui/components/SettingRow";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
@@ -20,168 +22,162 @@ interface SectionProps {
     status: ExtensionStatus;
 }
 
+const SECONDS_OPTIONS = [1, 2, 3, 4, 5, 10, 15];
+
+const SELECT_CLASS =
+    "h-7 shrink-0 cursor-pointer appearance-none rounded-md border border-outline-variant bg-surface-high px-2.5 text-center font-mono text-[12px] text-on-surface transition-colors hover:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/50";
+
+function Group({
+    title,
+    children,
+}: {
+    title: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <section className="flex flex-col gap-2">
+            <SectionLabel>{title}</SectionLabel>
+            {children}
+        </section>
+    );
+}
+
+function SecondsSelect({
+    label,
+    value,
+    onChange,
+}: {
+    label: string;
+    value: number;
+    onChange: (next: number) => void;
+}) {
+    return (
+        <select
+            aria-label={label}
+            value={value}
+            onChange={(e) => onChange(parseInt(e.target.value, 10))}
+            className={SELECT_CLASS}
+        >
+            {SECONDS_OPTIONS.map((val) => (
+                <option key={val} value={val}>
+                    {val}s
+                </option>
+            ))}
+        </select>
+    );
+}
+
 function PresenceSection({ status }: SectionProps) {
     return (
         <>
-            {/* Presence Customization */}
-            <div className="flex flex-col gap-2">
-                <p className="text-[10px] font-semibold text-on-surface-variant/70 uppercase tracking-wide px-1">
-                    Presence Customization
-                </p>
-                <div className="flex flex-col gap-2">
-                    <Panel padding="sm">
-                        <ToggleSwitch
-                            checked={status.showEpisodeTitle}
-                            onChange={status.toggleShowEpisodeTitle}
-                            label="Show Episode Title"
-                            description="Display episode number and title in presence"
-                        />
-                    </Panel>
-                    <Panel padding="sm">
-                        <ToggleSwitch
-                            checked={status.showProgressBar}
-                            onChange={status.toggleShowProgressBar}
-                            label="Show Progress Bar"
-                            description="Display timestamps and progress bar on Discord"
-                        />
-                    </Panel>
-                    <Panel padding="sm">
-                        <ToggleSwitch
-                            checked={status.titleAsActivityName}
-                            onChange={status.toggleTitleAsActivityName}
-                            label="Anime Title as Activity"
-                            description='Show "Watching <Anime Title>" instead of "Watching Anime"'
-                        />
-                    </Panel>
-                </div>
-            </div>
+            <Group title="Presence Customization">
+                <ToggleSwitch
+                    checked={status.showEpisodeTitle}
+                    onChange={status.toggleShowEpisodeTitle}
+                    label="Show Episode Title"
+                    description="Display episode number and title"
+                />
+                <ToggleSwitch
+                    checked={status.showProgressBar}
+                    onChange={status.toggleShowProgressBar}
+                    label="Show Progress Bar"
+                    description="Display timestamps and progress on Discord"
+                />
+                <ToggleSwitch
+                    checked={status.titleAsActivityName}
+                    onChange={status.toggleTitleAsActivityName}
+                    label="Anime Title as Activity"
+                    description='Show "Watching <Anime Title>"'
+                />
+            </Group>
 
-            <div className="flex flex-col gap-2">
-                <p className="text-[10px] font-semibold text-on-surface-variant/70 uppercase tracking-wide px-1">
-                    Advanced
-                </p>
-                <div className="flex flex-col gap-2">
-                    <Panel padding="sm">
-                        <div className="flex items-center justify-between gap-4">
-                            <div className="min-w-0">
-                                <p className="text-[12.5px] font-medium text-on-surface">
-                                    Clear Status After
-                                </p>
-                                <p className="text-[11px] text-on-surface-variant line-clamp-2">
-                                    How long before removing your status when
-                                    you stop watching
-                                </p>
-                            </div>
-                            <select
-                                value={status.resetActivityTimeout}
-                                onChange={(e) =>
-                                    status.updateResetActivityTimeout(
-                                        parseInt(e.target.value, 10),
-                                    )
-                                }
-                                className="w-10 h-6 rounded-lg border border-outline-variant bg-surface-low/50 px-2 text-[12px] font-mono text-on-surface focus:outline-none focus:ring-1 focus:ring-primary/50 appearance-none cursor-pointer py-1 leading-normal"
-                            >
-                                {[1, 2, 3, 4, 5, 10, 15].map((val) => (
-                                    <option key={val} value={val}>
-                                        {val}s
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </Panel>
-                    <Panel padding="sm">
-                        <div className="flex items-center justify-between gap-4">
-                            <div className="min-w-0">
-                                <p className="text-[12.5px] font-medium text-on-surface">
-                                    Update Status Every
-                                </p>
-                                <p className="text-[11px] text-on-surface-variant line-clamp-2">
-                                    How often to refresh your episode progress
-                                    on Discord
-                                </p>
-                            </div>
-                            <select
-                                value={status.checkActivityInterval}
-                                onChange={(e) =>
-                                    status.updateCheckActivityInterval(
-                                        parseInt(e.target.value, 10),
-                                    )
-                                }
-                                className="w-10 h-6 rounded-lg border border-outline-variant bg-surface-low/50 px-2 text-[12px] font-mono text-on-surface focus:outline-none focus:ring-1 focus:ring-primary/50 appearance-none cursor-pointer py-1 leading-normal"
-                            >
-                                {[1, 2, 3, 4, 5, 10, 15].map((val) => (
-                                    <option key={val} value={val}>
-                                        {val}s
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </Panel>
-                </div>
-            </div>
+            <Group title="Advanced">
+                <SettingRow
+                    label="Clear Status After"
+                    description="Delay before removing your status"
+                >
+                    <SecondsSelect
+                        label="Clear status after"
+                        value={status.resetActivityTimeout}
+                        onChange={status.updateResetActivityTimeout}
+                    />
+                </SettingRow>
+                <SettingRow
+                    label="Update Status Every"
+                    description="How often progress refreshes"
+                >
+                    <SecondsSelect
+                        label="Update status every"
+                        value={status.checkActivityInterval}
+                        onChange={status.updateCheckActivityInterval}
+                    />
+                </SettingRow>
+            </Group>
         </>
     );
 }
 
 function SitesSection({ status }: SectionProps) {
-    // Get site strategies for site controls
-    const siteStrategies = strategies;
-
     return (
-        <div className="flex flex-col gap-2">
-            <p className="text-[10px] font-semibold text-on-surface-variant/70 uppercase tracking-wide px-1">
-                Site Controls
-            </p>
-            <div className="flex flex-col gap-2">
-                {siteStrategies.map((strategy) => {
-                    const key = (strategy as typeof strategy & { key: string })
-                        .key;
-                    const displayName =
-                        strategy.displayName ??
-                        key
-                            .split("-")
-                            .map(
-                                (part) =>
-                                    part.charAt(0).toUpperCase() +
-                                    part.slice(1),
-                            )
-                            .join(" ");
-                    const isDisabled = status.disabledSites.includes(key);
+        <Group title="Site Controls">
+            {strategies.map((strategy) => {
+                const key = (strategy as typeof strategy & { key: string }).key;
+                const displayName =
+                    strategy.displayName ??
+                    key
+                        .split("-")
+                        .map(
+                            (part) =>
+                                part.charAt(0).toUpperCase() + part.slice(1),
+                        )
+                        .join(" ");
+                const isDisabled = status.disabledSites.includes(key);
 
-                    return (
-                        <Panel key={key} padding="sm">
-                            <ToggleSwitch
-                                checked={!isDisabled}
-                                onChange={() => status.toggleDisabledSite(key)}
-                                label={displayName}
-                                description={
-                                    isDisabled
-                                        ? "Disabled — presence won't update on this site"
-                                        : "Enabled — presence will update when watching"
-                                }
-                            />
-                        </Panel>
-                    );
-                })}
-            </div>
-        </div>
+                return (
+                    <ToggleSwitch
+                        key={key}
+                        checked={!isDisabled}
+                        onChange={() => status.toggleDisabledSite(key)}
+                        label={displayName}
+                        description={
+                            isDisabled
+                                ? "Presence paused on this site"
+                                : "Presence updates on this site"
+                        }
+                    />
+                );
+            })}
+        </Group>
     );
+}
+
+function getVersion(): string {
+    try {
+        const manifest = browser.runtime.getManifest() as {
+            version: string;
+            version_name?: string;
+        };
+        return manifest.version_name ?? manifest.version;
+    } catch {
+        return "";
+    }
 }
 
 function AccountSection({ status }: SectionProps) {
     const { displayName, user } = useDiscordUser();
     const username = user?.username ?? "";
+    const version = getVersion();
 
     return (
         <>
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-outline-variant bg-surface-container px-3.5 py-3">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-outline-variant bg-surface-container px-3 py-3">
+                <div className="flex min-w-0 items-center gap-3">
                     <Avatar user={user} size="md" />
                     <div className="min-w-0">
-                        <p className="text-[12.5px] font-medium text-on-surface truncate">
+                        <p className="truncate font-sans font-semibold text-[13px] leading-[18px] text-on-surface">
                             {displayName}
                         </p>
-                        <p className="text-[11px] text-on-surface-variant truncate">
+                        <p className="truncate font-sans text-[12px] leading-4 text-on-surface-variant">
                             @{username}
                         </p>
                     </div>
@@ -190,66 +186,58 @@ function AccountSection({ status }: SectionProps) {
                     type="button"
                     whileTap={{ scale: 0.95 }}
                     onClick={status.logout}
-                    className="flex items-center gap-1.5 rounded-xl border border-error/30 bg-error/10 px-3 py-1.5 text-[11px] font-medium text-error transition-colors hover:bg-error/20 shrink-0"
+                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-error/30 bg-error/10 px-3 py-1.5 font-sans font-semibold text-[11px] text-error transition-colors hover:bg-error/20"
                 >
                     <LogOut size={12} />
                     Log out
                 </motion.button>
             </div>
 
-            {/* Leaderboard */}
-            <div className="flex flex-col gap-2">
-                <p className="text-[10px] font-semibold text-on-surface-variant/70 uppercase tracking-wide px-1">
-                    Leaderboard
-                </p>
-                <div className="flex flex-col gap-2">
-                    <Panel padding="sm">
-                        <ToggleSwitch
-                            checked={status.leaderboardOptIn}
-                            onChange={status.toggleLeaderboardOptIn}
-                            label="Opt into Weekly Leaderboard"
-                            description="Share anonymized watch time to compete on the community leaderboard (requires AniKehai Discord server membership)"
-                        />
-                    </Panel>
-                </div>
-            </div>
+            <Group title="Leaderboard">
+                <ToggleSwitch
+                    checked={status.leaderboardOptIn}
+                    onChange={status.toggleLeaderboardOptIn}
+                    label="Weekly Leaderboard"
+                    description="Share anonymized watch time (needs Discord server membership)"
+                />
+            </Group>
 
-            {/* Diagnostics */}
-            <div className="flex flex-col gap-2">
-                <p className="text-[10px] font-semibold text-on-surface-variant/70 uppercase tracking-wide px-1">
-                    Diagnostics
-                </p>
-                <div className="flex flex-col gap-2">
-                    <Panel padding="sm">
-                        <ToggleSwitch
-                            checked={status.telemetryEnabled}
-                            onChange={status.toggleTelemetryEnabled}
-                            label="Anonymous Usage & Crash Diagnostics"
-                            description="Send anonymous usage stats and error reports to improve AniKehai (no personal data, no Discord info, no URLs)"
-                        />
-                    </Panel>
-                </div>
-            </div>
+            <Group title="Diagnostics">
+                <ToggleSwitch
+                    checked={status.telemetryEnabled}
+                    onChange={status.toggleTelemetryEnabled}
+                    label="Usage & Crash Diagnostics"
+                    description="Anonymous stats and errors. No personal data, Discord info or URLs"
+                />
+            </Group>
 
             <a
                 href={DISCORD_SERVER_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between rounded-2xl border border-outline-variant bg-surface-container px-3.5 py-2.5 text-[12.5px] font-medium text-on-surface transition-colors hover:border-primary/40"
+                className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container px-3 py-2 font-sans font-semibold text-[13px] text-on-surface transition-colors hover:border-primary/40"
             >
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-3">
                     <Link size={15} className="text-discord" />
                     Join Our Discord Server
                 </span>
                 <ExternalLink size={13} className="text-on-surface-variant" />
             </a>
+
+            <Group title="About">
+                <SettingRow label="AniKehai" description="Version">
+                    <span className="rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5 font-mono text-[11px] text-on-surface-variant">
+                        {version ? `v${version}` : "—"}
+                    </span>
+                </SettingRow>
+            </Group>
         </>
     );
 }
 
 export function SettingsView({ status, section }: SettingsViewProps) {
     return (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
             {section === "presence" && <PresenceSection status={status} />}
             {section === "sites" && <SitesSection status={status} />}
             {section === "account" && <AccountSection status={status} />}

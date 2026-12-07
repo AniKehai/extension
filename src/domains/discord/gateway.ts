@@ -20,6 +20,7 @@ type ActivityPayload = PlaybackState & {
     currentMs: number;
     durationMs: number;
     isPaused: boolean;
+    showProgress?: boolean;
     activityName?: string;
 };
 
@@ -243,6 +244,7 @@ export class DiscordGateway {
         if (
             !isStopped &&
             !state.isPaused &&
+            state.showProgress !== false &&
             state.currentMs > 0 &&
             state.durationMs > 0
         ) {

@@ -106,15 +106,18 @@ async function buildResolvedPayload(
         privacyEnabledValue,
         showEpisodeTitleValue,
         titleAsActivityNameValue,
+        showProgressBarValue,
     ] = await Promise.all([
         privacyEnabled.getValue(),
         showEpisodeTitle.getValue(),
         titleAsActivityName.getValue(),
+        showProgressBar.getValue(),
     ]);
 
     const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
     const useTitleAsActivity = titleAsActivityNameValue !== false;
+    const showProgress = showProgressBarValue !== false;
 
     if (privacy) {
         const resolved: AnimeState = {
@@ -166,6 +169,7 @@ async function buildResolvedPayload(
         // and elapsed-time ticking stay accurate on pause.
         currentMs: rawState.currentMs,
         durationMs: rawState.durationMs,
+        showProgress,
         activityName:
             useTitleAsActivity && sanitizedTitle ? sanitizedTitle : "Anime",
         siteKey: rawState.siteKey ?? undefined,

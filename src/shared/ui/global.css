@@ -41,6 +41,7 @@
     --color-primary-container: #0e4a57;
     --color-on-primary-container: #a5f3fc;
     --color-switch-thumb: #94a3b8;
+    --color-idle: #94a3b8;
     --color-discord: #5865f2;
     --color-success: #34d399;
     --color-error: #f87171;
@@ -84,6 +85,7 @@
     --color-primary-container: var(--color-primary-container);
     --color-on-primary-container: var(--color-on-primary-container);
     --color-switch-thumb: var(--color-switch-thumb);
+    --color-idle: var(--color-idle);
     --color-discord: var(--color-discord);
     --color-success: var(--color-success);
     --color-error: var(--color-error);
@@ -145,23 +147,40 @@ html[data-surface="popup"] #root {
         0 0 0 4px var(--color-surface);
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+/* Scrollbar styling: thin, low-contrast pill that brightens on hover.
+   The 8px track holds a 4px thumb (2px transparent inset on each side). */
+:root {
+    --scrollbar-size: 8px;
 }
 
-::-webkit-scrollbar-track {
-    background: var(--color-surface);
+::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+    background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--color-on-surface-variant);
+    background-color: color-mix(
+        in srgb,
+        var(--color-on-surface-variant) 22%,
+        transparent
+    );
+    background-clip: padding-box;
+    border: 2px solid transparent;
     border-radius: var(--radius-full);
+    transition: background-color 150ms ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-on-surface);
+    background-color: color-mix(
+        in srgb,
+        var(--color-on-surface-variant) 45%,
+        transparent
+    );
 }
 
 /* Selection */

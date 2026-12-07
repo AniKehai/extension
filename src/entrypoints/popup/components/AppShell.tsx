@@ -26,7 +26,7 @@ export function AppShell({ status }: AppShellProps) {
                 <ViewTabs view={status.view} onChange={status.setView} />
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+            <div className="-mr-6 -mb-4 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pr-4 pb-4 [scrollbar-gutter:stable]">
                 <AnimatePresence mode="wait" initial={false}>
                     {status.view === "home" ? (
                         <motion.div
@@ -40,7 +40,7 @@ export function AppShell({ status }: AppShellProps) {
                             {status.currentAnime ? (
                                 <NowPlayingCard anime={status.currentAnime} />
                             ) : (
-                                <IdlePanel status={status} />
+                                <IdlePanel />
                             )}
                             <PrivacyControls status={status} />
                             <WatchTimeSummary />

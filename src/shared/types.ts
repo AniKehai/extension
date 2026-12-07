@@ -46,6 +46,8 @@ export interface AnimeState {
     isPaused: boolean;
     currentMs: number;
     durationMs: number;
+    /** Whether Discord should receive timestamps (progress bar). Defaults to true. */
+    showProgress?: boolean;
     activityName?: string;
     siteKey?: string;
     siteName?: string;
