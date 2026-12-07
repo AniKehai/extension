@@ -46,7 +46,23 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
         }),
         modules: ["@wxt-dev/module-react"],
         zip: {
-            excludeSources: ["docs"],
+            includeSources: [
+                "public/**",
+                "src/**",
+                "package.json",
+                "bun.lock*",
+                "wxt.config.ts",
+                "tsconfig.json",
+                "README.md",
+                "LICENSE",
+            ],
+            excludeSources: [
+                "**/*.test.ts",
+                "**/*.test.tsx",
+                "**/*.spec.ts",
+                "**/*.spec.tsx",
+                "**/__tests__/**",
+            ],
         },
     };
 }) as unknown as import("wxt").UserConfig);
