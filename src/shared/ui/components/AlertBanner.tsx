@@ -25,7 +25,7 @@ const iconMap: Record<AlertVariant, JSX.Element> = {
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="h-5 w-5 flex-shrink-0"
+            className="h-5 w-5 shrink-0"
             aria-hidden="true"
         >
             <circle cx="12" cy="12" r="10" />
@@ -39,7 +39,7 @@ const iconMap: Record<AlertVariant, JSX.Element> = {
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="h-5 w-5 flex-shrink-0"
+            className="h-5 w-5 shrink-0"
             aria-hidden="true"
         >
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
@@ -53,7 +53,7 @@ const iconMap: Record<AlertVariant, JSX.Element> = {
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="h-5 w-5 flex-shrink-0"
+            className="h-5 w-5 shrink-0"
             aria-hidden="true"
         >
             <circle cx="12" cy="12" r="10" />
@@ -67,7 +67,7 @@ const iconMap: Record<AlertVariant, JSX.Element> = {
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="h-5 w-5 flex-shrink-0"
+            className="h-5 w-5 shrink-0"
             aria-hidden="true"
         >
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -92,7 +92,7 @@ export function AlertBanner({
             className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${variantClasses[variant]} ${className}`}
             role="alert"
         >
-            <span className="flex-shrink-0 mt-0.5">{iconMap[variant]}</span>
+            <span className="shrink-0 mt-0.5">{iconMap[variant]}</span>
             <div className="flex-1 min-w-0">
                 <p className="font-semibold text-body-lg">{title}</p>
                 {description && (
@@ -105,7 +105,7 @@ export function AlertBanner({
                 <motion.button
                     whileTap={{ scale: 0.9 }}
                     onClick={onDismiss}
-                    className="flex-shrink-0 rounded-lg p-1 text-on-surface-variant/60 hover:text-on-surface hover:bg-white/5 transition-colors"
+                    className="shrink-0 rounded-lg p-1 text-on-surface-variant/60 hover:text-on-surface hover:bg-white/5 transition-colors"
                     aria-label="Dismiss"
                 >
                     <svg

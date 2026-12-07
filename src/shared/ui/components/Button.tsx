@@ -81,13 +81,13 @@ export function Button({
             ) : (
                 <>
                     {leadingIcon && (
-                        <span aria-hidden="true" className="flex-shrink-0">
+                        <span aria-hidden="true" className="shrink-0">
                             {leadingIcon}
                         </span>
                     )}
                     <span>{children}</span>
                     {trailingIcon && (
-                        <span aria-hidden="true" className="flex-shrink-0">
+                        <span aria-hidden="true" className="shrink-0">
                             {trailingIcon}
                         </span>
                     )}

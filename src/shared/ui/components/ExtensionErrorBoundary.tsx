@@ -39,7 +39,7 @@ export class ExtensionErrorBoundary extends Component<Props, State> {
     override render(): ReactNode {
         if (this.state.hasError) {
             return (
-                <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-4 p-5 bg-surface text-on-surface">
+                <div className="flex h-full min-h-60 flex-col items-center justify-center gap-4 p-5 bg-surface text-on-surface">
                     <div className="flex flex-col items-center gap-2 text-center">
                         <div className="text-[13px] font-medium">
                             Something went wrong

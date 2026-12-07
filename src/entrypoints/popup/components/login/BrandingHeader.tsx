@@ -1,6 +1,9 @@
 import { motion } from "motion/react";
+import { getVersion } from "@/shared/version";
 
 export function BrandingHeader() {
+    const version = getVersion();
+
     return (
         <motion.header
             initial={{ opacity: 0, y: -16 }}
@@ -22,9 +25,9 @@ export function BrandingHeader() {
                     </span>
                 </div>
             </div>
-            <div className="rounded-full border border-outline-variant bg-surface-container px-2.25">
-                <span className="font-sans font-medium text-[11px] text-on-surface-variant leading-0 whitespace-nowrap">
-                    v3.0.0
+            <div className="rounded-full border border-outline-variant bg-surface-container px-3">
+                <span className="font-mono font-medium text-[10px] text-on-surface-variant leading-0 whitespace-nowrap">
+                    {version ? `v${version}` : "—"}
                 </span>
             </div>
         </motion.header>

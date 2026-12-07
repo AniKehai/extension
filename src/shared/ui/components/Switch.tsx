@@ -19,10 +19,8 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
             }`}
         >
             <span
-                className={`absolute top-[3px] size-4 rounded-full transition-all duration-150 ${
-                    checked
-                        ? "left-[22px] bg-primary"
-                        : "left-1 bg-switch-thumb"
+                className={`absolute top-0.75 size-4 rounded-full transition-all duration-150 ${
+                    checked ? "left-5.5 bg-primary" : "left-1 bg-switch-thumb"
                 }`}
             />
         </button>

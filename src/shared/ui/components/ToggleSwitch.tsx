@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { Switch } from "./Switch";
 
@@ -6,7 +7,7 @@ interface ToggleSwitchProps {
     onChange: (next: boolean) => void;
     label: string;
     description?: string;
-    icon?: string;
+    icon?: LucideIcon;
     iconClassName?: string;
 }
 

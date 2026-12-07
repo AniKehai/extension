@@ -1,6 +1,5 @@
 import { ExternalLink, Link, LogOut } from "lucide-react";
 import { motion } from "motion/react";
-import { browser } from "wxt/browser";
 import { strategies } from "@/domains/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import type { ViewName } from "@/shared/types";
@@ -10,6 +9,7 @@ import { SettingRow } from "@/shared/ui/components/SettingRow";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { getVersion } from "@/shared/version";
 
 type SettingsSection = Exclude<ViewName, "home">;
 
@@ -151,18 +151,6 @@ function SitesSection({ status }: SectionProps) {
     );
 }
 
-function getVersion(): string {
-    try {
-        const manifest = browser.runtime.getManifest() as {
-            version: string;
-            version_name?: string;
-        };
-        return manifest.version_name ?? manifest.version;
-    } catch {
-        return "";
-    }
-}
-
 function AccountSection({ status }: SectionProps) {
     const { displayName, user } = useDiscordUser();
     const username = user?.username ?? "";
@@ -174,7 +162,7 @@ function AccountSection({ status }: SectionProps) {
                 <div className="flex min-w-0 items-center gap-3">
                     <Avatar user={user} size="md" />
                     <div className="min-w-0">
-                        <p className="truncate font-sans font-semibold text-[13px] leading-[18px] text-on-surface">
+                        <p className="truncate font-sans font-semibold text-[13px] leading-4.5 text-on-surface">
                             {displayName}
                         </p>
                         <p className="truncate font-sans text-[12px] leading-4 text-on-surface-variant">

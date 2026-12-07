@@ -1,7 +1,6 @@
+import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
-import pausedIcon from "@/assets/icons/paused.svg";
 import type { AnimeState } from "@/shared/types";
-import { MaskIcon } from "@/shared/ui/components/MaskIcon";
 
 interface NowPlayingCardProps {
     anime: AnimeState;
@@ -51,12 +50,14 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
             ? Math.min(100, (displayCurrentMs / durationMs) * 100)
             : 0;
 
+    const showProgress = anime.showProgress !== false;
+
     const episode =
         anime.episode + (anime.episodeName ? `: ${anime.episodeName}` : "");
     const siteName = anime.siteName || formatSiteName(anime.siteKey);
 
     return (
-        <article className="relative flex w-full shrink-0 flex-col rounded-lg border border-outline-variant bg-surface-container p-4">
+        <article className="relative flex h-44.5 w-full shrink-0 flex-col justify-center rounded-lg border border-outline-variant bg-surface-container p-4">
             <div className="flex items-center gap-4">
                 <div className="h-36 w-24 shrink-0 overflow-clip rounded-md border border-outline-variant bg-surface-high">
                     {anime.coverUrl && !imageFailed ? (
@@ -85,33 +86,47 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                         {episode}
                     </p>
 
-                    <div className="flex items-center gap-2 pt-2">
-                        <span className="font-sans font-medium text-[11px] leading-3.5 text-on-surface-variant tabular-nums whitespace-nowrap">
-                            {formatTime(displayCurrentMs)}
-                        </span>
-                        <div className="h-1.5 flex-1 overflow-clip rounded-full bg-surface-high">
-                            <div
-                                className="h-full rounded-full bg-primary"
-                                style={{ width: `${progressPercent}%` }}
-                            />
+                    {showProgress && (
+                        <div className="flex items-center gap-2 pt-2">
+                            <span className="font-sans font-medium text-[11px] leading-3.5 text-on-surface-variant tabular-nums whitespace-nowrap">
+                                {formatTime(displayCurrentMs)}
+                            </span>
+                            <div className="h-1.5 flex-1 overflow-clip rounded-full bg-surface-high">
+                                <div
+                                    className="h-full rounded-full bg-primary"
+                                    style={{ width: `${progressPercent}%` }}
+                                />
+                            </div>
+                            <span className="font-sans font-medium text-[11px] leading-3.5 text-on-surface-variant tabular-nums whitespace-nowrap">
+                                {formatTime(durationMs)}
+                            </span>
                         </div>
-                        <span className="font-sans font-medium text-[11px] leading-3.5 text-on-surface-variant tabular-nums whitespace-nowrap">
-                            {formatTime(durationMs)}
-                        </span>
-                    </div>
+                    )}
                 </div>
             </div>
 
-            {anime.isPaused && (
+            {anime.isPaused ? (
                 <div className="absolute top-4 right-4 flex items-center gap-1 rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5">
-                    <MaskIcon
-                        src={pausedIcon}
-                        box={12}
-                        glyph={7}
-                        className="text-on-surface-variant"
+                    <Pause
+                        size={10}
+                        strokeWidth={2.5}
+                        className="fill-current text-on-surface-variant"
+                        aria-hidden="true"
                     />
                     <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-on-surface whitespace-nowrap">
                         PAUSED
+                    </span>
+                </div>
+            ) : (
+                <div className="absolute top-4 right-4 flex items-center gap-1 rounded-full border border-primary/40 bg-primary/15 px-2.5 py-0.5">
+                    <Play
+                        size={10}
+                        strokeWidth={2.5}
+                        className="fill-current text-primary"
+                        aria-hidden="true"
+                    />
+                    <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-primary whitespace-nowrap">
+                        PLAYING
                     </span>
                 </div>
             )}

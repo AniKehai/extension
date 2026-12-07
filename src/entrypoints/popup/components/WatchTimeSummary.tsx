@@ -1,6 +1,4 @@
-import leaderboardIcon from "@/assets/icons/leaderboard.svg";
-import scheduleIcon from "@/assets/icons/schedule.svg";
-import { MaskIcon } from "@/shared/ui/components/MaskIcon";
+import { ChartNoAxesColumn, Clock, type LucideIcon } from "lucide-react";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
 
 interface WatchTimeSummaryProps {
@@ -22,7 +20,7 @@ function formatWatchTime(ms?: number): string {
 
 interface StatCardProps {
     label: string;
-    icon: string;
+    icon: LucideIcon;
     iconClassName: string;
     value: string;
     valueClassName: string;
@@ -30,7 +28,7 @@ interface StatCardProps {
 
 function StatCard({
     label,
-    icon,
+    icon: Icon,
     iconClassName,
     value,
     valueClassName,
@@ -39,7 +37,7 @@ function StatCard({
         <div className="flex h-full min-w-0 flex-1 flex-col rounded-lg border border-outline-variant bg-surface-container p-3">
             <div className="flex items-center justify-between">
                 <SectionLabel>{label}</SectionLabel>
-                <MaskIcon src={icon} box={15} className={iconClassName} />
+                <Icon size={15} className={iconClassName} aria-hidden="true" />
             </div>
             <div className="flex min-h-0 flex-1 items-center justify-center">
                 <p
@@ -59,14 +57,14 @@ export function WatchTimeSummary({ todayMs, weekMs }: WatchTimeSummaryProps) {
             <div className="flex min-h-0 flex-1 gap-3">
                 <StatCard
                     label="Today"
-                    icon={scheduleIcon}
+                    icon={Clock}
                     iconClassName="text-on-surface-variant"
                     value={formatWatchTime(todayMs)}
                     valueClassName="text-on-surface"
                 />
                 <StatCard
                     label="This week"
-                    icon={leaderboardIcon}
+                    icon={ChartNoAxesColumn}
                     iconClassName="text-primary"
                     value={formatWatchTime(weekMs)}
                     valueClassName="text-primary"

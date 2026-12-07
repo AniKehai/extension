@@ -1,5 +1,4 @@
-import doNotDisturbIcon from "@/assets/icons/do-not-disturb-on.svg";
-import visibilityOffIcon from "@/assets/icons/visibility-off.svg";
+import { CircleMinus, EyeOff } from "lucide-react";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
@@ -16,7 +15,7 @@ export function PrivacyControls({ status }: PrivacyControlsProps) {
         <section className="flex flex-col gap-2">
             <SectionLabel>Privacy</SectionLabel>
             <ToggleSwitch
-                icon={visibilityOffIcon}
+                icon={EyeOff}
                 iconClassName="text-primary"
                 label="Go Incognito"
                 description="Pause presence locally"
@@ -24,7 +23,7 @@ export function PrivacyControls({ status }: PrivacyControlsProps) {
                 onChange={togglePrivacy}
             />
             <ToggleSwitch
-                icon={doNotDisturbIcon}
+                icon={CircleMinus}
                 iconClassName="text-on-surface-variant"
                 label="Hide Activity"
                 description="Appear offline on Discord"

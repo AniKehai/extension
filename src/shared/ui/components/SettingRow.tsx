@@ -1,11 +1,11 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { MaskIcon } from "./MaskIcon";
 
 interface SettingRowProps {
     label: string;
     description?: string;
-    /** Optional leading icon asset (rendered through `MaskIcon`). */
-    icon?: string;
+    /** Optional leading Lucide icon. */
+    icon?: LucideIcon;
     /** `text-*` token class that colours the leading icon. */
     iconClassName?: string;
     /** Trailing control, e.g. a switch or a select. */
@@ -15,18 +15,22 @@ interface SettingRowProps {
 export function SettingRow({
     label,
     description,
-    icon,
+    icon: Icon,
     iconClassName = "text-on-surface-variant",
     children,
 }: SettingRowProps) {
     return (
         <div className="flex items-center justify-between gap-3 rounded-md border border-outline-variant bg-surface-container px-3 py-2">
             <div className="flex min-w-0 items-center gap-3">
-                {icon && (
-                    <MaskIcon src={icon} box={15} className={iconClassName} />
+                {Icon && (
+                    <Icon
+                        size={15}
+                        className={`shrink-0 ${iconClassName}`}
+                        aria-hidden="true"
+                    />
                 )}
                 <div className="flex min-w-0 flex-col">
-                    <p className="font-sans font-semibold text-[13px] leading-[18px] text-on-surface">
+                    <p className="font-sans font-semibold text-[13px] leading-4.5 text-on-surface">
                         {label}
                     </p>
                     {description && (

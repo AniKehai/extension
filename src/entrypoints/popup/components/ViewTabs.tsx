@@ -1,43 +1,23 @@
-import tabAccountIcon from "@/assets/icons/tab-account.svg";
-import tabNowIcon from "@/assets/icons/tab-now.svg";
-import tabPresenceIcon from "@/assets/icons/tab-presence.svg";
-import tabSitesIcon from "@/assets/icons/tab-sites.svg";
+import {
+    CirclePlay,
+    Globe,
+    type LucideIcon,
+    SlidersHorizontal,
+    User,
+} from "lucide-react";
 import type { ViewName } from "@/shared/types";
-import { MaskIcon } from "@/shared/ui/components/MaskIcon";
 
 interface TabConfig {
     view: ViewName;
     label: string;
-    icon: string;
-    /** Intrinsic (viewBox) size of the exported SVG. */
-    glyph: number;
-    /** Painted size of the glyph, used to centre it in the 13px box. */
-    ink: number;
+    icon: LucideIcon;
 }
 
 const tabs: TabConfig[] = [
-    { view: "home", label: "Now", icon: tabNowIcon, glyph: 11, ink: 10.83 },
-    {
-        view: "presence",
-        label: "Presence",
-        icon: tabPresenceIcon,
-        glyph: 10,
-        ink: 9.75,
-    },
-    {
-        view: "sites",
-        label: "Sites",
-        icon: tabSitesIcon,
-        glyph: 11,
-        ink: 10.83,
-    },
-    {
-        view: "account",
-        label: "Account",
-        icon: tabAccountIcon,
-        glyph: 9,
-        ink: 8.67,
-    },
+    { view: "home", label: "Now", icon: CirclePlay },
+    { view: "presence", label: "Presence", icon: SlidersHorizontal },
+    { view: "sites", label: "Sites", icon: Globe },
+    { view: "account", label: "Account", icon: User },
 ];
 
 interface ViewTabsProps {
@@ -68,11 +48,10 @@ export function ViewTabs({ view, onChange }: ViewTabsProps) {
                                     : "text-on-surface-variant hover:text-on-surface"
                             }`}
                         >
-                            <MaskIcon
-                                src={tab.icon}
-                                box={13}
-                                glyph={tab.glyph}
-                                ink={tab.ink}
+                            <tab.icon
+                                size={13}
+                                strokeWidth={2}
+                                aria-hidden="true"
                             />
                             {tab.label}
                         </button>

@@ -1,14 +1,14 @@
-import smartDisplayIcon from "@/assets/icons/smart-display.svg";
-import { MaskIcon } from "@/shared/ui/components/MaskIcon";
+import { MonitorPlay } from "lucide-react";
 
 export function IdlePanel() {
     return (
-        <article className="relative flex min-h-[186px] w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-container px-4 py-11">
+        <article className="relative flex h-44.5 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-container px-4">
             <div className="flex size-12 items-center justify-center rounded-full border border-outline-variant bg-surface-high">
-                <MaskIcon
-                    src={smartDisplayIcon}
-                    box={24}
+                <MonitorPlay
+                    size={22}
+                    strokeWidth={1.75}
                     className="text-on-surface-variant"
+                    aria-hidden="true"
                 />
             </div>
 
@@ -23,7 +23,7 @@ export function IdlePanel() {
 
             <div className="absolute top-4 right-4 flex items-center gap-1 rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5">
                 <span className="size-1.5 shrink-0 rounded-full bg-idle" />
-                <span className="font-sans font-semibold text-[11px] leading-[14px] tracking-[0.4px] text-on-surface-variant whitespace-nowrap">
+                <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-on-surface-variant whitespace-nowrap">
                     IDLE
                 </span>
             </div>
