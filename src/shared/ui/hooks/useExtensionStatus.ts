@@ -10,6 +10,7 @@ import { fetchUserStats, updateLeaderboardOptIn } from "@/domains/leaderboard";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
+    backendJwt,
     checkActivityInterval,
     currentAnimeState,
     disabledSites,
@@ -75,6 +76,8 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
+                // Fetch fresh user stats when authenticated
+                void fetchUserStats();
             }
         } catch (err) {
             logger.error("[popup] failed to read status", err);
@@ -201,6 +204,14 @@ export function useExtensionStatus() {
             },
         );
         unwatchRefs.current.push(unwatchUserStats);
+
+        // Watch backend JWT - fetch user stats when JWT becomes available
+        const unwatchBackendJwt = backendJwt.watch((jwt: string | null) => {
+            if (jwt) {
+                void fetchUserStats();
+            }
+        });
+        unwatchRefs.current.push(unwatchBackendJwt);
 
         const unwatchIsGatewayReady = isGatewayReadyStorage.watch((ready) => {
             setIsGatewayReady(ready);
