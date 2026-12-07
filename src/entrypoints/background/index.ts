@@ -2,6 +2,7 @@ import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { initHeartbeat } from "@/domains/leaderboard";
 import { initTelemetry } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
+import { installId } from "@/shared/storage";
 import {
     ensureContentScriptsInjected,
     initLastSeenVersion,
@@ -11,7 +12,7 @@ import { setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
 import { gateway, initGateway, setupCustomizationWatchers } from "./state";
 
-export default defineBackground(async () => {
+export default defineBackground(() => {
     // Set logger entrypoint
     logger.setEntrypoint("background");
 
@@ -42,10 +43,10 @@ export default defineBackground(async () => {
     setupCustomizationWatchers();
 
     // Initialize Discord Gateway (sets up ready state callback and resets isGatewayReady)
-    await initGateway();
-
-    // Connect to Discord Gateway
-    gateway.connect();
+    void initGateway().then(() => {
+        // Connect to Discord Gateway
+        gateway.connect();
+    });
 
     // Initialize last seen version for update detection (async, non-blocking)
     initLastSeenVersion().catch((err) =>
@@ -62,8 +63,15 @@ export default defineBackground(async () => {
         logger.error("[background] initHeartbeat failed:", error);
     });
 
-    // Initialize telemetry (async, non-blocking)
-    initTelemetry().catch((error) => {
+    // Initialize telemetry (async, non-blocking) - ensure installId exists first
+    (async () => {
+        // Ensure installId is generated for telemetry
+        const currentId = await installId.getValue();
+        if (!currentId) {
+            await installId.setValue(crypto.randomUUID());
+        }
+        await initTelemetry();
+    })().catch((error) => {
         logger.error("[background] initTelemetry failed:", error);
     });
 
