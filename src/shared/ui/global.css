@@ -38,6 +38,9 @@
     --color-on-surface-variant: #9ba1b4;
     --color-primary: #22d3ee;
     --color-on-primary: #042f38;
+    --color-primary-container: #0e4a57;
+    --color-on-primary-container: #a5f3fc;
+    --color-switch-thumb: #94a3b8;
     --color-discord: #5865f2;
     --color-success: #34d399;
     --color-error: #f87171;
@@ -78,6 +81,9 @@
     /* Accents */
     --color-primary: var(--color-primary);
     --color-on-primary: var(--color-on-primary);
+    --color-primary-container: var(--color-primary-container);
+    --color-on-primary-container: var(--color-on-primary-container);
+    --color-switch-thumb: var(--color-switch-thumb);
     --color-discord: var(--color-discord);
     --color-success: var(--color-success);
     --color-error: var(--color-error);

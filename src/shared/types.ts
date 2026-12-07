@@ -47,9 +47,13 @@ export interface AnimeState {
     currentMs: number;
     durationMs: number;
     activityName?: string;
+    siteKey?: string;
+    siteName?: string;
+    pageUrl?: string;
+    updatedAt?: number;
 }
 
-export type ViewName = "home" | "settings";
+export type ViewName = "home" | "presence" | "sites" | "account";
 
 export type RuntimeMessage =
     | { type: "GET_STATUS" }

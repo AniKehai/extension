@@ -3,7 +3,7 @@ import type { DiscordUser } from "@/shared/types";
 
 interface AvatarProps {
     user: DiscordUser | null;
-    size?: "sm" | "md" | "lg";
+    size?: "sm" | "md" | "lg" | "fill";
     className?: string;
     alt?: string;
 }
@@ -12,12 +12,16 @@ const sizeClasses = {
     sm: "h-8 w-8 text-xs",
     md: "h-10 w-10 text-sm",
     lg: "h-12 w-12 text-base",
+    fill: "h-full w-full text-xs",
 };
+
+const iconSizes = { sm: 12, md: 16, lg: 20, fill: 14 };
 
 const ringClasses = {
     sm: "ring-[1.5px]",
     md: "ring-2",
     lg: "ring-2",
+    fill: "ring-0",
 };
 
 export function Avatar({
@@ -56,10 +60,7 @@ export function Avatar({
                     className={`font-semibold text-primary ${sizeClasses[size]}`}
                 >
                     {initials || (
-                        <User
-                            size={size === "sm" ? 12 : size === "md" ? 16 : 20}
-                            strokeWidth={2}
-                        />
+                        <User size={iconSizes[size]} strokeWidth={2} />
                     )}
                 </span>
             )}

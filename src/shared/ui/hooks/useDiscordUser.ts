@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { browser } from "wxt/browser";
 import {
     fetchDiscordUser,
     getAvatarUrl,
@@ -41,6 +42,24 @@ export function useDiscordUser(): UseDiscordUserReturn {
     useEffect(() => {
         fetchUser();
     }, [fetchUser]);
+
+    // React to Discord user data written by the background service worker
+    // (e.g., after OAuth completes or the user profile is refreshed).
+    useEffect(() => {
+        const onStorageChanged = (
+            changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
+            area: string,
+        ) => {
+            if (area !== "local") return;
+            const next = changes.discord_user_data?.newValue;
+            if (next && typeof next === "object") {
+                setUser(next as DiscordUser);
+            }
+        };
+
+        browser.storage.onChanged.addListener(onStorageChanged);
+        return () => browser.storage.onChanged.removeListener(onStorageChanged);
+    }, []);
 
     const avatarUrl = user ? getAvatarUrl(user) : null;
     const bannerUrl = user ? getBannerUrl(user) : null;

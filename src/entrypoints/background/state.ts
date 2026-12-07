@@ -9,6 +9,7 @@ import {
     updateAnimeMetadata,
     updateProgressStats,
 } from "@/domains/playback";
+import { strategyByKey } from "@/domains/scraper";
 import {
     CHECK_ACTIVITY_INTERVAL,
     RESET_ACTIVITY_TIMEOUT,
@@ -104,18 +105,15 @@ async function buildResolvedPayload(
     const [
         privacyEnabledValue,
         showEpisodeTitleValue,
-        showProgressBarValue,
         titleAsActivityNameValue,
     ] = await Promise.all([
         privacyEnabled.getValue(),
         showEpisodeTitle.getValue(),
-        showProgressBar.getValue(),
         titleAsActivityName.getValue(),
     ]);
 
     const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
-    const showProgress = showProgressBarValue !== false;
     const useTitleAsActivity = titleAsActivityNameValue !== false;
 
     if (privacy) {
@@ -128,6 +126,10 @@ async function buildResolvedPayload(
             currentMs: 0,
             durationMs: 0,
             activityName: "Anime",
+            siteKey: undefined,
+            siteName: undefined,
+            pageUrl: undefined,
+            updatedAt: undefined,
         };
         return resolved;
     }
@@ -160,11 +162,18 @@ async function buildResolvedPayload(
         episodeName: sanitizedEpisodeName,
         coverUrl: sanitizedCoverUrl ?? "",
         isPaused: rawState.isPaused,
-        currentMs: showProgress && !rawState.isPaused ? rawState.currentMs : 0,
-        durationMs:
-            showProgress && !rawState.isPaused ? rawState.durationMs : 0,
+        // Preserve timestamps even when paused so the popup progress bar
+        // and elapsed-time ticking stay accurate on pause.
+        currentMs: rawState.currentMs,
+        durationMs: rawState.durationMs,
         activityName:
             useTitleAsActivity && sanitizedTitle ? sanitizedTitle : "Anime",
+        siteKey: rawState.siteKey ?? undefined,
+        siteName: rawState.siteKey
+            ? strategyByKey[rawState.siteKey]?.displayName
+            : undefined,
+        pageUrl: rawState.pageUrl ?? undefined,
+        updatedAt: Date.now(),
     };
 
     return resolved;

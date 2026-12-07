@@ -11,6 +11,7 @@ interface InternalAnimeState {
     siteKey: string | null;
     tabId: number | null;
     pageUrl: string | null;
+    updatedAt: number;
 }
 
 const initialInternalState: InternalAnimeState = {
@@ -24,6 +25,7 @@ const initialInternalState: InternalAnimeState = {
     siteKey: null,
     tabId: null,
     pageUrl: null,
+    updatedAt: Date.now(),
 };
 
 let currentAnimeState: InternalAnimeState = { ...initialInternalState };
@@ -94,6 +96,7 @@ export function updateProgressStats(progress: Partial<ProgressStats>): void {
         currentAnimeState.durationMs = progress.durationMs ?? 0;
     if (progress.isPaused !== undefined)
         currentAnimeState.isPaused = progress.isPaused ?? false;
+    currentAnimeState.updatedAt = Date.now();
 }
 
 export function evaluateDiscordUpdate(
@@ -178,6 +181,9 @@ export function getCurrentState(): AnimeState | null {
         isPaused: currentAnimeState.isPaused,
         currentMs: currentAnimeState.currentMs,
         durationMs: currentAnimeState.durationMs,
+        siteKey: currentAnimeState.siteKey ?? undefined,
+        pageUrl: currentAnimeState.pageUrl ?? undefined,
+        updatedAt: currentAnimeState.updatedAt,
     };
 }
 
