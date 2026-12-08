@@ -340,7 +340,7 @@ function SupportedSites() {
                         href={site.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex h-13 items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container px-3.2 py-2.25 transition-colors hover:border-primary/40"
+                        className="flex h-13 items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container px-3 py-2 transition-colors hover:border-primary/40"
                     >
                         <div className="flex min-w-0 flex-col">
                             <span className="truncate font-sans text-[13px] font-semibold leading-4.5 text-on-surface">
