@@ -1,0 +1,192 @@
+@import "tailwindcss";
+
+@font-face {
+    font-family: "Space Grotesk";
+    src: url("/fonts/space-grotesk.ttf") format("truetype");
+    font-weight: 300 700;
+    font-display: swap;
+    font-style: normal;
+}
+
+@font-face {
+    font-family: "Geist";
+    src: url("/fonts/geist.ttf") format("truetype");
+    font-weight: 100 900;
+    font-display: swap;
+    font-style: normal;
+}
+
+@font-face {
+    font-family: "Space Mono";
+    src: url("/fonts/space-mono.ttf") format("truetype");
+    font-weight: 400 700;
+    font-display: swap;
+    font-style: normal;
+}
+
+:root {
+    /* Surfaces & Borders */
+    --color-surface: #0e1b15;
+    --color-surface-low: #12221b;
+    --color-surface-container: #162920;
+    --color-surface-high: #1f372b;
+    --color-outline-variant: #2a4738;
+    --color-outline: #557a66;
+
+    /* Text & Accents */
+    --color-on-surface: #f5faf7;
+    --color-on-surface-variant: #a3c0b0;
+    --color-primary: #f87171;
+    --color-on-primary: #450a0a;
+    --color-primary-container: #5c1d24;
+    --color-on-primary-container: #fee2e2;
+    --color-switch-thumb: #94b5a3;
+    --color-idle: #94b5a3;
+    --color-discord: #5865f2;
+    --color-success: #4ade80;
+    --color-error: #fca5a5;
+    --color-amber: #fbbf24;
+
+    /* Typography */
+    --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* Border Radius */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-full: 9999px;
+
+    /* Duration */
+    --duration-fast: 150ms;
+    --duration-normal: 220ms;
+    --duration-slow: 300ms;
+}
+
+@theme {
+    /* Surfaces */
+    --color-surface: var(--color-surface);
+    --color-surface-low: var(--color-surface-low);
+    --color-surface-container: var(--color-surface-container);
+    --color-surface-high: var(--color-surface-high);
+
+    /* Borders */
+    --color-outline-variant: var(--color-outline-variant);
+    --color-outline: var(--color-outline);
+
+    /* Text */
+    --color-on-surface: var(--color-on-surface);
+    --color-on-surface-variant: var(--color-on-surface-variant);
+
+    /* Accents */
+    --color-primary: var(--color-primary);
+    --color-on-primary: var(--color-on-primary);
+    --color-primary-container: var(--color-primary-container);
+    --color-on-primary-container: var(--color-on-primary-container);
+    --color-switch-thumb: var(--color-switch-thumb);
+    --color-idle: var(--color-idle);
+    --color-discord: var(--color-discord);
+    --color-success: var(--color-success);
+    --color-error: var(--color-error);
+    --color-amber: var(--color-amber);
+
+    /* Typography */
+    --font-display: var(--font-display);
+    --font-sans: var(--font-sans);
+    --font-mono: var(--font-mono);
+
+    /* Border Radius */
+    --radius-sm: var(--radius-sm);
+    --radius-md: var(--radius-md);
+    --radius-lg: var(--radius-lg);
+    --radius-xl: var(--radius-xl);
+    --radius-full: var(--radius-full);
+
+    /* Duration */
+    --duration-fast: var(--duration-fast);
+    --duration-normal: var(--duration-normal);
+    --duration-slow: var(--duration-slow);
+}
+
+/* Default page styles */
+html,
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    color-scheme: dark;
+    font-family: var(--font-sans);
+}
+
+/* Popup surface - locked to 450x600 */
+html[data-surface="popup"],
+html[data-surface="popup"] body,
+html[data-surface="popup"] #root {
+    width: 450px;
+    height: 600px;
+    min-height: 600px;
+    max-height: 600px;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        /* biome-ignore lint/complexity/noImportantStyles: Required for accessibility to override all animations */
+        animation: none !important;
+        /* biome-ignore lint/complexity/noImportantStyles: Required for accessibility to override all transitions */
+        transition: none !important;
+    }
+}
+
+/* Focus visible styles */
+:focus-visible {
+    outline: none;
+    box-shadow:
+        0 0 0 2px var(--color-primary),
+        0 0 0 4px var(--color-surface);
+}
+
+/* Scrollbar styling: thin, low-contrast pill that brightens on hover.
+   The 8px track holds a 4px thumb (2px transparent inset on each side). */
+:root {
+    --scrollbar-size: 8px;
+}
+
+::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: color-mix(
+        in srgb,
+        var(--color-on-surface-variant) 22%,
+        transparent
+    );
+    background-clip: padding-box;
+    border: 2px solid transparent;
+    border-radius: var(--radius-full);
+    transition: background-color 150ms ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(
+        in srgb,
+        var(--color-on-surface-variant) 45%,
+        transparent
+    );
+}
+
+/* Selection */
+::selection {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
