@@ -440,7 +440,11 @@ export function useExtensionStatus() {
                 if (syncId === leaderboardSyncIdRef.current) {
                     setLeaderboardOptInState(previous);
                 }
-                throw err;
+                logger.error(
+                    "[popup] failed to update leaderboard opt-in (local)",
+                    err,
+                );
+                return;
             }
 
             // Then call API if authenticated
@@ -457,7 +461,10 @@ export function useExtensionStatus() {
                         setLeaderboardOptInState(previous);
                         await leaderboardOptIn.setValue(previous);
                     }
-                    throw err;
+                    logger.error(
+                        "[popup] failed to update leaderboard opt-in (API)",
+                        err,
+                    );
                 }
             }
         },

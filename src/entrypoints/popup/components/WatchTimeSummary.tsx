@@ -1,6 +1,10 @@
 import { ChartNoAxesColumn, Clock, type LucideIcon } from "lucide-react";
+import type { UserStatsResponse } from "@/shared/api";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
-import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+
+interface WatchTimeSummaryProps {
+    userStats: UserStatsResponse | null;
+}
 
 function formatWatchTime(seconds?: number): string {
     if (seconds === undefined || seconds === null) return "—";
@@ -44,11 +48,9 @@ function StatCard({
     );
 }
 
-export function WatchTimeSummary() {
-    const { userStats } = useExtensionStatus();
-
-    const todaySeconds = userStats?.stats.daily.watchSeconds ?? 0;
-    const weekSeconds = userStats?.stats.weekly.watchSeconds ?? 0;
+export function WatchTimeSummary({ userStats }: WatchTimeSummaryProps) {
+    const todaySeconds = userStats?.stats.daily.watchSeconds;
+    const weekSeconds = userStats?.stats.weekly.watchSeconds;
 
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">

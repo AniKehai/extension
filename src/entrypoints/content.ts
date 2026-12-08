@@ -160,7 +160,11 @@ async function scrapeAndSend(): Promise<void> {
             return;
         }
 
-        const siteDisabled = currentDisabledSites.has(siteKey);
+        // Only enforce disabled sites check for main frames.
+        // Video frames (iframes) may share embed hosts (megaplay.buzz, mfw09.org, etc.)
+        // across multiple sites, so disabling one site should not stop TIME_UPDATE
+        // scraping on other enabled sites using the same embed host.
+        const siteDisabled = isMainFrame && currentDisabledSites.has(siteKey);
 
         if (siteDisabled) {
             if (isMainFrame && wasTracking) {

@@ -1,4 +1,5 @@
 import { User } from "lucide-react";
+import { getAvatarUrl, getDisplayName } from "@/domains/discord/auth";
 import type { DiscordUser } from "@/shared/types";
 
 interface AvatarProps {
@@ -24,18 +25,21 @@ const ringClasses = {
     fill: "ring-0",
 };
 
+const sizeToAvatarSize = {
+    sm: 32,
+    md: 40,
+    lg: 48,
+    fill: 128,
+};
+
 export function Avatar({
     user,
     size = "md",
     className = "",
     alt,
 }: AvatarProps) {
-    const avatarUrl = user
-        ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128`
-        : null;
-    const displayName = user
-        ? (user.global_name ?? user.username)
-        : "Unknown User";
+    const avatarUrl = user ? getAvatarUrl(user, sizeToAvatarSize[size]) : null;
+    const displayName = user ? getDisplayName(user) : "Unknown User";
     const initials = displayName
         .split(" ")
         .map((n) => n[0])
