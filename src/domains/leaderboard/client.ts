@@ -45,6 +45,14 @@ export async function fetchUserStats(): Promise<UserStatsResponse | null> {
         return null;
     }
 
+    // Guard: require discord_token to be present
+    const storage = await browser.storage.local.get("discord_token");
+    const token = storage.discord_token;
+    if (!token || typeof token !== "string") {
+        logger.log("[leaderboard] No Discord token, skipping user stats fetch");
+        return null;
+    }
+
     return safeApiCall(async () => {
         apiClient.setToken(jwt);
         const data = await apiClient.getUserStats();
@@ -65,6 +73,14 @@ export async function updateLeaderboardOptIn(
     const jwt = await backendJwt.getValue();
     if (!jwt) {
         logger.log("[leaderboard] No JWT available, cannot update preferences");
+        return null;
+    }
+
+    // Guard: require discord_token to be present
+    const storage = await browser.storage.local.get("discord_token");
+    const token = storage.discord_token;
+    if (!token || typeof token !== "string") {
+        logger.log("[leaderboard] No Discord token, cannot update preferences");
         return null;
     }
 

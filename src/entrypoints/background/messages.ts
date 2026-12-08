@@ -9,12 +9,15 @@ import {
     getRawState,
     hasActiveSession,
 } from "@/domains/playback";
+import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
     currentAnimeState,
     privacyEnabled,
 } from "@/shared/storage";
+import { backendJwt } from "@/shared/storage/backendJwt";
+import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import type { RuntimeMessage } from "@/shared/types";
 import {
     activityTimeout,
@@ -112,6 +115,9 @@ export function setupMessageListener(): void {
                             "discord_token_expires_at",
                         ]);
                         await clearCachedDiscordUser();
+                        await backendJwt.setValue(null);
+                        await userStatsStorage.setValue(null);
+                        apiClient.setToken(null);
                     } finally {
                         authState.isLoggingOut = false;
                     }

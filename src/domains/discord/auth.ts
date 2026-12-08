@@ -1,7 +1,8 @@
 import { apiClient } from "@/shared/api";
 import { APPLICATION_ID, MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
-import { backendJwt } from "@/shared/storage";
+import { backendJwt } from "@/shared/storage/backendJwt";
+import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import type { DiscordUser, LoginResponse } from "@/shared/types";
 
 function base64Url(bytes: Uint8Array | ArrayBuffer) {
@@ -172,6 +173,13 @@ const TOKEN_KEYS = [
  * Exchange Discord access token for backend JWT
  */
 async function exchangeForBackendToken(accessToken: string): Promise<void> {
+    // Guard: only exchange if both accessToken and stored discord_token exist
+    const storage = await browser.storage.local.get("discord_token");
+    const storedToken = storage.discord_token;
+    if (!accessToken || !storedToken || typeof storedToken !== "string") {
+        return;
+    }
+
     try {
         const response = await apiClient.authDiscord({ accessToken });
         await backendJwt.setValue(response.token);
@@ -230,7 +238,6 @@ export async function fetchDiscordUser(
     const token = storage.discord_token;
 
     if (!token || typeof token !== "string") {
-        logger.warn("No Discord token found for fetching user");
         return null;
     }
 
@@ -271,9 +278,6 @@ export async function refreshDiscordUserOnStartup(): Promise<void> {
     const token = storage.discord_token;
 
     if (!token || typeof token !== "string") {
-        logger.log(
-            "No Discord token in storage — skipping startup user refresh",
-        );
         return;
     }
 
@@ -337,10 +341,13 @@ async function performRefresh(): Promise<string | null> {
         }
 
         if (data.error === "invalid_grant") {
-            logger.error(
-                "Token Refresh: refresh token rejected. Clearing tokens.",
+            logger.log(
+                "Token Refresh: refresh token rejected. Clearing tokens and backend auth.",
             );
             await browser.storage.local.remove(TOKEN_KEYS);
+            await backendJwt.setValue(null);
+            await userStatsStorage.setValue(null);
+            apiClient.setToken(null);
         } else {
             logger.error(
                 "Token Refresh failed (tokens kept):",

@@ -43,9 +43,15 @@ export default defineBackground(() => {
     setupCustomizationWatchers();
 
     // Initialize Discord Gateway (sets up ready state callback and resets isGatewayReady)
-    void initGateway().then(() => {
-        // Connect to Discord Gateway
-        gateway.connect();
+    void initGateway().then(async () => {
+        // Connect to Discord Gateway only if token exists
+        const storage = await browser.storage.local.get("discord_token");
+        if (
+            typeof storage.discord_token === "string" &&
+            storage.discord_token.length > 0
+        ) {
+            gateway.connect();
+        }
     });
 
     // Initialize last seen version for update detection (async, non-blocking)

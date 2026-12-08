@@ -1,3 +1,4 @@
+import { apiClient } from "@/shared/api/client";
 import { APPLICATION_ID } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import {
@@ -8,6 +9,8 @@ import {
     sanitizeCoverUrl,
     sanitizeString,
 } from "@/shared/sanitize";
+import { backendJwt } from "@/shared/storage/backendJwt";
+import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import type { PlaybackState } from "@/shared/types";
 import { getAppAssetId, getLargeImageKey } from "./assets";
 import { refreshDiscordToken } from "./auth";
@@ -68,7 +71,6 @@ export class DiscordGateway {
         this.token = token;
 
         if (!this.token) {
-            logger.error("[Gateway] No token found in storage.");
             return;
         }
 
@@ -91,7 +93,7 @@ export class DiscordGateway {
             logger.log("[Gateway] Connected to WebSocket");
         };
 
-        currentWs.onmessage = (event) => {
+        currentWs.onmessage = async (event) => {
             if (this.ws !== currentWs) return;
             const payload = JSON.parse(event.data);
             const { op, t, d, s } = payload;
@@ -129,9 +131,14 @@ export class DiscordGateway {
             }
 
             if (op === 9) {
-                logger.error("[Gateway] Session Invalidated. Clearing token.");
+                logger.log(
+                    "[Gateway] Session Invalidated. Clearing token and backend auth.",
+                );
                 this.disconnect();
-                browser.storage.local.remove("discord_token");
+                await backendJwt.setValue(null);
+                await userStatsStorage.setValue(null);
+                apiClient.setToken(null);
+                await browser.storage.local.remove("discord_token");
             }
         };
 
@@ -152,10 +159,13 @@ export class DiscordGateway {
                 if (newToken) {
                     this.connect();
                 } else {
-                    logger.error(
-                        "[Gateway] Refresh failed. Clearing access token.",
+                    logger.log(
+                        "[Gateway] Refresh failed. Clearing access token and backend auth.",
                     );
-                    browser.storage.local.remove("discord_token");
+                    await backendJwt.setValue(null);
+                    await userStatsStorage.setValue(null);
+                    apiClient.setToken(null);
+                    await browser.storage.local.remove("discord_token");
                 }
                 return;
             }
