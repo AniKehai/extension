@@ -4,7 +4,6 @@
  */
 
 import { getRawState, hasActiveSession } from "@/domains/playback";
-import { gateway } from "@/entrypoints/background/state";
 import type { WatchTimeSyncRequest } from "@/shared/api";
 import { ApiError, apiClient } from "@/shared/api";
 import { logger } from "@/shared/logger";
@@ -16,17 +15,20 @@ import {
     privacyEnabled,
 } from "@/shared/storage";
 
-const _HEARTBEAT_INTERVAL_MS = 60_000; // 60 seconds
 const MAX_RETRIES = 3;
 const BASE_RETRY_DELAY_MS = 1_000;
 
-let heartbeatAlarmCreated = false;
-let lastSyncedAt = 0;
+// Track pause state for accurate deltaSeconds calculation
+let lastUnpausedAt = 0;
+let accumulatedPausedMs = 0;
+let wasPaused = false;
 
 /**
  * Check if all conditions are met for sending heartbeat
  */
-async function shouldSendHeartbeat(): Promise<boolean> {
+async function shouldSendHeartbeat(
+    gatewayConnected: boolean,
+): Promise<boolean> {
     const [
         activityEnabledValue,
         leaderboardOptInValue,
@@ -43,7 +45,7 @@ async function shouldSendHeartbeat(): Promise<boolean> {
     if (!leaderboardOptInValue) return false;
     if (privacyEnabledValue) return false;
     if (!jwt) return false;
-    if (!gateway.isConnected()) return false;
+    if (!gatewayConnected) return false;
     if (!hasActiveSession()) return false;
 
     // Check if current site is disabled
@@ -54,27 +56,64 @@ async function shouldSendHeartbeat(): Promise<boolean> {
         if (disabledSet.has(rawState.siteKey)) return false;
     }
 
+    // Don't send heartbeat if playback is paused
+    if (rawState.isPaused) return false;
+
     return true;
 }
 
 /**
+ * Update pause tracking state
+ * Call this when playback pause state changes
+ */
+export function updateHeartbeatPauseState(isPaused: boolean): void {
+    const now = Date.now();
+    if (isPaused && !wasPaused) {
+        // Just paused - record accumulated unpaused time
+        if (lastUnpausedAt > 0) {
+            accumulatedPausedMs += now - lastUnpausedAt;
+        }
+        lastUnpausedAt = 0;
+        wasPaused = true;
+    } else if (!isPaused && wasPaused) {
+        // Just resumed - start new unpaused period
+        lastUnpausedAt = now;
+        wasPaused = false;
+    }
+}
+
+/**
+ * Reset pause tracking (e.g., on new session)
+ */
+export function resetHeartbeatPauseTracking(): void {
+    lastUnpausedAt = 0;
+    accumulatedPausedMs = 0;
+    wasPaused = false;
+}
+
+/**
  * Build the watch-time sync payload
+ * deltaSeconds is computed strictly from elapsed unpaused time since lastSyncedAt
  */
 function buildSyncPayload(): WatchTimeSyncRequest {
     const now = Date.now();
-    let deltaSeconds = 60;
+    let deltaSeconds = 0;
 
-    if (lastSyncedAt > 0) {
-        const elapsedMs = now - lastSyncedAt;
-        const elapsedSeconds = Math.floor(elapsedMs / 1000);
-        // Cap at elapsed + 5s buffer, max 180s (server also caps at 180)
-        deltaSeconds = Math.min(elapsedSeconds + 5, 180);
+    if (lastUnpausedAt > 0) {
+        // Currently unpaused - calculate elapsed since last sync
+        const elapsedMs = now - lastUnpausedAt - accumulatedPausedMs;
+        if (elapsedMs > 0) {
+            deltaSeconds = Math.floor(elapsedMs / 1000);
+        }
     }
+    // If paused or no unpaused time yet, deltaSeconds remains 0 (no sync sent)
 
     const rawState = getRawState();
     const site = rawState.siteKey ?? "unknown";
 
-    lastSyncedAt = now;
+    // Reset tracking for next interval
+    lastUnpausedAt = now;
+    accumulatedPausedMs = 0;
 
     return { deltaSeconds, site };
 }
@@ -84,6 +123,12 @@ function buildSyncPayload(): WatchTimeSyncRequest {
  */
 async function sendHeartbeat(): Promise<boolean> {
     const payload = buildSyncPayload();
+
+    // Only send if we have positive deltaSeconds
+    if (payload.deltaSeconds <= 0) {
+        return true; // Nothing to sync, but not an error
+    }
+
     const jwt = await backendJwt.getValue();
 
     if (!jwt) {
@@ -147,7 +192,8 @@ async function sendHeartbeat(): Promise<boolean> {
  * Alarm handler for periodic heartbeat
  */
 export async function onHeartbeatAlarm(): Promise<void> {
-    const shouldSend = await shouldSendHeartbeat();
+    const { gateway } = await import("@/entrypoints/background/state");
+    const shouldSend = await shouldSendHeartbeat(gateway.isConnected());
     if (!shouldSend) {
         return;
     }
@@ -156,25 +202,33 @@ export async function onHeartbeatAlarm(): Promise<void> {
 }
 
 /**
+ * Check if the heartbeat alarm exists (replaces in-memory boolean)
+ */
+async function getHeartbeatAlarm(): Promise<unknown> {
+    return browser.alarms.get("leaderboard_heartbeat");
+}
+
+/**
  * Create the heartbeat alarm if conditions are met
  */
-export async function ensureHeartbeatAlarm(): Promise<void> {
-    const shouldSend = await shouldSendHeartbeat();
+export async function ensureHeartbeatAlarm(
+    gatewayConnected: boolean,
+): Promise<void> {
+    const shouldSend = await shouldSendHeartbeat(gatewayConnected);
+    const alarm = await getHeartbeatAlarm();
 
-    if (shouldSend && !heartbeatAlarmCreated) {
+    if (shouldSend && !alarm) {
         try {
             await browser.alarms.create("leaderboard_heartbeat", {
                 periodInMinutes: 1,
             });
-            heartbeatAlarmCreated = true;
             logger.log("[heartbeat] Alarm created");
         } catch (e) {
             logger.error("[heartbeat] Failed to create alarm:", e);
         }
-    } else if (!shouldSend && heartbeatAlarmCreated) {
+    } else if (!shouldSend && alarm) {
         try {
             await browser.alarms.clear("leaderboard_heartbeat");
-            heartbeatAlarmCreated = false;
             logger.log("[heartbeat] Alarm cleared");
         } catch (e) {
             logger.error("[heartbeat] Failed to clear alarm:", e);
@@ -185,18 +239,22 @@ export async function ensureHeartbeatAlarm(): Promise<void> {
 /**
  * Initialize heartbeat system - call on startup and when settings change
  */
-export async function initHeartbeat(): Promise<void> {
+export async function initHeartbeat(gatewayConnected: boolean): Promise<void> {
     // Set up watchers for conditions that affect heartbeat
     const unwatchers = [
-        activityEnabled.watch(() => void ensureHeartbeatAlarm()),
-        leaderboardOptIn.watch(() => void ensureHeartbeatAlarm()),
-        privacyEnabled.watch(() => void ensureHeartbeatAlarm()),
-        backendJwt.watch(() => void ensureHeartbeatAlarm()),
-        disabledSites.watch(() => void ensureHeartbeatAlarm()),
+        activityEnabled.watch(
+            () => void ensureHeartbeatAlarm(gatewayConnected),
+        ),
+        leaderboardOptIn.watch(
+            () => void ensureHeartbeatAlarm(gatewayConnected),
+        ),
+        privacyEnabled.watch(() => void ensureHeartbeatAlarm(gatewayConnected)),
+        backendJwt.watch(() => void ensureHeartbeatAlarm(gatewayConnected)),
+        disabledSites.watch(() => void ensureHeartbeatAlarm(gatewayConnected)),
     ];
 
     // Initial check
-    await ensureHeartbeatAlarm();
+    await ensureHeartbeatAlarm(gatewayConnected);
 
     // Store unwatchers for cleanup if needed (background runs forever)
     // In practice, these run for the lifetime of the background worker
@@ -208,10 +266,21 @@ export async function initHeartbeat(): Promise<void> {
 /**
  * Call when presence updates to potentially trigger immediate sync
  */
-export async function onPresenceUpdate(): Promise<void> {
-    const shouldSend = await shouldSendHeartbeat();
+export async function onPresenceUpdate(
+    gatewayConnected: boolean,
+): Promise<void> {
+    const shouldSend = await shouldSendHeartbeat(gatewayConnected);
     if (shouldSend) {
         // Don't await - fire and forget to not block presence updates
         void sendHeartbeat();
     }
+}
+
+/**
+ * Call when playback session starts (to start tracking unpaused time)
+ */
+export function onSessionStart(): void {
+    resetHeartbeatPauseTracking();
+    lastUnpausedAt = Date.now();
+    wasPaused = false;
 }

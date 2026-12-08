@@ -38,6 +38,7 @@ interface BroadcastState {
     isPaused: boolean;
     estimatedStart: number;
     durationMs: number;
+    hasTimestamps: boolean;
 }
 
 let lastBroadcast: BroadcastState = {
@@ -48,6 +49,7 @@ let lastBroadcast: BroadcastState = {
     isPaused: false,
     estimatedStart: 0,
     durationMs: 0,
+    hasTimestamps: false,
 };
 
 let lastValidMetadataTime = 0;
@@ -64,6 +66,7 @@ export function clearAnimeState(): void {
         isPaused: false,
         estimatedStart: 0,
         durationMs: 0,
+        hasTimestamps: false,
     };
     lastValidMetadataTime = 0;
 }
@@ -145,11 +148,20 @@ export function evaluateDiscordUpdate(
         return { shouldUpdate: false, newEstimatedStart };
     }
 
+    // If we previously had no timestamps (started at 00:00) and now have valid
+    // progress (currentMs > 0, durationMs > 0), force an update to send timestamps.
+    const hadNoTimestamps =
+        !lastBroadcast.hasTimestamps &&
+        currentAnimeState.currentMs > 0 &&
+        currentAnimeState.durationMs > 0 &&
+        !currentAnimeState.isPaused;
+
     const shouldUpdate =
         hasInfoChanged ||
         hasStateChanged ||
         hasDurationChanged ||
-        hasTimeDrifted;
+        hasTimeDrifted ||
+        hadNoTimestamps;
 
     if (!isCurrentEmpty && (messageType === "INFO_UPDATE" || shouldUpdate)) {
         lastValidMetadataTime = Date.now();
@@ -158,7 +170,10 @@ export function evaluateDiscordUpdate(
     return { shouldUpdate, newEstimatedStart };
 }
 
-export function commitBroadcast(newEstimatedStart: number): void {
+export function commitBroadcast(
+    newEstimatedStart: number,
+    hasTimestamps: boolean,
+): void {
     lastBroadcast = {
         title: currentAnimeState.title,
         episode: currentAnimeState.episode,
@@ -167,6 +182,7 @@ export function commitBroadcast(newEstimatedStart: number): void {
         isPaused: currentAnimeState.isPaused,
         estimatedStart: newEstimatedStart,
         durationMs: currentAnimeState.durationMs,
+        hasTimestamps,
     };
 }
 

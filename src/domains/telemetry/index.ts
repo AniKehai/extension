@@ -3,6 +3,7 @@ export {
     fireUpdateTelemetry,
     flushNow,
     initTelemetry,
+    onTelemetryAlarm,
     recordError,
     recordSiteUsage,
 } from "./batcher";

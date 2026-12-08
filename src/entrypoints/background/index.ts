@@ -1,6 +1,11 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
-import { initHeartbeat } from "@/domains/leaderboard";
-import { initTelemetry } from "@/domains/telemetry";
+import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
+import {
+    initTelemetry,
+    onTelemetryAlarm,
+    recordError,
+} from "@/domains/telemetry";
+import { buildErrorAggregate } from "@/domains/telemetry/events";
 import { logger } from "@/shared/logger";
 import { installId } from "@/shared/storage";
 import {
@@ -17,17 +22,41 @@ export default defineBackground(() => {
     logger.setEntrypoint("background");
 
     self.addEventListener("error", (event) => {
-        logger.error(
-            "[background] Uncaught error:",
-            event.error ?? new Error(event.message ?? "Unknown error"),
+        const error =
+            event.error ?? new Error(event.message ?? "Unknown error");
+        logger.error("[background] Uncaught error:", error);
+
+        // Record error for telemetry
+        const errorAggregate = buildErrorAggregate(
+            "background",
+            undefined,
+            "global_error",
+            error,
         );
+        recordError(errorAggregate);
     });
 
     self.addEventListener("unhandledrejection", (event) => {
-        logger.error(
-            "[background] Unhandled rejection:",
-            event.reason ?? new Error("Unknown rejection"),
+        const reason = event.reason ?? new Error("Unknown rejection");
+        logger.error("[background] Unhandled rejection:", reason);
+
+        // Record error for telemetry
+        const errorAggregate = buildErrorAggregate(
+            "background",
+            undefined,
+            "unhandled_rejection",
+            reason,
         );
+        recordError(errorAggregate);
+    });
+
+    // Register alarm listeners
+    browser.alarms.onAlarm.addListener((alarm) => {
+        if (alarm.name === "leaderboard_heartbeat") {
+            void onHeartbeatAlarm();
+        } else if (alarm.name === "telemetry_flush") {
+            void onTelemetryAlarm(alarm.name);
+        }
     });
 
     // Set up lifecycle listeners (welcome/changelog on install/update)
@@ -65,7 +94,8 @@ export default defineBackground(() => {
     });
 
     // Initialize leaderboard heartbeat (async, non-blocking)
-    initHeartbeat().catch((error) => {
+    // Pass initial gateway connection status (false, will be updated when gateway connects)
+    initHeartbeat(gateway.isConnected()).catch((error) => {
         logger.error("[background] initHeartbeat failed:", error);
     });
 

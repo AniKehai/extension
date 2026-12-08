@@ -37,6 +37,7 @@ export class DiscordGateway {
     private isReady = false;
     private isManualDisconnect = false;
     private reconnectAttempts = 0;
+    private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     private lastSentPresenceJson: string | null = null;
     private presenceQueue: Promise<void> = Promise.resolve();
     private seq: number | null = null;
@@ -96,7 +97,21 @@ export class DiscordGateway {
 
         currentWs.onmessage = async (event) => {
             if (this.ws !== currentWs) return;
-            const payload = JSON.parse(event.data);
+            let payload: {
+                op: number;
+                t?: string;
+                d?: Record<string, unknown>;
+                s?: number;
+            };
+            try {
+                payload = JSON.parse(event.data);
+            } catch (err) {
+                logger.error(
+                    "[Gateway] Failed to parse WebSocket message:",
+                    err,
+                );
+                return;
+            }
             const { op, t, d, s } = payload;
 
             if (s !== undefined && s !== null) {
@@ -104,7 +119,7 @@ export class DiscordGateway {
             }
 
             if (op === 10) {
-                const interval = d.heartbeat_interval;
+                const interval = (d?.heartbeat_interval ?? 0) as number;
                 this.startHeartbeat(interval);
                 this.identify();
             }
@@ -180,7 +195,10 @@ export class DiscordGateway {
                 );
                 this.reconnectAttempts++;
                 logger.warn(`[Gateway] Reconnecting in ${backoff / 1000}s...`);
-                setTimeout(() => this.connect(), backoff);
+                this.reconnectTimeout = setTimeout(
+                    () => this.connect(),
+                    backoff,
+                );
             }
         };
     }
@@ -226,7 +244,13 @@ export class DiscordGateway {
     }
 
     public setActivity(state: ActivityPayload): Promise<void> {
-        this.cachedActivity = state;
+        // Clear cached activity on STOPPED so reconnecting after an offline stop
+        // does not rebroadcast stale "WATCHING" presence.
+        if (state.type === "STOPPED") {
+            this.cachedActivity = null;
+        } else {
+            this.cachedActivity = state;
+        }
         const next = this.presenceQueue.then(() =>
             this.processSetActivity(state),
         );
@@ -348,6 +372,10 @@ export class DiscordGateway {
         const wasReady = this.isReady;
         this.isReady = false;
         this.stopHeartbeat();
+        if (this.reconnectTimeout) {
+            clearTimeout(this.reconnectTimeout);
+            this.reconnectTimeout = null;
+        }
         this.lastSentPresenceJson = null;
         this.presenceQueue = Promise.resolve();
         this.hadTimestamps = false;

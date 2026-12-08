@@ -6,7 +6,11 @@ import {
 } from "@/domains/playback";
 import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
-import { activityTimeout, clearPresence, resetActivityTimeout } from "./state";
+import {
+    clearActivityTimeout,
+    clearPresence,
+    resetActivityTimeout,
+} from "./state";
 
 const handledAuthUrls = new Set<string>();
 
@@ -15,7 +19,7 @@ export function setupTabListeners(): void {
         const rawState = getRawState();
         if (hasActiveSession() && rawState.tabId === tabId) {
             logger.log("[listeners] Tracked tab closed, clearing presence");
-            if (activityTimeout) clearTimeout(activityTimeout);
+            clearActivityTimeout();
             clearAnimeState();
             clearPresence("tab_removed").catch((err) =>
                 logger.error("[listeners] clearPresence failed:", err),
@@ -25,11 +29,21 @@ export function setupTabListeners(): void {
 
     browser.tabs.onActivated.addListener(async (activeInfo) => {
         const rawState = getRawState();
-        if (hasActiveSession() && rawState.tabId !== activeInfo.tabId) {
-            logger.log(
-                "[listeners] Switched away from tracked tab, starting timeout",
-            );
-            resetActivityTimeout();
+        if (hasActiveSession()) {
+            if (rawState.tabId !== activeInfo.tabId) {
+                // Switched away from the tracked tab — start the reset timeout
+                logger.log(
+                    "[listeners] Switched away from tracked tab, starting timeout",
+                );
+                resetActivityTimeout();
+            } else {
+                // Switched back to the tracked tab — clear any pending timeout
+                // (it will be restarted by the next TIME_UPDATE from the active tab)
+                logger.log(
+                    "[listeners] Switched back to tracked tab, clearing timeout",
+                );
+                clearActivityTimeout();
+            }
         }
     });
 

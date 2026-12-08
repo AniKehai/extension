@@ -340,6 +340,8 @@ async function performRefresh(): Promise<string | null> {
                 discord_refresh_token: data.refresh_token ?? refreshToken,
                 discord_token_expires_at: expiresAt,
             });
+            // Exchange the new Discord access token for a backend JWT
+            await exchangeForBackendToken(data.access_token);
             return data.access_token;
         }
 

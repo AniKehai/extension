@@ -99,6 +99,37 @@ export interface AnalyticsPingRequest {
     site?: string;
 }
 
+// Telemetry Ingest (batched)
+export interface TelemetryIngestRequest {
+    events: Array<{
+        type: "install" | "update" | "session_ping" | "site_usage";
+        site_key?: string;
+        utc_hour: number;
+        browser: string;
+        ext_version: string;
+    }>;
+    errors: Array<{
+        fingerprint: string;
+        entrypoint:
+            | "background"
+            | "content"
+            | "popup"
+            | "welcome"
+            | "changelog";
+        site_key?: string;
+        action: string;
+        message: string;
+        stack_sample?: string;
+        ext_version: string;
+    }>;
+}
+
+export interface TelemetryIngestResponse {
+    success: boolean;
+    events_ingested: number;
+    errors_ingested: number;
+}
+
 // Changelogs
 export interface ChangelogEntry {
     id: number;

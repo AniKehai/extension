@@ -4,4 +4,11 @@ export {
     refreshLeaderboardData,
     updateLeaderboardOptIn,
 } from "./client";
-export { initHeartbeat, onHeartbeatAlarm, onPresenceUpdate } from "./heartbeat";
+export {
+    ensureHeartbeatAlarm,
+    initHeartbeat,
+    onHeartbeatAlarm,
+    onPresenceUpdate,
+    onSessionStart,
+    updateHeartbeatPauseState,
+} from "./heartbeat";

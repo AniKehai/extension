@@ -1,6 +1,11 @@
 import { resolveCoverUrl } from "@/domains/anilist";
 import { DiscordGateway } from "@/domains/discord";
-import { onPresenceUpdate } from "@/domains/leaderboard";
+import {
+    ensureHeartbeatAlarm,
+    onPresenceUpdate,
+    onSessionStart,
+    updateHeartbeatPauseState,
+} from "@/domains/leaderboard";
 import {
     clearAnimeState,
     commitBroadcast,
@@ -11,6 +16,7 @@ import {
     updateProgressStats,
 } from "@/domains/playback";
 import { strategyByKey } from "@/domains/scraper";
+import { recordSiteUsage } from "@/domains/telemetry/batcher";
 import {
     CHECK_ACTIVITY_INTERVAL,
     RESET_ACTIVITY_TIMEOUT,
@@ -49,6 +55,7 @@ export async function initGateway(): Promise<void> {
     await isGatewayReady.setValue(false);
     gateway.setReadyChangeCallback((ready) => {
         void isGatewayReady.setValue(ready);
+        void ensureHeartbeatAlarm(ready);
     });
 }
 
@@ -220,6 +227,13 @@ export async function publishPresence(context: string): Promise<void> {
             return;
         }
 
+        // Re-check session validity after async buildResolvedPayload to prevent
+        // races where session was cleared while building the payload.
+        if (!hasActiveSession()) {
+            await clearPresence("session_cleared_during_build");
+            return;
+        }
+
         try {
             await gateway.setActivity({
                 type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
@@ -237,23 +251,29 @@ export async function publishPresence(context: string): Promise<void> {
 }
 
 export async function clearPresence(context: string): Promise<void> {
-    if (gateway.isConnected()) {
-        try {
-            await gateway.setActivity({
-                type: "STOPPED",
-                title: "",
-                episode: "",
-                coverUrl: "",
-                currentMs: 0,
-                durationMs: 0,
-                isPaused: true,
-            });
-        } catch (err) {
-            logger.error(`[${context}]`, err);
+    // Serialize through the same queue as publishPresence to prevent races
+    const next = publishPresenceQueue.then(async () => {
+        if (gateway.isConnected()) {
+            try {
+                await gateway.setActivity({
+                    type: "STOPPED",
+                    title: "",
+                    episode: "",
+                    coverUrl: "",
+                    currentMs: 0,
+                    durationMs: 0,
+                    isPaused: true,
+                });
+            } catch (err) {
+                logger.error(`[${context}]`, err);
+            }
         }
-    }
-    clearAnimeState();
-    await currentAnimeState.setValue(null);
+        clearAnimeState();
+        await currentAnimeState.setValue(null);
+    });
+
+    publishPresenceQueue = next.catch(() => {});
+    return next;
 }
 
 export function resetActivityTimeout(): void {
@@ -261,6 +281,11 @@ export function resetActivityTimeout(): void {
     activityTimeout = setTimeout(async () => {
         await clearPresence("timeout");
     }, settingsState.resetActivityTimeout * 1000);
+}
+
+export function clearActivityTimeout(): void {
+    if (activityTimeout) clearTimeout(activityTimeout);
+    activityTimeout = null;
 }
 
 export async function reinjectContentScripts(): Promise<void> {
@@ -340,6 +365,8 @@ export async function handleInfoUpdate(
         return;
     }
 
+    const wasActiveSession = hasActiveSession();
+
     updateAnimeMetadata({
         title: metadata.title ?? null,
         episode: metadata.episode ?? null,
@@ -350,15 +377,31 @@ export async function handleInfoUpdate(
         pageUrl,
     });
 
+    // If this is a new session, start heartbeat tracking
+    if (!wasActiveSession) {
+        onSessionStart();
+    }
+
+    // Record site usage for telemetry (debounced)
+    recordSiteUsage(siteKey);
+
     resetActivityTimeout();
 
     const { shouldUpdate, newEstimatedStart } =
         evaluateDiscordUpdate("INFO_UPDATE");
     if (!shouldUpdate) return;
 
-    commitBroadcast(newEstimatedStart);
+    // Determine if timestamps will be sent (matching gateway logic)
+    const rawStateAfter = getRawState();
+    const hasTimestamps =
+        !rawStateAfter.isPaused &&
+        rawStateAfter.currentMs > 0 &&
+        rawStateAfter.durationMs > 0;
+
+    commitBroadcast(newEstimatedStart, hasTimestamps);
     await publishPresence("setActivity/info_update");
-    void onPresenceUpdate();
+    void onPresenceUpdate(gateway.isConnected());
+    void ensureHeartbeatAlarm(gateway.isConnected());
 }
 
 export async function handleTimeUpdate(
@@ -390,21 +433,39 @@ export async function handleTimeUpdate(
         return;
     }
 
+    const isPaused = progress.isPaused ?? false;
+    const isActiveTab = sender.tab.active === true;
+
+    // Track pause state for heartbeat
+    updateHeartbeatPauseState(isPaused);
+
     updateProgressStats({
         currentMs: progress.currentMs ?? 0,
         durationMs: progress.durationMs ?? 0,
-        isPaused: progress.isPaused ?? false,
+        isPaused,
     });
 
-    resetActivityTimeout();
+    // Only reset the activity timeout when the tab is active and not paused.
+    // Backgrounded or paused tabs should not keep the timeout alive every 5s.
+    if (isActiveTab && !isPaused) {
+        resetActivityTimeout();
+    }
 
     const { shouldUpdate, newEstimatedStart } =
         evaluateDiscordUpdate("TIME_UPDATE");
     if (!shouldUpdate) return;
 
-    commitBroadcast(newEstimatedStart);
+    // Determine if timestamps will be sent (matching gateway logic)
+    const rawStateAfter = getRawState();
+    const hasTimestamps =
+        !rawStateAfter.isPaused &&
+        rawStateAfter.currentMs > 0 &&
+        rawStateAfter.durationMs > 0;
+
+    commitBroadcast(newEstimatedStart, hasTimestamps);
     await publishPresence("setActivity/time_update");
-    void onPresenceUpdate();
+    void onPresenceUpdate(gateway.isConnected());
+    void ensureHeartbeatAlarm(gateway.isConnected());
 }
 
 export async function handleStopped(
@@ -423,4 +484,5 @@ export async function handleStopped(
     }
 
     await clearPresence("stopped");
+    void ensureHeartbeatAlarm(gateway.isConnected());
 }

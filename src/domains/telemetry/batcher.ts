@@ -1,37 +1,81 @@
 /**
  * Telemetry Batcher
- * Batches events and errors, flushes periodically
+ * Batches events and errors, flushes periodically via browser.alarms
+ * Persists queues across MV3 service worker restarts
  */
 
-import type { AnalyticsPingRequest } from "@/shared/api";
 import { apiClient, safeApiCall } from "@/shared/api";
+import type { TelemetryIngestRequest } from "@/shared/api/types";
 import { logger } from "@/shared/logger";
-import { installId, telemetryEnabled } from "@/shared/storage";
-import {
-    buildInstallEvent,
-    buildSiteUsageEvent,
-    buildUpdateEvent,
-    type ErrorAggregate,
-    type TelemetryEvent,
-} from "./events";
+import { telemetryEnabled } from "@/shared/storage";
+import type { ErrorAggregate, TelemetryEvent } from "./events";
 
-const FLUSH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const FLUSH_INTERVAL_MINUTES = 5;
 const MAX_BATCH_SIZE = 50;
+const STORAGE_KEY_EVENTS = "telemetry_event_queue";
+const STORAGE_KEY_ERRORS = "telemetry_error_queue";
+const ALARM_NAME = "telemetry_flush";
 
 let eventQueue: TelemetryEvent[] = [];
 let errorQueue: ErrorAggregate[] = [];
-let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let isInitialized = false;
+
+/**
+ * Load queues from storage
+ */
+async function loadQueues(): Promise<void> {
+    try {
+        const storage = await browser.storage.local.get([
+            STORAGE_KEY_EVENTS,
+            STORAGE_KEY_ERRORS,
+        ]);
+
+        if (storage[STORAGE_KEY_EVENTS]) {
+            eventQueue = storage[STORAGE_KEY_EVENTS] as TelemetryEvent[];
+            // Trim if over limit
+            if (eventQueue.length > MAX_BATCH_SIZE) {
+                eventQueue = eventQueue.slice(-MAX_BATCH_SIZE);
+            }
+        }
+
+        if (storage[STORAGE_KEY_ERRORS]) {
+            errorQueue = storage[STORAGE_KEY_ERRORS] as ErrorAggregate[];
+            if (errorQueue.length > MAX_BATCH_SIZE) {
+                errorQueue = errorQueue.slice(-MAX_BATCH_SIZE);
+            }
+        }
+
+        logger.log(
+            `[telemetry] Loaded ${eventQueue.length} events, ${errorQueue.length} errors from storage`,
+        );
+    } catch (e) {
+        logger.warn("[telemetry] Failed to load queues from storage:", e);
+    }
+}
+
+/**
+ * Save queues to storage
+ */
+async function saveQueues(): Promise<void> {
+    try {
+        await browser.storage.local.set({
+            [STORAGE_KEY_EVENTS]: eventQueue,
+            [STORAGE_KEY_ERRORS]: errorQueue,
+        });
+    } catch (e) {
+        logger.warn("[telemetry] Failed to save queues to storage:", e);
+    }
+}
 
 /**
  * Add event to queue
  */
 export function enqueueEvent(event: TelemetryEvent): void {
     if (eventQueue.length >= MAX_BATCH_SIZE) {
-        // Drop oldest if queue full
         eventQueue.shift();
     }
     eventQueue.push(event);
+    void saveQueues();
 }
 
 /**
@@ -42,6 +86,7 @@ export function enqueueError(error: ErrorAggregate): void {
         errorQueue.shift();
     }
     errorQueue.push(error);
+    void saveQueues();
 }
 
 /**
@@ -50,9 +95,9 @@ export function enqueueError(error: ErrorAggregate): void {
 async function flush(): Promise<void> {
     const enabled = await telemetryEnabled.getValue();
     if (!enabled) {
-        // Clear queues if telemetry disabled
         eventQueue = [];
         errorQueue = [];
+        await saveQueues();
         return;
     }
 
@@ -66,45 +111,36 @@ async function flush(): Promise<void> {
     // Clear queues immediately to avoid duplicate sends
     eventQueue = [];
     errorQueue = [];
+    await saveQueues();
 
-    const installIdValue = await installId.getValue();
-
-    const payload: AnalyticsPingRequest = {
-        installId: installIdValue,
-        browser: navigator.userAgent.toLowerCase().includes("firefox")
-            ? "firefox"
-            : navigator.userAgent.toLowerCase().includes("edg")
-              ? "edge"
-              : "chrome",
-        extensionVersion: browser.runtime.getManifest().version,
-        os: navigator.platform,
+    const payload: TelemetryIngestRequest = {
+        events: eventsToSend,
+        errors: errorsToSend,
     };
 
-    // Convert events to the format expected by /v1/analytics/ping
-    // The API expects a single ping with installId, not a batch of events
-    // We'll send the latest event as a ping
-    const latestEvent = eventsToSend[eventsToSend.length - 1];
-    if (latestEvent) {
-        payload.site = latestEvent.site_key;
-    }
-
     await safeApiCall(async () => {
-        await apiClient.sendAnalyticsPing(payload);
+        const result = await apiClient.sendTelemetryIngest(payload);
         logger.log(
-            `[telemetry] Flushed ${eventsToSend.length} events, ${errorsToSend.length} errors`,
+            `[telemetry] Flushed ${result.events_ingested} events, ${result.errors_ingested} errors`,
         );
     });
 }
 
 /**
- * Schedule periodic flush
+ * Schedule periodic flush using browser.alarms
  */
-function scheduleFlush(): void {
-    if (flushTimer) clearTimeout(flushTimer);
-    flushTimer = setTimeout(async () => {
-        await flush();
-        scheduleFlush();
-    }, FLUSH_INTERVAL_MS);
+async function scheduleFlush(): Promise<void> {
+    const alarm = await browser.alarms.get(ALARM_NAME);
+    if (!alarm) {
+        try {
+            await browser.alarms.create(ALARM_NAME, {
+                periodInMinutes: FLUSH_INTERVAL_MINUTES,
+            });
+            logger.log("[telemetry] Flush alarm created");
+        } catch (e) {
+            logger.error("[telemetry] Failed to create flush alarm:", e);
+        }
+    }
 }
 
 /**
@@ -114,11 +150,18 @@ export async function initTelemetry(): Promise<void> {
     if (isInitialized) return;
     isInitialized = true;
 
-    // Schedule periodic session pings
-    scheduleFlush();
+    // Load persisted queues
+    await loadQueues();
 
-    // Also flush on browser close (beforeunload doesn't work in service workers)
-    // We'll rely on the periodic flush
+    // Schedule periodic flush
+    await scheduleFlush();
+
+    // Register alarm listener
+    browser.alarms.onAlarm.addListener((alarm) => {
+        if (alarm.name === ALARM_NAME) {
+            void flush();
+        }
+    });
 
     logger.log("[telemetry] Initialized");
 }
@@ -127,6 +170,7 @@ export async function initTelemetry(): Promise<void> {
  * Fire install telemetry event (called from lifecycle listener on install)
  */
 export async function fireInstallTelemetry(): Promise<void> {
+    const { buildInstallEvent } = await import("./events");
     const installEvent = await buildInstallEvent();
     enqueueEvent(installEvent);
     await flush();
@@ -136,6 +180,7 @@ export async function fireInstallTelemetry(): Promise<void> {
  * Fire update telemetry event (called from lifecycle listener on update)
  */
 export async function fireUpdateTelemetry(): Promise<void> {
+    const { buildUpdateEvent } = await import("./events");
     const updateEvent = await buildUpdateEvent();
     enqueueEvent(updateEvent);
     await flush();
@@ -152,6 +197,7 @@ export function recordSiteUsage(siteKey: string): void {
 
     const timer = setTimeout(async () => {
         siteUsageTimers.delete(siteKey);
+        const { buildSiteUsageEvent } = await import("./events");
         const event = await buildSiteUsageEvent(siteKey);
         enqueueEvent(event);
     }, 10_000); // Debounce 10s
@@ -171,4 +217,13 @@ export function recordError(error: ErrorAggregate): void {
  */
 export async function flushNow(): Promise<void> {
     await flush();
+}
+
+/**
+ * Handle alarm (exported for background/index.ts)
+ */
+export async function onTelemetryAlarm(alarmName: string): Promise<void> {
+    if (alarmName === ALARM_NAME) {
+        await flush();
+    }
 }
