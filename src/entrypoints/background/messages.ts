@@ -18,6 +18,7 @@ import {
 } from "@/shared/storage";
 import { backendJwt } from "@/shared/storage/backendJwt";
 import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
+import { leaderboardOptIn } from "@/shared/storage/leaderboardOptIn";
 import type { RuntimeMessage } from "@/shared/types";
 import {
     activityTimeout,
@@ -118,6 +119,7 @@ export function setupMessageListener(): void {
                         await backendJwt.setValue(null);
                         await userStatsStorage.setValue(null);
                         apiClient.setToken(null);
+                        await leaderboardOptIn.setValue(false);
                     } finally {
                         authState.isLoggingOut = false;
                     }

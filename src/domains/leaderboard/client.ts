@@ -14,9 +14,13 @@ import { apiClient, safeApiCall } from "@/shared/api";
 import { logger } from "@/shared/logger";
 import {
     backendJwt,
+    leaderboardOptIn,
     leaderboard as leaderboardStorage,
     userStats as userStatsStorage,
 } from "@/shared/storage";
+
+// Counter to track in-flight preference updates to prevent stale overwrites
+let inFlightPreferenceUpdates = 0;
 
 /**
  * Fetch public leaderboard for a given period
@@ -60,46 +64,54 @@ export async function fetchUserStats(): Promise<UserStatsResponse | null> {
             ...data,
             fetchedAt: Date.now(),
         });
+        // Sync leaderboardOptIn from server if no in-flight preference update
+        if (inFlightPreferenceUpdates === 0) {
+            await leaderboardOptIn.setValue(data.leaderboardOptIn);
+        }
         return data;
     });
 }
 
 /**
  * Update leaderboard opt-in preference
+ * Throws on error - caller handles optimistic rollback
  */
 export async function updateLeaderboardOptIn(
     optIn: boolean,
-): Promise<UserPreferencesResponse | null> {
+): Promise<UserPreferencesResponse> {
     const jwt = await backendJwt.getValue();
     if (!jwt) {
-        logger.log("[leaderboard] No JWT available, cannot update preferences");
-        return null;
+        throw new Error("No JWT available");
     }
 
     // Guard: require discord_token to be present
     const storage = await browser.storage.local.get("discord_token");
     const token = storage.discord_token;
     if (!token || typeof token !== "string") {
-        logger.log("[leaderboard] No Discord token, cannot update preferences");
-        return null;
+        throw new Error("No Discord token");
     }
 
-    return safeApiCall(async () => {
+    inFlightPreferenceUpdates++;
+    try {
         apiClient.setToken(jwt);
         const data = await apiClient.updatePreferences({
             leaderboardOptIn: optIn,
         });
-        // Update local storage to reflect the change immediately
+        // Persist the confirmed server value
+        await leaderboardOptIn.setValue(data.leaderboardOptIn);
+        // Update userStats cache if it exists
         const currentStats = await userStatsStorage.getValue();
         if (currentStats) {
             await userStatsStorage.setValue({
                 ...currentStats,
-                leaderboardOptIn: optIn,
+                leaderboardOptIn: data.leaderboardOptIn,
                 fetchedAt: Date.now(),
             });
         }
         return data;
-    });
+    } finally {
+        inFlightPreferenceUpdates--;
+    }
 }
 
 /**

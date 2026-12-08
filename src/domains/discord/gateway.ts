@@ -11,6 +11,7 @@ import {
 } from "@/shared/sanitize";
 import { backendJwt } from "@/shared/storage/backendJwt";
 import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
+import { leaderboardOptIn } from "@/shared/storage/leaderboardOptIn";
 import type { PlaybackState } from "@/shared/types";
 import { getAppAssetId, getLargeImageKey } from "./assets";
 import { refreshDiscordToken } from "./auth";
@@ -138,6 +139,7 @@ export class DiscordGateway {
                 await backendJwt.setValue(null);
                 await userStatsStorage.setValue(null);
                 apiClient.setToken(null);
+                await leaderboardOptIn.setValue(false);
                 await browser.storage.local.remove("discord_token");
             }
         };
@@ -165,6 +167,7 @@ export class DiscordGateway {
                     await backendJwt.setValue(null);
                     await userStatsStorage.setValue(null);
                     apiClient.setToken(null);
+                    await leaderboardOptIn.setValue(false);
                     await browser.storage.local.remove("discord_token");
                 }
                 return;

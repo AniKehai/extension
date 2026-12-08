@@ -425,22 +425,40 @@ export function useExtensionStatus() {
         [disabledSitesState],
     );
 
+    const leaderboardSyncIdRef = useRef(0);
+
     const toggleLeaderboardOptIn = useCallback(
         async (next: boolean) => {
             const previous = leaderboardOptInState;
+            const syncId = ++leaderboardSyncIdRef.current;
+
+            // Optimistic update: local state and storage first
             setLeaderboardOptInState(next);
             try {
                 await leaderboardOptIn.setValue(next);
-                // Also update via API if authenticated
-                if (isAuthenticated) {
-                    await updateLeaderboardOptIn(next);
-                }
             } catch (err) {
-                logger.error(
-                    "[popup] failed to update leaderboard opt-in",
-                    err,
-                );
-                setLeaderboardOptInState(previous);
+                if (syncId === leaderboardSyncIdRef.current) {
+                    setLeaderboardOptInState(previous);
+                }
+                throw err;
+            }
+
+            // Then call API if authenticated
+            if (isAuthenticated) {
+                try {
+                    const updated = await updateLeaderboardOptIn(next);
+                    if (syncId === leaderboardSyncIdRef.current) {
+                        // Reconcile with server response
+                        setLeaderboardOptInState(updated.leaderboardOptIn);
+                    }
+                } catch (err) {
+                    // Rollback on API failure
+                    if (syncId === leaderboardSyncIdRef.current) {
+                        setLeaderboardOptInState(previous);
+                        await leaderboardOptIn.setValue(previous);
+                    }
+                    throw err;
+                }
             }
         },
         [leaderboardOptInState, isAuthenticated],

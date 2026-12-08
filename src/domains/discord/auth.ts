@@ -3,6 +3,7 @@ import { APPLICATION_ID, MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { backendJwt } from "@/shared/storage/backendJwt";
 import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
+import { leaderboardOptIn } from "@/shared/storage/leaderboardOptIn";
 import type { DiscordUser, LoginResponse } from "@/shared/types";
 
 function base64Url(bytes: Uint8Array | ArrayBuffer) {
@@ -184,6 +185,8 @@ async function exchangeForBackendToken(accessToken: string): Promise<void> {
         const response = await apiClient.authDiscord({ accessToken });
         await backendJwt.setValue(response.token);
         apiClient.setToken(response.token);
+        // Sync leaderboard opt-in from server
+        await leaderboardOptIn.setValue(response.user.leaderboardOptIn);
         logger.log(
             "[auth] Backend JWT obtained, guild member:",
             response.user.isGuildMember,
@@ -348,6 +351,7 @@ async function performRefresh(): Promise<string | null> {
             await backendJwt.setValue(null);
             await userStatsStorage.setValue(null);
             apiClient.setToken(null);
+            await leaderboardOptIn.setValue(false);
         } else {
             logger.error(
                 "Token Refresh failed (tokens kept):",
