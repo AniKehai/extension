@@ -31,7 +31,7 @@ function NavLink({
         <a
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`font-sans text-[13px] font-semibold leading-[18px] transition-colors ${
+            className={`font-sans text-[13px] font-semibold leading-4.5 transition-colors ${
                 active
                     ? "text-primary"
                     : "text-on-surface-variant hover:text-on-surface"
@@ -114,14 +114,14 @@ export function PageShell({
                                     href={DISCORD_SERVER_URL}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-[17px] py-[9px] transition-colors hover:border-primary/40"
+                                    className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container px-4.25 py-2.25 transition-colors hover:border-primary/40"
                                 >
                                     <MessagesSquare
                                         size={15}
                                         className="text-discord"
                                         aria-hidden="true"
                                     />
-                                    <span className="font-sans text-[13px] font-semibold leading-[18px] text-on-surface">
+                                    <span className="font-sans text-[13px] font-semibold leading-4.5 text-on-surface">
                                         Join Discord
                                     </span>
                                 </a>

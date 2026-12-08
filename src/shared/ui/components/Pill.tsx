@@ -9,7 +9,7 @@ interface PillProps {
 export function Pill({ children, className = "" }: PillProps) {
     return (
         <span
-            className={`inline-flex items-center whitespace-nowrap rounded-full border border-outline-variant bg-surface-container px-2.5 py-[3px] font-sans text-[11px] font-medium leading-3.5 text-on-surface-variant ${className}`}
+            className={`inline-flex items-center whitespace-nowrap rounded-full border border-outline-variant bg-surface-container px-2.5 py-0.75 font-sans text-[11px] font-medium leading-3.5 text-on-surface-variant ${className}`}
         >
             {children}
         </span>
