@@ -179,7 +179,7 @@ class ApiClient {
 
         const query = searchParams.toString();
         return this.request<LeaderboardResponse>(
-            `/v1/leaderboard/${query ? `?${query}` : ""}`,
+            `/v1/leaderboard${query ? `?${query}` : ""}`,
         );
     }
 
@@ -222,7 +222,7 @@ class ApiClient {
 
         const query = searchParams.toString();
         return this.request<ChangelogEntry[]>(
-            `/v1/changelogs/${query ? `?${query}` : ""}`,
+            `/v1/changelogs${query ? `?${query}` : ""}`,
         );
     }
 
