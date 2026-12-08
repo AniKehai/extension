@@ -1,127 +1,374 @@
+import {
+    Check,
+    ExternalLink,
+    Link as LinkIcon,
+    MessagesSquare,
+    User,
+} from "lucide-react";
 import { motion } from "motion/react";
-import { BrandLogo } from "@/shared/ui/components/BrandLogo";
+import { useEffect, useState } from "react";
+import { fetchLeaderboard } from "@/domains/leaderboard";
+import { strategies } from "@/domains/scraper";
+import type { LeaderboardEntry } from "@/shared/api";
+import { DISCORD_SERVER_URL } from "@/shared/constants";
+import { leaderboard as leaderboardStorage } from "@/shared/storage";
 import { PageShell } from "@/shared/ui/components/PageShell";
 import { Panel } from "@/shared/ui/components/Panel";
-import { StatusBadge } from "@/shared/ui/components/StatusBadge";
-import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
+import { Pill } from "@/shared/ui/components/Pill";
+import { SectionHeader } from "@/shared/ui/components/SectionHeader";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
 
-export default function App() {
-    const status = useExtensionStatus();
-    const { user } = useDiscordUser();
+const SUPPORTED_SITES = strategies.map((site) => {
+    const domain = (site.domains[0] ?? "").replace(/^www\./, "");
+    return {
+        name: site.displayName ?? domain,
+        domain,
+        href: `https://${domain}`,
+    };
+});
 
-    const connectionState = !status.isAuthenticated
-        ? "offline"
-        : status.isGatewayReady
-          ? "live"
-          : "connecting";
+const LEADERBOARD_SIZE = 10;
+
+function useWeeklyLeaderboard() {
+    const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        let alive = true;
+
+        // Show cached data immediately, then refresh.
+        leaderboardStorage
+            .getValue()
+            .then((cached) => {
+                if (alive && cached?.period === "weekly" && cached.entries) {
+                    setEntries(cached.entries.slice(0, LEADERBOARD_SIZE));
+                    setLoading(false);
+                }
+            })
+            .catch(() => {});
+
+        fetchLeaderboard({ period: "weekly", limit: LEADERBOARD_SIZE })
+            .then((res) => {
+                if (!alive) return;
+                if (res) setEntries(res.entries.slice(0, LEADERBOARD_SIZE));
+                setLoading(false);
+            })
+            .catch(() => alive && setLoading(false));
+
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    return { entries, loading };
+}
+
+function getInitials(entry: LeaderboardEntry): string {
+    const source = (entry.globalName || entry.username).trim();
+    const parts = source.split(/\s+/).filter(Boolean);
+    const first = parts[0];
+    const second = parts[1];
+    const letters =
+        first && second ? `${first[0]}${second[0]}` : source.slice(0, 2);
+    return letters.toUpperCase();
+}
+
+function AccountSetup() {
+    const status = useExtensionStatus();
+    const { avatarUrl, displayName } = useDiscordUser();
+    const connected = status.isAuthenticated;
 
     return (
-        <PageShell>
-            <div className="flex flex-col items-center gap-8 text-center">
-                {/* Hero Section */}
-                <div className="flex flex-col items-center gap-4">
-                    <BrandLogo size="lg" showVersion />
-                    <h1 className="font-display text-3xl font-bold text-on-surface">
-                        Welcome to AniKehai
-                    </h1>
-                    <p className="max-w-md text-lg text-on-surface-variant">
-                        Broadcast what you're watching on anime sites directly
-                        to your Discord profile. Privacy-first, open source, and
-                        built for the community.
-                    </p>
+        <Panel padding="lg" className="flex w-full flex-col items-center gap-4">
+            <div className="flex flex-col items-center gap-1 text-center">
+                <p className="font-sans text-[11px] font-semibold uppercase leading-3.5 tracking-[0.4px] text-primary">
+                    Account Setup
+                </p>
+                <h1 className="font-display text-[28px] font-bold leading-8.5 tracking-[-0.7px] text-on-surface">
+                    Connect your Discord
+                </h1>
+                <p className="max-w-md font-sans text-[13px] leading-4.5 text-on-surface-variant">
+                    Link your Discord account to broadcast your anime activity
+                    and appear on the community leaderboard.
+                </p>
+            </div>
+
+            {/* Connector visual */}
+            <div className="flex items-center justify-center gap-4 py-2">
+                <div className="relative size-16">
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-1 rounded-full bg-primary/20 blur-lg"
+                    />
+                    <img
+                        src="/icon/96.png"
+                        alt="AniKehai"
+                        className="relative size-full rounded-2xl object-cover"
+                    />
                 </div>
 
-                {/* Discord Connection Status */}
-                <Panel variant="default" className="w-full max-w-md">
-                    <div className="flex flex-col items-center gap-4">
-                        <h2 className="font-display text-xl font-semibold text-on-surface">
-                            Discord Connection
-                        </h2>
-
-                        <div className="w-full flex items-center justify-center gap-3">
-                            <StatusBadge state={connectionState} />
-                        </div>
-
-                        {!status.isAuthenticated ? (
-                            <motion.button
-                                type="button"
-                                whileTap={{ scale: 0.97 }}
-                                onClick={status.login}
-                                disabled={status.isAuthLoading}
-                                className="w-full flex items-center justify-center gap-2 rounded-xl bg-discord px-4 py-3 text-lg font-semibold text-white transition-opacity disabled:opacity-60"
-                            >
-                                {status.isAuthLoading
-                                    ? "Connecting…"
-                                    : "Link with Discord"}
-                            </motion.button>
-                        ) : (
-                            <div className="w-full flex flex-col items-center gap-2 text-on-surface-variant text-sm">
-                                <p>
-                                    Connected as{" "}
-                                    <strong>
-                                        {user?.global_name ?? user?.username}
-                                    </strong>
-                                </p>
-                                <p>
-                                    Gateway:{" "}
-                                    {status.isGatewayReady
-                                        ? "Ready"
-                                        : "Connecting…"}
-                                </p>
-                            </div>
-                        )}
-                    </div>
-                </Panel>
-
-                {/* Privacy & Activity Toggles */}
-                <Panel variant="default" className="w-full max-w-md">
-                    <h2 className="font-display text-xl font-semibold text-on-surface mb-4">
-                        Privacy & Activity
-                    </h2>
-                    <div className="flex flex-col gap-3">
-                        <ToggleSwitch
-                            checked={status.privacyEnabled}
-                            onChange={status.togglePrivacy}
-                            label="Go Incognito"
-                            description="Hide your current anime from Discord presence"
-                        />
-                        <ToggleSwitch
-                            checked={!status.activityEnabled}
-                            onChange={(enabled) =>
-                                status.toggleActivity(!enabled)
-                            }
-                            label="Hide Activity"
-                            description="Completely disable presence updates"
+                <div className="flex items-center gap-2" aria-hidden="true">
+                    <div className="h-0.5 w-12 rounded-full bg-outline-variant" />
+                    <div className="flex size-10 items-center justify-center rounded-full border border-outline-variant bg-surface-high">
+                        <LinkIcon
+                            size={15}
+                            className="text-on-surface-variant"
                         />
                     </div>
-                </Panel>
+                    <div className="h-0.5 w-12 rounded-full bg-outline-variant" />
+                </div>
 
-                {/* CTA */}
-                <div className="w-full max-w-md text-center">
-                    <a
-                        href="https://discord.gg/anikehai"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container px-5 py-3 text-base font-medium text-on-surface transition-colors hover:border-primary/40"
-                    >
-                        <svg
-                            className="h-5 w-5 text-discord"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
+                {connected && avatarUrl ? (
+                    <img
+                        src={avatarUrl}
+                        alt={displayName}
+                        className="size-16 rounded-full border border-outline-variant object-cover"
+                    />
+                ) : (
+                    <div className="flex size-16 items-center justify-center rounded-full border border-dashed border-outline bg-surface-high">
+                        <User
+                            size={28}
+                            className="text-on-surface-variant"
                             aria-hidden="true"
-                        >
-                            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.083.083 0 0 0 .031.057 19.9 19.9 0 0 0 5.994 4.733.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-.541c.373-.272.77-.466 1.178-.536.077-.012.144-.036.213-.036.07 0 .136.024.194.036.408.07.805.264 1.178.536a14.37 14.37 0 0 0 1.226.541.077.077 0 0 0 .084.028c1.634-.67 3.203-1.557 4.658-2.687a.066.066 0 0 0 .031-.056c.396-4.415-.548-8.94-3.604-13.604a.061.061 0 0 0-.032-.027zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.166 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418z" />
-                        </svg>
-                        Join Our Discord Community
-                    </a>
-                    <p className="mt-3 text-sm text-on-surface-variant">
-                        Get support, request features, and see what others are
-                        watching.
+                        />
+                    </div>
+                )}
+            </div>
+
+            {connected ? (
+                <div className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-high px-6 py-2.5">
+                    <Check
+                        size={15}
+                        className="text-success"
+                        aria-hidden="true"
+                    />
+                    <span className="font-sans text-[13px] font-semibold leading-4.5 text-on-surface">
+                        Connected as {displayName}
+                    </span>
+                </div>
+            ) : (
+                <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => void status.login()}
+                    disabled={status.isAuthLoading}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-discord px-6 py-2.5 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    <LinkIcon size={15} aria-hidden="true" />
+                    <span className="font-sans text-[13px] font-semibold leading-4.5">
+                        {status.isAuthLoading
+                            ? "Connecting…"
+                            : "Connect with Discord"}
+                    </span>
+                </motion.button>
+            )}
+
+            {status.error && !connected && (
+                <p
+                    role="alert"
+                    className="font-sans text-[12px] leading-4 text-error"
+                >
+                    {status.error}
+                </p>
+            )}
+        </Panel>
+    );
+}
+
+function LeaderboardRow({
+    entry,
+    first,
+}: {
+    entry: LeaderboardEntry;
+    first: boolean;
+}) {
+    const top3 = entry.rank <= 3;
+    const minutes = Math.floor(entry.watchSeconds / 60);
+    const avatar = entry.avatarHash
+        ? `https://cdn.discordapp.com/avatars/${entry.discordId}/${entry.avatarHash}.png?size=64`
+        : null;
+
+    return (
+        <li
+            className={`flex items-center justify-between gap-3 px-4 py-3 ${
+                first ? "" : "border-t border-outline-variant"
+            }`}
+        >
+            <div className="flex min-w-0 items-center gap-3">
+                <span
+                    className={`w-7 shrink-0 font-sans font-semibold ${
+                        top3
+                            ? "text-[13px] leading-4.5 text-primary"
+                            : "text-[11px] leading-3.5 tracking-[0.4px] text-on-surface-variant"
+                    }`}
+                >
+                    #{entry.rank}
+                </span>
+
+                <div
+                    className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full ${
+                        entry.rank === 1
+                            ? "border border-primary/60 p-px"
+                            : "border border-outline-variant bg-surface-high"
+                    }`}
+                >
+                    {avatar ? (
+                        <img
+                            src={avatar}
+                            alt=""
+                            className="size-full rounded-full object-cover"
+                        />
+                    ) : (
+                        <span className="font-sans text-[11px] font-medium leading-3.5 text-on-surface-variant">
+                            {getInitials(entry)}
+                        </span>
+                    )}
+                </div>
+
+                <div className="flex min-w-0 flex-col">
+                    <span className="truncate font-sans text-[13px] font-semibold leading-4.5 text-on-surface">
+                        {entry.globalName || entry.username}
+                    </span>
+                    <span className="truncate font-sans text-[12px] leading-4 text-on-surface-variant">
+                        @{entry.username}
+                    </span>
+                </div>
+            </div>
+
+            <div className="flex shrink-0 items-baseline gap-1">
+                <span
+                    className={`font-display text-[18px] font-bold leading-6 tracking-[-0.2px] ${
+                        top3 ? "text-primary" : "text-on-surface"
+                    }`}
+                >
+                    {minutes.toLocaleString("en-US")}
+                </span>
+                <span className="font-sans text-[12px] leading-4 text-on-surface-variant">
+                    min
+                </span>
+            </div>
+        </li>
+    );
+}
+
+function Leaderboard() {
+    const { entries, loading } = useWeeklyLeaderboard();
+    const sorted = [...entries].sort((a, b) => a.rank - b.rank);
+
+    return (
+        <section className="flex w-full flex-col gap-3">
+            <SectionHeader
+                eyebrow="Community"
+                title="Top Watchers"
+                badge={<Pill>This Week · Minutes</Pill>}
+            />
+            <div className="w-full overflow-hidden rounded-2xl border border-outline-variant bg-surface-container">
+                {sorted.length > 0 ? (
+                    <ol>
+                        {sorted.map((entry, i) => (
+                            <LeaderboardRow
+                                key={entry.discordId}
+                                entry={entry}
+                                first={i === 0}
+                            />
+                        ))}
+                    </ol>
+                ) : (
+                    <p className="px-4 py-8 text-center font-sans text-[13px] leading-4.5 text-on-surface-variant">
+                        {loading
+                            ? "Loading leaderboard…"
+                            : "No leaderboard data yet. Check back soon."}
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function JoinDiscord() {
+    return (
+        <Panel
+            padding="lg"
+            className="flex w-full flex-wrap items-center justify-between gap-4"
+        >
+            <div className="flex items-center gap-4">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-discord/40 bg-discord/15">
+                    <MessagesSquare
+                        size={15}
+                        className="text-discord"
+                        aria-hidden="true"
+                    />
+                </div>
+                <div className="flex flex-col">
+                    <h2 className="font-display text-[15px] font-semibold leading-5 tracking-[-0.1px] text-on-surface">
+                        Join the community
+                    </h2>
+                    <p className="font-sans text-[13px] leading-4.5 text-on-surface-variant">
+                        Get updates, share feedback, and chat with other
+                        AniKehai users.
                     </p>
                 </div>
             </div>
+            <a
+                href={DISCORD_SERVER_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-discord px-6 py-2.5 text-white transition-opacity hover:opacity-90"
+            >
+                <ExternalLink size={15} aria-hidden="true" />
+                <span className="font-sans text-[13px] font-semibold leading-4.5">
+                    Join Discord Server
+                </span>
+            </a>
+        </Panel>
+    );
+}
+
+function SupportedSites() {
+    return (
+        <section className="flex w-full flex-col gap-3">
+            <SectionHeader
+                eyebrow="Compatibility"
+                title="Supported Sites"
+                badge={<Pill>{SUPPORTED_SITES.length} sites</Pill>}
+            />
+            <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                {SUPPORTED_SITES.map((site) => (
+                    <a
+                        key={site.domain}
+                        href={site.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex h-13 items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container px-3.2 py-2.25 transition-colors hover:border-primary/40"
+                    >
+                        <div className="flex min-w-0 flex-col">
+                            <span className="truncate font-sans text-[13px] font-semibold leading-4.5 text-on-surface">
+                                {site.name}
+                            </span>
+                            <span className="truncate font-sans text-[12px] leading-4 text-primary">
+                                {site.domain}
+                            </span>
+                        </div>
+                        <ExternalLink
+                            size={13}
+                            className="shrink-0 text-on-surface-variant"
+                            aria-hidden="true"
+                        />
+                    </a>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+export default function App() {
+    return (
+        <PageShell active="welcome">
+            <AccountSetup />
+            <Leaderboard />
+            <JoinDiscord />
+            <SupportedSites />
         </PageShell>
     );
 }
