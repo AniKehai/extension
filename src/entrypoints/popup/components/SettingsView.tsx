@@ -1,8 +1,9 @@
-import { ExternalLink, Link, LogOut, Trophy } from "lucide-react";
+import { AlertCircle, ExternalLink, Link, LogOut, Trophy } from "lucide-react";
 import { motion } from "motion/react";
 import { strategies } from "@/domains/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import type { ViewName } from "@/shared/types";
+import { AlertBanner } from "@/shared/ui/components/AlertBanner";
 import { Avatar } from "@/shared/ui/components/Avatar";
 import { Panel } from "@/shared/ui/components/Panel";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
@@ -200,6 +201,31 @@ function AccountSection({ status }: SectionProps) {
                     Log out
                 </motion.button>
             </div>
+
+            {userStats && !userStats.isGuildMember && (
+                <AlertBanner
+                    variant="info"
+                    title="Discord Server Membership Required"
+                    description={
+                        <>
+                            <p className="text-body">
+                                To view your watch-time stats and participate in
+                                the leaderboard, you must be a member of the
+                                AniKehai Discord server.
+                            </p>
+                            <a
+                                href={userStats.inviteUrl ?? DISCORD_SERVER_URL}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-2 inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+                            >
+                                <AlertCircle size={14} />
+                                Join Discord Server
+                            </a>
+                        </>
+                    }
+                />
+            )}
 
             {userStats?.stats && (
                 <Group title="Your Stats">

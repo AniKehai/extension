@@ -3,6 +3,7 @@
  * Sends watch-time sync to backend every 60s when conditions are met
  */
 
+import { exchangeForBackendToken } from "@/domains/discord/auth";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import type { WatchTimeSyncRequest } from "@/shared/api";
 import { ApiError, apiClient } from "@/shared/api";
@@ -138,6 +139,8 @@ async function sendHeartbeat(): Promise<boolean> {
 
     apiClient.setToken(jwt);
 
+    let authRecoveryAttempted = false;
+
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
         try {
             const result = await apiClient.syncWatchTime(payload);
@@ -158,8 +161,45 @@ async function sendHeartbeat(): Promise<boolean> {
             logger.warn("[heartbeat] Sync not accepted:", result);
         } catch (e) {
             if (e instanceof ApiError) {
+                if (e.isAuthError() && !authRecoveryAttempted) {
+                    logger.warn(
+                        "[heartbeat] Auth error, attempting token recovery",
+                    );
+                    authRecoveryAttempted = true;
+
+                    // Try to recover by exchanging stored Discord token for new backend JWT
+                    const storage =
+                        await browser.storage.local.get("discord_token");
+                    const discordToken = storage.discord_token;
+                    if (discordToken && typeof discordToken === "string") {
+                        try {
+                            await exchangeForBackendToken(discordToken);
+                            const newJwt = await backendJwt.getValue();
+                            if (newJwt) {
+                                apiClient.setToken(newJwt);
+                                // Retry this attempt with new token
+                                continue;
+                            }
+                        } catch (recoveryError) {
+                            logger.error(
+                                "[heartbeat] Token recovery failed:",
+                                recoveryError,
+                            );
+                        }
+                    }
+
+                    // Recovery failed or no token available
+                    logger.warn(
+                        "[heartbeat] Auth recovery failed, clearing JWT",
+                    );
+                    await backendJwt.setValue(null);
+                    return false;
+                }
                 if (e.isAuthError()) {
-                    logger.warn("[heartbeat] Auth error, clearing JWT");
+                    // Auth error but recovery already attempted
+                    logger.warn(
+                        "[heartbeat] Auth error after recovery attempt, clearing JWT",
+                    );
                     await backendJwt.setValue(null);
                     return false;
                 }

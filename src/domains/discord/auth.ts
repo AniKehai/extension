@@ -173,7 +173,9 @@ const TOKEN_KEYS = [
 /**
  * Exchange Discord access token for backend JWT
  */
-async function exchangeForBackendToken(accessToken: string): Promise<void> {
+export async function exchangeForBackendToken(
+    accessToken: string,
+): Promise<void> {
     // Guard: only exchange if both accessToken and stored discord_token exist
     const storage = await browser.storage.local.get("discord_token");
     const storedToken = storage.discord_token;
