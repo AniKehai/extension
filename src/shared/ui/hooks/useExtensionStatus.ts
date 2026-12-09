@@ -432,6 +432,9 @@ export function useExtensionStatus() {
             const previous = leaderboardOptInState;
             const syncId = ++leaderboardSyncIdRef.current;
 
+            // Clear any previous error
+            setError(null);
+
             // Optimistic update: local state and storage first
             setLeaderboardOptInState(next);
             try {
@@ -465,6 +468,14 @@ export function useExtensionStatus() {
                         "[popup] failed to update leaderboard opt-in (API)",
                         err,
                     );
+                    // Surface error to UI
+                    if (syncId === leaderboardSyncIdRef.current) {
+                        setError(
+                            err instanceof Error
+                                ? err.message
+                                : "Failed to update leaderboard preference",
+                        );
+                    }
                 }
             }
         },
@@ -524,6 +535,7 @@ export function useExtensionStatus() {
         toggleLeaderboardOptIn,
         toggleTelemetryEnabled,
         refreshUserStats,
+        setError,
     };
 }
 

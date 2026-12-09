@@ -4,10 +4,11 @@
  * Persists queues across MV3 service worker restarts
  */
 
-import { apiClient, safeApiCall } from "@/shared/api";
+import { ApiError, apiClient, safeApiCall } from "@/shared/api";
 import type { TelemetryIngestRequest } from "@/shared/api/types";
 import { logger } from "@/shared/logger";
-import { telemetryEnabled } from "@/shared/storage";
+import { installId, telemetryEnabled } from "@/shared/storage";
+import { getExtensionVersion } from "@/shared/version";
 import type { ErrorAggregate, TelemetryEvent } from "./events";
 
 const FLUSH_INTERVAL_MINUTES = 5;
@@ -119,10 +120,25 @@ async function flush(): Promise<void> {
     };
 
     await safeApiCall(async () => {
-        const result = await apiClient.sendTelemetryIngest(payload);
-        logger.log(
-            `[telemetry] Flushed ${result.events_ingested} events, ${result.errors_ingested} errors`,
-        );
+        try {
+            const result = await apiClient.sendTelemetryIngest(payload);
+            logger.log(
+                `[telemetry] Flushed ${result.events_ingested} events, ${result.errors_ingested} errors`,
+            );
+        } catch (e) {
+            // Handle 404 gracefully - endpoint may not exist yet
+            if (e instanceof ApiError && e.status === 404) {
+                logger.log(
+                    "[telemetry] Telemetry ingest endpoint not found (404), skipping flush",
+                );
+                // Re-queue events/errors for next flush attempt
+                eventQueue.unshift(...eventsToSend);
+                errorQueue.unshift(...errorsToSend);
+                await saveQueues();
+                return;
+            }
+            throw e;
+        }
     });
 }
 
@@ -160,6 +176,18 @@ export async function initTelemetry(): Promise<void> {
     browser.alarms.onAlarm.addListener((alarm) => {
         if (alarm.name === ALARM_NAME) {
             void flush();
+        }
+    });
+
+    // Watch telemetryEnabled - clear queues immediately when disabled
+    telemetryEnabled.watch((enabled) => {
+        if (!enabled) {
+            eventQueue = [];
+            errorQueue = [];
+            void saveQueues();
+            logger.log(
+                "[telemetry] Telemetry disabled, cleared persisted queues",
+            );
         }
     });
 
@@ -225,5 +253,34 @@ export async function flushNow(): Promise<void> {
 export async function onTelemetryAlarm(alarmName: string): Promise<void> {
     if (alarmName === ALARM_NAME) {
         await flush();
+    }
+}
+
+/**
+ * Send analytics ping for DAU/WAU tracking
+ * Respects telemetryEnabled setting
+ */
+export async function sendAnalyticsPing(site: string): Promise<void> {
+    const enabled = await telemetryEnabled.getValue();
+    if (!enabled) return;
+
+    try {
+        const id = await installId.getValue();
+        if (!id) return;
+
+        await apiClient.sendAnalyticsPing({
+            installId: id,
+            browser: navigator.userAgent.toLowerCase().includes("firefox")
+                ? "firefox"
+                : navigator.userAgent.toLowerCase().includes("edg")
+                  ? "edge"
+                  : "chrome",
+            extensionVersion: getExtensionVersion(),
+            os: navigator.platform,
+            site,
+        });
+        logger.log(`[analytics] Session ping sent for ${site}`);
+    } catch (e) {
+        logger.warn("[analytics] Session ping failed:", e);
     }
 }

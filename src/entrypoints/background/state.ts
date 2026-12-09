@@ -16,7 +16,10 @@ import {
     updateProgressStats,
 } from "@/domains/playback";
 import { strategyByKey } from "@/domains/scraper";
-import { recordSiteUsage } from "@/domains/telemetry/batcher";
+import {
+    recordSiteUsage,
+    sendAnalyticsPing,
+} from "@/domains/telemetry/batcher";
 import {
     CHECK_ACTIVITY_INTERVAL,
     RESET_ACTIVITY_TIMEOUT,
@@ -377,9 +380,10 @@ export async function handleInfoUpdate(
         pageUrl,
     });
 
-    // If this is a new session, start heartbeat tracking
+    // If this is a new session, start heartbeat tracking and send analytics ping
     if (!wasActiveSession) {
         onSessionStart();
+        void sendAnalyticsPing(siteKey);
     }
 
     // Record site usage for telemetry (debounced)

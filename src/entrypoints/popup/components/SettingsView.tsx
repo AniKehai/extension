@@ -202,6 +202,15 @@ function AccountSection({ status }: SectionProps) {
                 </motion.button>
             </div>
 
+            {status.error && (
+                <AlertBanner
+                    variant="error"
+                    title="Error"
+                    description={status.error}
+                    onDismiss={() => status.setError?.(null)}
+                />
+            )}
+
             {userStats && !userStats.isGuildMember && (
                 <AlertBanner
                     variant="info"

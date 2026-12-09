@@ -6,15 +6,16 @@ import {
     recordError,
 } from "@/domains/telemetry";
 import { buildErrorAggregate } from "@/domains/telemetry/events";
+import { apiClient } from "@/shared/api";
 import { logger } from "@/shared/logger";
-import { installId } from "@/shared/storage";
+import { installId, telemetryEnabled } from "@/shared/storage";
 import {
     ensureContentScriptsInjected,
     initLastSeenVersion,
     setupLifecycleListeners,
 } from "./lifecycle";
 import { setupTabListeners } from "./listeners";
-import { setupMessageListener } from "./messages";
+import { setupExternalMessageListener, setupMessageListener } from "./messages";
 import { gateway, initGateway, setupCustomizationWatchers } from "./state";
 
 export default defineBackground(() => {
@@ -68,6 +69,9 @@ export default defineBackground(() => {
     // Set up message listener (content script messages, popup commands)
     setupMessageListener();
 
+    // Set up external message listener (website integration bridge)
+    setupExternalMessageListener();
+
     // Set up customization watchers for instant presence updates
     setupCustomizationWatchers();
 
@@ -107,6 +111,32 @@ export default defineBackground(() => {
             await installId.setValue(crypto.randomUUID());
         }
         await initTelemetry();
+
+        // Send analytics ping on startup (respecting telemetryEnabled)
+        const telemetryEnabledValue = await telemetryEnabled.getValue();
+        if (telemetryEnabledValue) {
+            try {
+                const id = await installId.getValue();
+                await apiClient.sendAnalyticsPing({
+                    installId: id,
+                    browser: navigator.userAgent
+                        .toLowerCase()
+                        .includes("firefox")
+                        ? "firefox"
+                        : navigator.userAgent.toLowerCase().includes("edg")
+                          ? "edge"
+                          : "chrome",
+                    extensionVersion: (
+                        await import("@/shared/version")
+                    ).getExtensionVersion(),
+                    os: navigator.platform,
+                    site: "background_startup",
+                });
+                logger.log("[analytics] Startup ping sent");
+            } catch (e) {
+                logger.warn("[analytics] Startup ping failed:", e);
+            }
+        }
     })().catch((error) => {
         logger.error("[background] initTelemetry failed:", error);
     });

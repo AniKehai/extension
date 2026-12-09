@@ -257,3 +257,69 @@ export function setupMessageListener(): void {
         },
     );
 }
+
+export function setupExternalMessageListener(): void {
+    browser.runtime.onMessageExternal.addListener(
+        (message: unknown, sender, sendResponse) => {
+            const handleExternalMessage = async () => {
+                // Only accept messages from allowed origins
+                const allowedOrigins = [
+                    "https://anikehai.vercel.app",
+                    "http://localhost:3000",
+                ];
+
+                if (
+                    !sender.origin ||
+                    !allowedOrigins.some((origin) =>
+                        sender.origin?.startsWith(origin),
+                    )
+                ) {
+                    logger.warn(
+                        "[external] Rejected message from unauthorized origin:",
+                        sender.origin,
+                    );
+                    return;
+                }
+
+                if (
+                    typeof message === "object" &&
+                    message !== null &&
+                    "type" in message
+                ) {
+                    const msg = message as { type: string };
+
+                    if (msg.type === "GET_EXTENSION_STATUS") {
+                        const storage = await browser.storage.local.get([
+                            "discord_token",
+                        ]);
+                        const activityEnabledValue =
+                            await activityEnabled.getValue();
+                        const manifest = browser.runtime.getManifest();
+                        sendResponse({
+                            installed: true,
+                            version: manifest.version,
+                            isAuthenticated:
+                                typeof storage.discord_token === "string" &&
+                                !!storage.discord_token,
+                            isGatewayReady: gateway.isConnected(),
+                            activityEnabled: activityEnabledValue,
+                        });
+                        return;
+                    }
+                }
+
+                sendResponse({ error: "Unknown message type" });
+            };
+
+            handleExternalMessage().catch((err) => {
+                logger.error(
+                    "[external] Failed to handle external message:",
+                    err,
+                );
+                sendResponse({ error: "Internal error" });
+            });
+
+            return true; // Indicates async response
+        },
+    );
+}
