@@ -202,7 +202,23 @@ class ApiClient {
     // ========== User Stats ==========
 
     async getUserStats(): Promise<UserStatsResponse> {
-        return this.request<UserStatsResponse>("/v1/users/me/stats");
+        const data =
+            await this.request<UserStatsResponse>("/v1/users/me/stats");
+        if (data.stats) {
+            for (const period of [
+                "daily",
+                "weekly",
+                "monthly",
+                "allTime",
+            ] as const) {
+                const rawRank = data.stats[period].rank;
+                data.stats[period].rank =
+                    rawRank !== null && rawRank !== undefined
+                        ? Number(rawRank)
+                        : null;
+            }
+        }
+        return data;
     }
 
     // ========== Analytics / Telemetry ==========
