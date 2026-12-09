@@ -114,7 +114,7 @@ export function setupCustomizationWatchers(): void {
             if (hasActiveSession()) {
                 const rawState = getRawState();
                 if (rawState.siteKey && disabledSet.has(rawState.siteKey)) {
-                    if (activityTimeout) clearTimeout(activityTimeout);
+                    clearActivityTimeout();
                     await clearPresence("site_disabled");
                 }
             }
@@ -208,32 +208,52 @@ async function buildResolvedPayload(
     return resolved;
 }
 
+async function performClearPresence(context: string): Promise<void> {
+    if (gateway.isConnected()) {
+        try {
+            await gateway.setActivity({
+                type: "STOPPED",
+                title: "",
+                episode: "",
+                coverUrl: "",
+                currentMs: 0,
+                durationMs: 0,
+                isPaused: true,
+            });
+        } catch (err) {
+            logger.error(`[${context}]`, err);
+        }
+    }
+    clearAnimeState();
+    await currentAnimeState.setValue(null);
+}
+
 export async function publishPresence(context: string): Promise<void> {
     // Serialize presence updates through a promise queue to prevent
     // out-of-order TIME_UPDATE/INFO_UPDATE from overwriting customization changes.
     const next = publishPresenceQueue.then(async () => {
         if (!hasActiveSession()) {
-            await clearPresence("no_active_session");
+            await performClearPresence("no_active_session");
             return;
         }
 
         const activityEnabledValue = await activityEnabled.getValue();
-        if (!activityEnabledValue || !gateway.isConnected()) {
-            await clearPresence("activity_disabled_or_disconnected");
+        if (!activityEnabledValue) {
+            await performClearPresence("activity_disabled");
             return;
         }
 
         const rawState = getRawState();
         const resolvedPayload = await buildResolvedPayload(rawState);
         if (!resolvedPayload) {
-            await clearPresence("no_resolved_payload");
+            await performClearPresence("no_resolved_payload");
             return;
         }
 
         // Re-check session validity after async buildResolvedPayload to prevent
         // races where session was cleared while building the payload.
         if (!hasActiveSession()) {
-            await clearPresence("session_cleared_during_build");
+            await performClearPresence("session_cleared_during_build");
             return;
         }
 
@@ -256,23 +276,7 @@ export async function publishPresence(context: string): Promise<void> {
 export async function clearPresence(context: string): Promise<void> {
     // Serialize through the same queue as publishPresence to prevent races
     const next = publishPresenceQueue.then(async () => {
-        if (gateway.isConnected()) {
-            try {
-                await gateway.setActivity({
-                    type: "STOPPED",
-                    title: "",
-                    episode: "",
-                    coverUrl: "",
-                    currentMs: 0,
-                    durationMs: 0,
-                    isPaused: true,
-                });
-            } catch (err) {
-                logger.error(`[${context}]`, err);
-            }
-        }
-        clearAnimeState();
-        await currentAnimeState.setValue(null);
+        await performClearPresence(context);
     });
 
     publishPresenceQueue = next.catch(() => {});

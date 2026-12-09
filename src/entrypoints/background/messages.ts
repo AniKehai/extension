@@ -23,6 +23,7 @@ import type { RuntimeMessage } from "@/shared/types";
 import {
     activityTimeout,
     authState,
+    clearActivityTimeout,
     clearPresence,
     gateway,
     handleInfoUpdate,
@@ -129,11 +130,12 @@ export function setupMessageListener(): void {
 
                 if (message.type === "SET_ACTIVITY_ENABLED") {
                     const enabled = !!message.enabled;
-                    await activityEnabled.setValue(enabled);
                     if (!enabled) {
-                        if (activityTimeout) clearTimeout(activityTimeout);
+                        clearActivityTimeout();
+                        await activityEnabled.setValue(enabled);
                         await clearPresence("activity_disabled");
                     } else {
+                        await activityEnabled.setValue(enabled);
                         if (hasActiveSession()) {
                             await publishPresence("activity_enabled");
                         }

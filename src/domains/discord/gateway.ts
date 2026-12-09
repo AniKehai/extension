@@ -364,6 +364,14 @@ export class DiscordGateway {
         logger.log("[Gateway] Sending presence payload:", () =>
             JSON.stringify(payload, null, 2),
         );
+        if (
+            !this.isReady ||
+            !this.ws ||
+            this.ws.readyState !== WebSocket.OPEN
+        ) {
+            logger.warn("[Gateway] WebSocket not ready, skipping send");
+            return;
+        }
         this.ws.send(serializedPayload);
     }
 
