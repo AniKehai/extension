@@ -81,7 +81,7 @@ export interface UserStatsResponse {
         weekly: UserPeriodStat;
         monthly: UserPeriodStat;
         allTime: UserPeriodStat;
-    };
+    } | null;
     user: {
         discordId: string;
         username: string;

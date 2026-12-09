@@ -49,8 +49,8 @@ function StatCard({
 }
 
 export function WatchTimeSummary({ userStats }: WatchTimeSummaryProps) {
-    const todaySeconds = userStats?.stats.daily.watchSeconds;
-    const weekSeconds = userStats?.stats.weekly.watchSeconds;
+    const todaySeconds = userStats?.stats?.daily?.watchSeconds;
+    const weekSeconds = userStats?.stats?.weekly?.watchSeconds;
 
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">

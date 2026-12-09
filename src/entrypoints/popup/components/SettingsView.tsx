@@ -201,7 +201,7 @@ function AccountSection({ status }: SectionProps) {
                 </motion.button>
             </div>
 
-            {userStats && (
+            {userStats?.stats && (
                 <Group title="Your Stats">
                     <Panel variant="default" className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">

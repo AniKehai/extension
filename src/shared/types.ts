@@ -132,7 +132,7 @@ export interface UserStatsStorageData {
         weekly: UserPeriodStat;
         monthly: UserPeriodStat;
         allTime: UserPeriodStat;
-    };
+    } | null;
     user: {
         discordId: string;
         username: string;
