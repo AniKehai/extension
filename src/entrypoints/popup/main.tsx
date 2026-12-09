@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.tsx";
-import "@/shared/ui/global.css";
+import "@/shared/ui/xmas.css";
 import { logger } from "@/shared/logger";
 import { ExtensionErrorBoundary } from "@/shared/ui/components/ExtensionErrorBoundary";
 
