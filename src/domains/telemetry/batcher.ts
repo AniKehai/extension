@@ -10,6 +10,11 @@ import { logger } from "@/shared/logger";
 import { installId, telemetryEnabled } from "@/shared/storage";
 import { getExtensionVersion } from "@/shared/version";
 import type { ErrorAggregate, TelemetryEvent } from "./events";
+import {
+    buildInstallEvent,
+    buildSiteUsageEvent,
+    buildUpdateEvent,
+} from "./events";
 
 const FLUSH_INTERVAL_MINUTES = 5;
 const MAX_BATCH_SIZE = 50;
@@ -198,7 +203,6 @@ export async function initTelemetry(): Promise<void> {
  * Fire install telemetry event (called from lifecycle listener on install)
  */
 export async function fireInstallTelemetry(): Promise<void> {
-    const { buildInstallEvent } = await import("./events");
     const installEvent = await buildInstallEvent();
     enqueueEvent(installEvent);
     await flush();
@@ -208,7 +212,6 @@ export async function fireInstallTelemetry(): Promise<void> {
  * Fire update telemetry event (called from lifecycle listener on update)
  */
 export async function fireUpdateTelemetry(): Promise<void> {
-    const { buildUpdateEvent } = await import("./events");
     const updateEvent = await buildUpdateEvent();
     enqueueEvent(updateEvent);
     await flush();
@@ -225,7 +228,6 @@ export function recordSiteUsage(siteKey: string): void {
 
     const timer = setTimeout(async () => {
         siteUsageTimers.delete(siteKey);
-        const { buildSiteUsageEvent } = await import("./events");
         const event = await buildSiteUsageEvent(siteKey);
         enqueueEvent(event);
     }, 10_000); // Debounce 10s
