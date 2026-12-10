@@ -98,8 +98,8 @@ export default defineBackground(() => {
     });
 
     // Initialize leaderboard heartbeat (async, non-blocking)
-    // Pass initial gateway connection status (false, will be updated when gateway connects)
-    initHeartbeat(gateway.isConnected()).catch((error) => {
+    // No gateway dependency - watchtime tracking is independent of Discord connection
+    initHeartbeat().catch((error) => {
         logger.error("[background] initHeartbeat failed:", error);
     });
 

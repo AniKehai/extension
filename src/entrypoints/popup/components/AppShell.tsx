@@ -43,7 +43,12 @@ export function AppShell({ status }: AppShellProps) {
                                 <IdlePanel />
                             )}
                             <PrivacyControls status={status} />
-                            <WatchTimeSummary userStats={status.userStats} />
+                            <WatchTimeSummary
+                                userStats={status.userStats}
+                                pendingWatchTimeSeconds={
+                                    status.pendingWatchTimeSeconds
+                                }
+                            />
                         </motion.div>
                     ) : (
                         <motion.div

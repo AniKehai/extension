@@ -5,10 +5,10 @@ export {
     updateLeaderboardOptIn,
 } from "./client";
 export {
-    ensureHeartbeatAlarm,
+    flushWatchTime,
     initHeartbeat,
     onHeartbeatAlarm,
-    onPresenceUpdate,
+    onSessionEnd,
     onSessionStart,
-    updateHeartbeatPauseState,
+    recordPlaybackTick,
 } from "./heartbeat";

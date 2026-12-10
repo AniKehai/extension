@@ -20,6 +20,7 @@ import {
     resetActivityTimeout,
     telemetryEnabled,
     userStats as userStatsStorage,
+    watchTimeAccumulator,
 } from "@/shared/storage";
 import type {
     AnimeState,
@@ -56,6 +57,7 @@ export function useExtensionStatus() {
         null,
     );
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
+    const [pendingWatchTimeSeconds, setPendingWatchTimeSeconds] = useState(0);
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function useExtensionStatus() {
 
     const unwatchRefs = useRef<Array<() => void>>([]);
 
-    const refresh = useCallback(async () => {
+    const refresh = useCallback(async (forceStatsFetch = false) => {
         try {
             const res = await getStatus();
             setIsAuthenticated(res.hasToken);
@@ -76,8 +78,18 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-                // Fetch fresh user stats when authenticated
-                void fetchUserStats();
+                // Fetch fresh user stats when authenticated, but throttle to once per 60s
+                if (forceStatsFetch) {
+                    void fetchUserStats();
+                } else {
+                    const cached = await userStatsStorage.getValue();
+                    if (
+                        !cached ||
+                        Date.now() - (cached.fetchedAt ?? 0) >= 60_000
+                    ) {
+                        void fetchUserStats();
+                    }
+                }
             }
         } catch (err) {
             logger.error("[popup] failed to read status", err);
@@ -134,7 +146,7 @@ export function useExtensionStatus() {
                 setUserStats(userStatsValue);
 
                 // Bootstrap auth status by calling refresh() before clearing isBootstrapping
-                await refresh();
+                await refresh(true);
                 if (mounted) setIsBootstrapping(false);
             } catch (err) {
                 logger.error("[popup] failed to read initial storage", err);
@@ -205,6 +217,18 @@ export function useExtensionStatus() {
         );
         unwatchRefs.current.push(unwatchUserStats);
 
+        // Watch watchtime accumulator for live pending watchtime display
+        const unwatchWatchTimeAccumulator = watchTimeAccumulator.watch(
+            (value) => {
+                if (value) {
+                    setPendingWatchTimeSeconds(
+                        Math.floor(value.pendingMs / 1000),
+                    );
+                }
+            },
+        );
+        unwatchRefs.current.push(unwatchWatchTimeAccumulator);
+
         // Watch backend JWT - fetch user stats when JWT becomes available
         const unwatchBackendJwt = backendJwt.watch((jwt: string | null) => {
             if (jwt) {
@@ -229,6 +253,13 @@ export function useExtensionStatus() {
 
         // Read initial current anime state
         currentAnimeState.getValue().then(setCurrentAnime);
+
+        // Read initial watchtime accumulator
+        watchTimeAccumulator.getValue().then((value) => {
+            if (value) {
+                setPendingWatchTimeSeconds(Math.floor(value.pendingMs / 1000));
+            }
+        });
 
         // Reactive storage listener for discord_token and auth_error changes
         const onStorageChanged = (
@@ -517,6 +548,7 @@ export function useExtensionStatus() {
         telemetryEnabled: telemetryEnabledState,
         userStats,
         currentAnime,
+        pendingWatchTimeSeconds,
         isBootstrapping,
         isAuthLoading,
         error,
@@ -535,6 +567,7 @@ export function useExtensionStatus() {
         toggleLeaderboardOptIn,
         toggleTelemetryEnabled,
         refreshUserStats,
+        refresh,
         setError,
     };
 }

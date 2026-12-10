@@ -15,3 +15,7 @@ export { showEpisodeTitle } from "./showEpisodeTitle";
 export { showProgressBar } from "./showProgressBar";
 export { telemetryEnabled } from "./telemetryEnabled";
 export { titleAsActivityName } from "./titleAsActivityName";
+export {
+    type WatchTimeAccumulatorData,
+    watchTimeAccumulator,
+} from "./watchtimeAccumulator";

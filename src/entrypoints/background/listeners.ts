@@ -1,4 +1,5 @@
 import { processLocalhostRedirect } from "@/domains/discord/auth";
+import { flushWatchTime } from "@/domains/leaderboard";
 import {
     clearAnimeState,
     getRawState,
@@ -31,10 +32,11 @@ export function setupTabListeners(): void {
         const rawState = getRawState();
         if (hasActiveSession()) {
             if (rawState.tabId !== activeInfo.tabId) {
-                // Switched away from the tracked tab — start the reset timeout
+                // Switched away from the tracked tab — flush watchtime and start the reset timeout
                 logger.log(
-                    "[listeners] Switched away from tracked tab, starting timeout",
+                    "[listeners] Switched away from tracked tab, flushing watchtime",
                 );
+                void flushWatchTime("tab_hidden", false);
                 resetActivityTimeout();
             } else {
                 // Switched back to the tracked tab — clear any pending timeout

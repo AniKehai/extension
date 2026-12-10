@@ -1,10 +1,10 @@
 import { resolveCoverUrl } from "@/domains/anilist";
 import { DiscordGateway } from "@/domains/discord";
 import {
-    ensureHeartbeatAlarm,
-    onPresenceUpdate,
+    flushWatchTime,
+    onSessionEnd,
     onSessionStart,
-    updateHeartbeatPauseState,
+    recordPlaybackTick,
 } from "@/domains/leaderboard";
 import {
     clearAnimeState,
@@ -58,7 +58,6 @@ export async function initGateway(): Promise<void> {
     await isGatewayReady.setValue(false);
     gateway.setReadyChangeCallback((ready) => {
         void isGatewayReady.setValue(ready);
-        void ensureHeartbeatAlarm(ready);
     });
 }
 
@@ -224,6 +223,8 @@ async function performClearPresence(context: string): Promise<void> {
             logger.error(`[${context}]`, err);
         }
     }
+    // Flush any remaining watchtime before clearing session
+    await onSessionEnd(context);
     clearAnimeState();
     await currentAnimeState.setValue(null);
 }
@@ -373,6 +374,7 @@ export async function handleInfoUpdate(
     }
 
     const wasActiveSession = hasActiveSession();
+    const rawStateBefore = getRawState();
 
     updateAnimeMetadata({
         title: metadata.title ?? null,
@@ -386,8 +388,15 @@ export async function handleInfoUpdate(
 
     // If this is a new session, start heartbeat tracking and send analytics ping
     if (!wasActiveSession) {
-        onSessionStart();
+        void onSessionStart(siteKey);
         void sendAnalyticsPing(siteKey);
+    } else if (
+        wasActiveSession &&
+        (rawStateBefore.title !== metadata.title ||
+            rawStateBefore.episode !== metadata.episode)
+    ) {
+        // Episode changed - flush current watchtime for the previous episode
+        void flushWatchTime("episode_change", true);
     }
 
     // Record site usage for telemetry (debounced)
@@ -408,8 +417,6 @@ export async function handleInfoUpdate(
 
     commitBroadcast(newEstimatedStart, hasTimestamps);
     await publishPresence("setActivity/info_update");
-    void onPresenceUpdate(gateway.isConnected());
-    void ensureHeartbeatAlarm(gateway.isConnected());
 }
 
 export async function handleTimeUpdate(
@@ -444,8 +451,15 @@ export async function handleTimeUpdate(
     const isPaused = progress.isPaused ?? false;
     const isActiveTab = sender.tab.active === true;
 
-    // Track pause state for heartbeat
-    updateHeartbeatPauseState(isPaused);
+    // Record playback tick for watchtime tracking - MUST be called before any early returns
+    // to ensure we capture all playback time, regardless of Discord presence throttle
+    void recordPlaybackTick({
+        currentMs: progress.currentMs ?? 0,
+        durationMs: progress.durationMs ?? 0,
+        isPaused,
+        isActiveTab,
+        siteKey: rawState.siteKey ?? "unknown",
+    });
 
     updateProgressStats({
         currentMs: progress.currentMs ?? 0,
@@ -472,8 +486,6 @@ export async function handleTimeUpdate(
 
     commitBroadcast(newEstimatedStart, hasTimestamps);
     await publishPresence("setActivity/time_update");
-    void onPresenceUpdate(gateway.isConnected());
-    void ensureHeartbeatAlarm(gateway.isConnected());
 }
 
 export async function handleStopped(
@@ -492,5 +504,4 @@ export async function handleStopped(
     }
 
     await clearPresence("stopped");
-    void ensureHeartbeatAlarm(gateway.isConnected());
 }

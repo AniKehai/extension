@@ -4,6 +4,7 @@ import { SectionLabel } from "@/shared/ui/components/SectionLabel";
 
 interface WatchTimeSummaryProps {
     userStats: UserStatsResponse | null;
+    pendingWatchTimeSeconds: number;
 }
 
 function formatWatchTime(seconds?: number): string {
@@ -48,9 +49,14 @@ function StatCard({
     );
 }
 
-export function WatchTimeSummary({ userStats }: WatchTimeSummaryProps) {
-    const todaySeconds = userStats?.stats?.daily?.watchSeconds;
-    const weekSeconds = userStats?.stats?.weekly?.watchSeconds;
+export function WatchTimeSummary({
+    userStats,
+    pendingWatchTimeSeconds,
+}: WatchTimeSummaryProps) {
+    const todaySeconds =
+        (userStats?.stats?.daily?.watchSeconds ?? 0) + pendingWatchTimeSeconds;
+    const weekSeconds =
+        (userStats?.stats?.weekly?.watchSeconds ?? 0) + pendingWatchTimeSeconds;
 
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">
