@@ -511,9 +511,13 @@ export async function onSessionStart(siteKey: string): Promise<void> {
 
 /**
  * Call when playback session ends - flushes remaining time with forceSmallBatch
+ * For timeout reasons, respect the 10s minimum batch floor to avoid 1-2s requests
  */
 export async function onSessionEnd(reason: string): Promise<void> {
-    await flushWatchTime(reason, true);
+    // For timeout (pause/inactivity), don't force small batch - respect MIN_BATCH_SECONDS (10s)
+    // For other reasons (explicit stop, episode change, etc.), force flush even if small
+    const forceSmallBatch = reason !== "timeout";
+    await flushWatchTime(reason, forceSmallBatch);
     await resetAccumulator();
     // Clear alarm if no more sessions
     const acc = await getAccumulator();

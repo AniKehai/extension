@@ -75,6 +75,7 @@ function sendInfoUpdate(
     siteKey: string,
     metadata: AnimeMetadata,
     pageUrl: string,
+    isPaused?: boolean,
 ): void {
     if (!isContextValid()) return;
     try {
@@ -84,6 +85,7 @@ function sendInfoUpdate(
                 siteKey,
                 metadata,
                 pageUrl,
+                isPaused,
             })
             .catch((err) => {
                 if (!isContextInvalidatedError(err)) {
@@ -215,7 +217,14 @@ async function scrapeAndSend(): Promise<void> {
                 return;
             }
 
-            sendInfoUpdate(siteKey, metadata, window.location.href);
+            // Capture isPaused from video player for main frame
+            let isPaused = true;
+            if (isMainFrame) {
+                const video = document.querySelector("video");
+                isPaused = video ? video.paused : true;
+            }
+
+            sendInfoUpdate(siteKey, metadata, window.location.href, isPaused);
             wasTracking = true;
         }
 

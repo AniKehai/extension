@@ -50,6 +50,14 @@ let publishPresenceQueue: Promise<void> = Promise.resolve();
 
 export let activityTimeout: ReturnType<typeof setTimeout> | null = null;
 
+// Track timed-out sessions to prevent resurrection loops
+let timedOutSession: {
+    tabId: number;
+    title: string;
+    episode: string | null;
+    progressMs: number;
+} | null = null;
+
 /**
  * Initializes the Discord gateway with the ready state callback.
  * Resets isGatewayReady to false and wires up the onReadyChange callback.
@@ -208,6 +216,22 @@ async function buildResolvedPayload(
 }
 
 async function performClearPresence(context: string): Promise<void> {
+    // Snapshot session state on timeout to prevent resurrection loops
+    if (context === "timeout") {
+        const rawState = getRawState();
+        if (rawState.tabId !== null && rawState.title) {
+            timedOutSession = {
+                tabId: rawState.tabId,
+                title: rawState.title,
+                episode: rawState.episode,
+                progressMs: rawState.currentMs ?? 0,
+            };
+        }
+    } else {
+        // Clear timed-out session snapshot for non-timeout clears
+        timedOutSession = null;
+    }
+
     if (gateway.isConnected()) {
         try {
             await gateway.setActivity({
@@ -349,7 +373,7 @@ export async function handleInfoUpdate(
     const activityEnabledValue = await activityEnabled.getValue();
     if (!activityEnabledValue) return;
 
-    const { siteKey, metadata, pageUrl } = message;
+    const { siteKey, metadata, pageUrl, isPaused } = message;
 
     const disabledSitesValue = await disabledSites.getValue();
     const disabledSet = new Set(disabledSitesValue ?? []);
@@ -360,11 +384,46 @@ export async function handleInfoUpdate(
         return;
     }
 
+    const senderTabId = sender.tab.id;
+    const wasActiveSession = hasActiveSession();
+    const rawStateBefore = getRawState();
+
+    // Guard: Check if this is a resurrection attempt from a timed-out session
+    if (
+        timedOutSession &&
+        timedOutSession.tabId === senderTabId &&
+        timedOutSession.title === metadata.title &&
+        timedOutSession.episode === metadata.episode
+    ) {
+        // Resolve isPaused from payload (fallback to previous state if undefined)
+        const resolvedIsPaused =
+            isPaused ?? (wasActiveSession ? rawStateBefore.isPaused : true);
+
+        // If still paused and progress hasn't changed significantly, suppress resurrection
+        if (
+            resolvedIsPaused &&
+            Math.abs(
+                (rawStateBefore.currentMs ?? 0) - timedOutSession.progressMs,
+            ) < 2000
+        ) {
+            logger.log(
+                "[handleInfoUpdate] Suppressing resurrection: paused timeout session, no significant progress change",
+            );
+            return;
+        }
+
+        // Resumed, seeked, or metadata changed - clear timed-out session and proceed
+        logger.log(
+            "[handleInfoUpdate] Clearing timed-out session: playback resumed or seeked",
+        );
+        timedOutSession = null;
+    }
+
     // Only reject inactive tab if there's already an active session from a different tab
     const rawState = getRawState();
     if (
         hasActiveSession() &&
-        rawState.tabId !== sender.tab.id &&
+        rawState.tabId !== senderTabId &&
         !sender.tab.active
     ) {
         logger.log(
@@ -373,8 +432,17 @@ export async function handleInfoUpdate(
         return;
     }
 
-    const wasActiveSession = hasActiveSession();
-    const rawStateBefore = getRawState();
+    // Resolve isPaused for new sessions (fallback to true if undefined)
+    const resolvedIsPausedForNewSession =
+        isPaused ?? (wasActiveSession ? rawStateBefore.isPaused : true);
+
+    // Guard: Don't start a new session if playback is paused
+    if (!wasActiveSession && resolvedIsPausedForNewSession) {
+        logger.log(
+            "[handleInfoUpdate] Ignoring INFO_UPDATE for new session while paused",
+        );
+        return;
+    }
 
     updateAnimeMetadata({
         title: metadata.title ?? null,
@@ -382,7 +450,7 @@ export async function handleInfoUpdate(
         episodeName: metadata.episodeName ?? undefined,
         coverUrl: metadata.coverUrl ?? null,
         siteKey,
-        tabId: sender.tab.id,
+        tabId: senderTabId,
         pageUrl,
     });
 
@@ -434,7 +502,9 @@ export async function handleTimeUpdate(
     const { siteKey: _siteKey, progress } = message;
 
     const rawState = getRawState();
-    if (rawState.tabId !== sender.tab.id) {
+    const senderTabId = sender.tab.id;
+
+    if (rawState.tabId !== senderTabId) {
         logger.log("[handleTimeUpdate] Ignoring update from different tab");
         return;
     }
@@ -446,6 +516,33 @@ export async function handleTimeUpdate(
             `[handleTimeUpdate] Ignoring update from disabled site: ${rawState.siteKey}`,
         );
         return;
+    }
+
+    // Guard: Check if this is a resurrection attempt from a timed-out session
+    if (
+        timedOutSession &&
+        timedOutSession.tabId === senderTabId &&
+        timedOutSession.title === rawState.title &&
+        timedOutSession.episode === rawState.episode
+    ) {
+        const isPaused = progress.isPaused ?? false;
+        // If still paused and progress hasn't changed significantly, suppress resurrection
+        if (
+            isPaused &&
+            Math.abs((rawState.currentMs ?? 0) - timedOutSession.progressMs) <
+                2000
+        ) {
+            logger.log(
+                "[handleTimeUpdate] Suppressing resurrection: paused timeout session, no significant progress change",
+            );
+            return;
+        }
+
+        // Resumed, seeked, or metadata changed - clear timed-out session and proceed
+        logger.log(
+            "[handleTimeUpdate] Clearing timed-out session: playback resumed or seeked",
+        );
+        timedOutSession = null;
     }
 
     const isPaused = progress.isPaused ?? false;

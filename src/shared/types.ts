@@ -75,6 +75,7 @@ export type RuntimeMessage =
           siteKey: string;
           metadata: AnimeMetadata;
           pageUrl: string;
+          isPaused?: boolean;
       }
     | {
           type: "TIME_UPDATE";
