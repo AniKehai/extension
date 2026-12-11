@@ -1,11 +1,11 @@
 export {
     fireInstallTelemetry,
     fireUpdateTelemetry,
-    flushNow,
     initTelemetry,
     onTelemetryAlarm,
     recordError,
     recordSiteUsage,
+    sendAnalyticsPing,
 } from "./batcher";
 export {
     buildErrorAggregate,

@@ -6,6 +6,8 @@ export interface WatchTimeAccumulatorData {
     lastVideoMs: number | null;
     lastTickAt: number | null;
     wasPaused: boolean;
+    lastSyncAt?: number;
+    batches?: { siteKey: string; pendingMs: number }[];
 }
 
 export const watchTimeAccumulator =

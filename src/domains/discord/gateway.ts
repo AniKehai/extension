@@ -337,10 +337,11 @@ export class DiscordGateway {
             return;
         }
 
-        // If we previously had timestamps and now we don't (and not stopped),
-        // send a clear payload first so Discord tears down the progress bar timer.
+        // Clear the old timer when progress is disabled during playback.
+        // A pause replaces the activity directly so Discord keeps it visible.
         if (
             !isStopped &&
+            !state.isPaused &&
             this.hadTimestamps &&
             timestamps === undefined &&
             this.ws.readyState === WebSocket.OPEN

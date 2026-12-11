@@ -7,7 +7,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
 
     return {
         srcDir: "src",
-        manifest: ({ browser }: { browser: string }) => ({
+        manifest: ({ browser, command }) => ({
             name: "AniKehai",
             ...(browser !== "firefox"
                 ? {
@@ -15,7 +15,9 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                       externally_connectable: {
                           matches: [
                               "https://anikehai.vercel.app/*",
-                              "http://localhost:3000/*",
+                              ...(command === "serve"
+                                  ? ["http://localhost:3000/*"]
+                                  : []),
                           ],
                       },
                   }
@@ -45,6 +47,23 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 },
             },
         }),
+        hooks: {
+            "build:manifestGenerated": (wxt, manifest) => {
+                if (wxt.config.command !== "build") return;
+                const playback = manifest.content_scripts?.find((script) =>
+                    script.js?.includes("content-scripts/content.js"),
+                );
+                const actual = new Set(playback?.matches);
+                if (
+                    actual.size !== matches.length ||
+                    matches.some((match) => !actual.has(match))
+                ) {
+                    throw new Error(
+                        "Scraper host permissions and playback content-script matches differ.",
+                    );
+                }
+            },
+        },
         vite: () => ({
             plugins: [tailwindcss()],
             build: {

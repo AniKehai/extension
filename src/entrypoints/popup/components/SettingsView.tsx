@@ -96,7 +96,7 @@ function PresenceSection({ status }: SectionProps) {
             <Group title="Advanced">
                 <SettingRow
                     label="Clear Status After"
-                    description="Delay before removing your status"
+                    description="Delay after switching away from the anime tab"
                 >
                     <SecondsSelect
                         label="Clear status after"

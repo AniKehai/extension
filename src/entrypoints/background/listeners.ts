@@ -1,15 +1,12 @@
 import { processLocalhostRedirect } from "@/domains/discord/auth";
 import { flushWatchTime } from "@/domains/leaderboard";
-import {
-    clearAnimeState,
-    getRawState,
-    hasActiveSession,
-} from "@/domains/playback";
+import { getRawState, hasActiveSession } from "@/domains/playback";
 import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import {
     clearActivityTimeout,
     clearPresence,
+    isTrackedTab,
     resetActivityTimeout,
 } from "./state";
 
@@ -17,11 +14,9 @@ const handledAuthUrls = new Set<string>();
 
 export function setupTabListeners(): void {
     browser.tabs.onRemoved.addListener((tabId) => {
-        const rawState = getRawState();
-        if (hasActiveSession() && rawState.tabId === tabId) {
+        if (isTrackedTab(tabId)) {
             logger.log("[listeners] Tracked tab closed, clearing presence");
             clearActivityTimeout();
-            clearAnimeState();
             clearPresence("tab_removed").catch((err) =>
                 logger.error("[listeners] clearPresence failed:", err),
             );
@@ -39,8 +34,7 @@ export function setupTabListeners(): void {
                 void flushWatchTime("tab_hidden", false);
                 resetActivityTimeout();
             } else {
-                // Switched back to the tracked tab — clear any pending timeout
-                // (it will be restarted by the next TIME_UPDATE from the active tab)
+                // The active tab keeps its presence even while paused.
                 logger.log(
                     "[listeners] Switched back to tracked tab, clearing timeout",
                 );

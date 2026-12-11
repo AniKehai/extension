@@ -4,11 +4,8 @@ import {
     fetchDiscordUser,
     loginWithDiscord,
 } from "@/domains/discord";
-import {
-    clearAnimeState,
-    getRawState,
-    hasActiveSession,
-} from "@/domains/playback";
+import { clearPendingWatchTime } from "@/domains/leaderboard";
+import { getRawState, hasActiveSession } from "@/domains/playback";
 import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
 import {
@@ -21,9 +18,9 @@ import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import { leaderboardOptIn } from "@/shared/storage/leaderboardOptIn";
 import type { RuntimeMessage } from "@/shared/types";
 import {
-    activityTimeout,
     authState,
     clearActivityTimeout,
+    clearPlaybackSession,
     clearPresence,
     gateway,
     handleInfoUpdate,
@@ -83,34 +80,37 @@ export function setupMessageListener(): void {
                 }
 
                 if (message.type === "LOGOUT_DISCORD") {
-                    if (authState.isLoggingOut) return;
-
-                    if (hasActiveSession()) {
-                        try {
-                            const rawState = getRawState();
-                            await gateway.setActivity({
-                                type: "STOPPED",
-                                title: rawState.title ?? "",
-                                episode: rawState.episode ?? "",
-                                episodeName: rawState.episodeName,
-                                coverUrl: rawState.coverUrl ?? "",
-                                currentMs: rawState.currentMs,
-                                durationMs: rawState.durationMs,
-                                isPaused: rawState.isPaused,
-                            });
-                        } catch (err) {
-                            logger.error("[setActivity/logout]", err);
-                        }
+                    if (authState.isLoggingOut) {
+                        sendResponse({
+                            success: false,
+                            error: "Sign-out is already in progress.",
+                        });
+                        return;
                     }
-
-                    if (activityTimeout) clearTimeout(activityTimeout);
-                    clearAnimeState();
-                    await currentAnimeState.setValue(null);
-
-                    gateway.disconnect();
 
                     authState.isLoggingOut = true;
                     try {
+                        if (hasActiveSession()) {
+                            try {
+                                const rawState = getRawState();
+                                await gateway.setActivity({
+                                    type: "STOPPED",
+                                    title: rawState.title ?? "",
+                                    episode: rawState.episode ?? "",
+                                    episodeName: rawState.episodeName,
+                                    coverUrl: rawState.coverUrl ?? "",
+                                    currentMs: rawState.currentMs,
+                                    durationMs: rawState.durationMs,
+                                    isPaused: rawState.isPaused,
+                                });
+                            } catch (err) {
+                                logger.error("[setActivity/logout]", err);
+                            }
+                        }
+
+                        clearPlaybackSession();
+                        gateway.disconnect();
+                        await currentAnimeState.setValue(null);
                         await browser.storage.local.remove([
                             "discord_token",
                             "discord_refresh_token",
@@ -121,6 +121,7 @@ export function setupMessageListener(): void {
                         await userStatsStorage.setValue(null);
                         apiClient.setToken(null);
                         await leaderboardOptIn.setValue(false);
+                        await clearPendingWatchTime();
                     } finally {
                         authState.isLoggingOut = false;
                     }
@@ -147,9 +148,6 @@ export function setupMessageListener(): void {
                 if (message.type === "SET_PRIVACY_ENABLED") {
                     const enabled = !!message.enabled;
                     await privacyEnabled.setValue(enabled);
-                    await browser.storage.local.set({
-                        privacy_enabled: enabled,
-                    });
 
                     const activityEnabledValue =
                         await activityEnabled.getValue();
@@ -237,25 +235,22 @@ export function setupMessageListener(): void {
                 }
             };
 
-            handleMessage().catch((err) => {
-                logger.error("[messages] Failed to handle message:", err);
+            const expectsResponse =
+                message.type !== "INFO_UPDATE" &&
+                message.type !== "TIME_UPDATE" &&
+                message.type !== "STOPPED";
+
+            void handleMessage().catch((error: unknown) => {
+                logger.error("[messages] Failed to handle message:", error);
+                if (expectsResponse) {
+                    sendResponse({
+                        success: false,
+                        error: "AniKehai could not complete the request.",
+                    });
+                }
             });
 
-            if (
-                message.type === "LOGIN_DISCORD" ||
-                message.type === "LOGOUT_DISCORD" ||
-                message.type === "SET_ACTIVITY_ENABLED" ||
-                message.type === "SET_PRIVACY_ENABLED" ||
-                message.type === "SET_RESET_ACTIVITY_TIMEOUT" ||
-                message.type === "SET_CHECK_ACTIVITY_INTERVAL" ||
-                message.type === "GET_STATUS" ||
-                message.type === "FETCH_ANILIST" ||
-                message.type === "FETCH_ANILIST_BY_TITLE" ||
-                message.type === "FETCH_DISCORD_USER" ||
-                message.type === "REINJECT_CONTENT_SCRIPTS"
-            ) {
-                return true;
-            }
+            return expectsResponse;
         },
     );
 }
@@ -264,22 +259,16 @@ export function setupExternalMessageListener(): void {
     browser.runtime.onMessageExternal.addListener(
         (message: unknown, sender, sendResponse) => {
             const handleExternalMessage = async () => {
-                // Only accept messages from allowed origins
-                const allowedOrigins = [
-                    "https://anikehai.vercel.app",
-                    "http://localhost:3000",
-                ];
-
-                if (
-                    !sender.origin ||
-                    !allowedOrigins.some((origin) =>
-                        sender.origin?.startsWith(origin),
-                    )
-                ) {
+                const manifest = browser.runtime.getManifest();
+                const allowed = manifest.externally_connectable?.matches?.some(
+                    (match) => match === `${sender.origin}/*`,
+                );
+                if (!allowed) {
                     logger.warn(
                         "[external] Rejected message from unauthorized origin:",
                         sender.origin,
                     );
+                    sendResponse({ error: "Unauthorized origin" });
                     return;
                 }
 
@@ -296,7 +285,6 @@ export function setupExternalMessageListener(): void {
                         ]);
                         const activityEnabledValue =
                             await activityEnabled.getValue();
-                        const manifest = browser.runtime.getManifest();
                         sendResponse({
                             installed: true,
                             version: manifest.version,

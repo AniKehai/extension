@@ -179,12 +179,14 @@ export async function exchangeForBackendToken(
     // Guard: only exchange if both accessToken and stored discord_token exist
     const storage = await browser.storage.local.get("discord_token");
     const storedToken = storage.discord_token;
-    if (!accessToken || !storedToken || typeof storedToken !== "string") {
+    if (!accessToken || accessToken !== storedToken) {
         return;
     }
 
     try {
         const response = await apiClient.authDiscord({ accessToken });
+        const current = await browser.storage.local.get("discord_token");
+        if (current.discord_token !== accessToken) return;
         await backendJwt.setValue(response.token);
         apiClient.setToken(response.token);
         // Sync leaderboard opt-in from server

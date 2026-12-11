@@ -323,11 +323,17 @@ export function useExtensionStatus() {
     }, [refresh]);
 
     const logout = useCallback(async () => {
-        await logoutDiscord();
-        setIsAuthenticated(false);
-        setIsGatewayReady(false);
-        setCurrentAnime(null);
-        setView("home");
+        try {
+            await logoutDiscord();
+            setIsAuthenticated(false);
+            setIsGatewayReady(false);
+            setCurrentAnime(null);
+            setView("home");
+        } catch (error) {
+            setError(
+                error instanceof Error ? error.message : "Sign-out failed.",
+            );
+        }
     }, []);
 
     const toggleActivity = useCallback(
@@ -339,6 +345,11 @@ export function useExtensionStatus() {
             } catch (err) {
                 logger.error("[popup] failed to update activity flag", err);
                 setActivityEnabledState(previous);
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Setting update failed.",
+                );
             }
         },
         [activityEnabledState],
@@ -353,6 +364,11 @@ export function useExtensionStatus() {
             } catch (err) {
                 logger.error("[popup] failed to update privacy flag", err);
                 setPrivacyEnabledState(previous);
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Setting update failed.",
+                );
             }
         },
         [privacyEnabledState],
@@ -370,6 +386,11 @@ export function useExtensionStatus() {
                     err,
                 );
                 setResetActivityTimeoutState(previous);
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Setting update failed.",
+                );
             }
         },
         [resetActivityTimeoutState],
@@ -387,6 +408,11 @@ export function useExtensionStatus() {
                     err,
                 );
                 setCheckActivityIntervalState(previous);
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Setting update failed.",
+                );
             }
         },
         [checkActivityIntervalState],

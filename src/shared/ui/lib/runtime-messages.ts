@@ -1,30 +1,38 @@
 import type {
     LoginResponse,
+    RuntimeMessage,
     SimpleResponse,
     StatusResponse,
 } from "../../../shared/types";
 
+async function request<Response>(message: RuntimeMessage): Promise<Response> {
+    const response = await browser.runtime.sendMessage(message);
+    if (!response) throw new Error("AniKehai did not respond.");
+    if (response.success === false) throw new Error(response.error);
+    return response;
+}
+
 export function getStatus(): Promise<StatusResponse> {
-    return browser.runtime.sendMessage({ type: "GET_STATUS" });
+    return request({ type: "GET_STATUS" });
 }
 
 export function loginDiscord(): Promise<LoginResponse> {
-    return browser.runtime.sendMessage({ type: "LOGIN_DISCORD" });
+    return request({ type: "LOGIN_DISCORD" });
 }
 
 export function logoutDiscord(): Promise<SimpleResponse> {
-    return browser.runtime.sendMessage({ type: "LOGOUT_DISCORD" });
+    return request({ type: "LOGOUT_DISCORD" });
 }
 
 export function setActivityEnabled(enabled: boolean): Promise<SimpleResponse> {
-    return browser.runtime.sendMessage({
+    return request({
         type: "SET_ACTIVITY_ENABLED",
         enabled,
     });
 }
 
 export function setPrivacyEnabled(enabled: boolean): Promise<SimpleResponse> {
-    return browser.runtime.sendMessage({
+    return request({
         type: "SET_PRIVACY_ENABLED",
         enabled,
     });
@@ -33,7 +41,7 @@ export function setPrivacyEnabled(enabled: boolean): Promise<SimpleResponse> {
 export function setResetActivityTimeout(
     value: number,
 ): Promise<SimpleResponse> {
-    return browser.runtime.sendMessage({
+    return request({
         type: "SET_RESET_ACTIVITY_TIMEOUT",
         value,
     });
@@ -42,7 +50,7 @@ export function setResetActivityTimeout(
 export function setCheckActivityInterval(
     value: number,
 ): Promise<SimpleResponse> {
-    return browser.runtime.sendMessage({
+    return request({
         type: "SET_CHECK_ACTIVITY_INTERVAL",
         value,
     });

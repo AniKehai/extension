@@ -5,6 +5,7 @@ export {
     updateLeaderboardOptIn,
 } from "./client";
 export {
+    clearPendingWatchTime,
     flushWatchTime,
     initHeartbeat,
     onHeartbeatAlarm,
