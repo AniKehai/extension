@@ -1,7 +1,6 @@
 export {
     fetchLeaderboard,
     fetchUserStats,
-    refreshLeaderboardData,
     updateLeaderboardOptIn,
 } from "./client";
 export {

@@ -1,4 +1,6 @@
 export { getAppAssetId, getLargeImageKey } from "./assets";
+export { loginWithDiscord, processLocalhostRedirect } from "./auth";
+export { DiscordGateway } from "./gateway";
 export {
     clearCachedDiscordUser,
     fetchDiscordUser,
@@ -6,10 +8,7 @@ export {
     getBannerUrl,
     getCachedDiscordUser,
     getDisplayName,
-    loginWithDiscord,
-    processLocalhostRedirect,
-    refreshDiscordToken,
     refreshDiscordUserOnStartup,
     setCachedDiscordUser,
-} from "./auth";
-export { DiscordGateway } from "./gateway";
+} from "./profile";
+export { refreshDiscordToken } from "./tokens";

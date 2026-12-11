@@ -1,58 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
-import {
-    showEpisodeTitle,
-    showProgressBar,
-    titleAsActivityName,
-} from "@/domains/customization";
 import { fetchDiscordUser } from "@/domains/discord";
-import { fetchUserStats, updateLeaderboardOptIn } from "@/domains/leaderboard";
+import { fetchUserStats } from "@/domains/leaderboard";
 import { logger } from "@/shared/logger";
 import {
-    activityEnabled,
     backendJwt,
-    checkActivityInterval,
     currentAnimeState,
-    disabledSites,
     isGatewayReady as isGatewayReadyStorage,
-    leaderboardOptIn,
-    privacyEnabled,
-    resetActivityTimeout,
-    telemetryEnabled,
     userStats as userStatsStorage,
     watchTimeAccumulator,
 } from "@/shared/storage";
-import type {
-    AnimeState,
-    UserStatsStorageData,
-    ViewName,
-} from "../../../shared/types";
+import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
+import type { AnimeState, ViewName } from "../../../shared/types";
 import {
     getStatus,
     loginDiscord,
     logoutDiscord,
-    setActivityEnabled,
-    setCheckActivityInterval,
-    setPrivacyEnabled,
-    setResetActivityTimeout,
 } from "../lib/runtime-messages";
+import { useLeaderboardPreference } from "./useLeaderboardPreference";
+import { usePlaybackPreferences } from "./usePlaybackPreferences";
 
 export function useExtensionStatus() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isGatewayReady, setIsGatewayReady] = useState(false);
-    const [activityEnabledState, setActivityEnabledState] = useState(true);
-    const [privacyEnabledState, setPrivacyEnabledState] = useState(false);
-    const [resetActivityTimeoutState, setResetActivityTimeoutState] =
-        useState(10);
-    const [checkActivityIntervalState, setCheckActivityIntervalState] =
-        useState(5);
-    const [showEpisodeTitleState, setShowEpisodeTitleState] = useState(true);
-    const [showProgressBarState, setShowProgressBarState] = useState(true);
-    const [titleAsActivityNameState, setTitleAsActivityNameState] =
-        useState(true);
-    const [disabledSitesState, setDisabledSitesState] = useState<string[]>([]);
-    const [leaderboardOptInState, setLeaderboardOptInState] = useState(false);
-    const [telemetryEnabledState, setTelemetryEnabledState] = useState(true);
+
     const [userStats, setUserStats] = useState<UserStatsStorageData | null>(
         null,
     );
@@ -61,6 +32,8 @@ export function useExtensionStatus() {
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const preferences = usePlaybackPreferences(setError);
+    const membership = useLeaderboardPreference(isAuthenticated, setError);
     const [view, setView] = useState<ViewName>("home");
 
     const unwatchRefs = useRef<Array<() => void>>([]);
@@ -102,113 +75,26 @@ export function useExtensionStatus() {
         // Read initial values from storage and bootstrap auth status
         (async () => {
             try {
-                const [
-                    activityEnabledValue,
-                    privacyEnabledValue,
-                    resetActivityTimeoutValue,
-                    checkActivityIntervalValue,
-                    showEpisodeTitleValue,
-                    showProgressBarValue,
-                    titleAsActivityNameValue,
-                    disabledSitesValue,
-                    leaderboardOptInValue,
-                    telemetryEnabledValue,
-                    isGatewayReadyValue,
-                    userStatsValue,
-                ] = await Promise.all([
-                    activityEnabled.getValue(),
-                    privacyEnabled.getValue(),
-                    resetActivityTimeout.getValue(),
-                    checkActivityInterval.getValue(),
-                    showEpisodeTitle.getValue(),
-                    showProgressBar.getValue(),
-                    titleAsActivityName.getValue(),
-                    disabledSites.getValue(),
-                    leaderboardOptIn.getValue(),
-                    telemetryEnabled.getValue(),
-                    isGatewayReadyStorage.getValue(),
-                    userStatsStorage.getValue(),
-                ]);
+                const [isGatewayReadyValue, userStatsValue] = await Promise.all(
+                    [
+                        isGatewayReadyStorage.getValue(),
+                        userStatsStorage.getValue(),
+                    ],
+                );
 
                 if (!mounted) return;
 
-                setActivityEnabledState(activityEnabledValue);
-                setPrivacyEnabledState(privacyEnabledValue);
-                setResetActivityTimeoutState(resetActivityTimeoutValue);
-                setCheckActivityIntervalState(checkActivityIntervalValue);
-                setShowEpisodeTitleState(showEpisodeTitleValue);
-                setShowProgressBarState(showProgressBarValue);
-                setTitleAsActivityNameState(titleAsActivityNameValue);
-                setDisabledSitesState(disabledSitesValue ?? []);
-                setLeaderboardOptInState(leaderboardOptInValue);
-                setTelemetryEnabledState(telemetryEnabledValue);
                 setIsGatewayReady(isGatewayReadyValue);
                 setUserStats(userStatsValue);
 
                 // Bootstrap auth status by calling refresh() before clearing isBootstrapping
-                await refresh(true);
+                await refresh();
                 if (mounted) setIsBootstrapping(false);
             } catch (err) {
                 logger.error("[popup] failed to read initial storage", err);
                 if (mounted) setIsBootstrapping(false);
             }
         })();
-
-        const unwatchActivity = activityEnabled.watch((value) => {
-            setActivityEnabledState(value);
-        });
-        unwatchRefs.current.push(unwatchActivity);
-
-        const unwatchPrivacy = privacyEnabled.watch((value) => {
-            setPrivacyEnabledState(value);
-        });
-        unwatchRefs.current.push(unwatchPrivacy);
-
-        const unwatchResetTimeout = resetActivityTimeout.watch((value) => {
-            setResetActivityTimeoutState(value);
-        });
-        unwatchRefs.current.push(unwatchResetTimeout);
-
-        const unwatchCheckInterval = checkActivityInterval.watch((value) => {
-            setCheckActivityIntervalState(value);
-        });
-        unwatchRefs.current.push(unwatchCheckInterval);
-
-        const unwatchShowEpisodeTitle = showEpisodeTitle.watch((value) => {
-            setShowEpisodeTitleState(value);
-        });
-        unwatchRefs.current.push(unwatchShowEpisodeTitle);
-
-        const unwatchShowProgressBar = showProgressBar.watch((value) => {
-            setShowProgressBarState(value);
-        });
-        unwatchRefs.current.push(unwatchShowProgressBar);
-
-        const unwatchTitleAsActivityName = titleAsActivityName.watch(
-            (value) => {
-                setTitleAsActivityNameState(value);
-            },
-        );
-        unwatchRefs.current.push(unwatchTitleAsActivityName);
-
-        const unwatchDisabledSites = disabledSites.watch((value) => {
-            setDisabledSitesState(value ?? []);
-        });
-        unwatchRefs.current.push(unwatchDisabledSites);
-
-        const unwatchLeaderboardOptIn = leaderboardOptIn.watch(
-            (value: boolean) => {
-                setLeaderboardOptInState(value);
-            },
-        );
-        unwatchRefs.current.push(unwatchLeaderboardOptIn);
-
-        const unwatchTelemetryEnabled = telemetryEnabled.watch(
-            (value: boolean) => {
-                setTelemetryEnabledState(value);
-            },
-        );
-        unwatchRefs.current.push(unwatchTelemetryEnabled);
 
         const unwatchUserStats = userStatsStorage.watch(
             (value: UserStatsStorageData | null) => {
@@ -336,223 +222,6 @@ export function useExtensionStatus() {
         }
     }, []);
 
-    const toggleActivity = useCallback(
-        async (next: boolean) => {
-            const previous = activityEnabledState;
-            setActivityEnabledState(next);
-            try {
-                await setActivityEnabled(next);
-            } catch (err) {
-                logger.error("[popup] failed to update activity flag", err);
-                setActivityEnabledState(previous);
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Setting update failed.",
-                );
-            }
-        },
-        [activityEnabledState],
-    );
-
-    const togglePrivacy = useCallback(
-        async (next: boolean) => {
-            const previous = privacyEnabledState;
-            setPrivacyEnabledState(next);
-            try {
-                await setPrivacyEnabled(next);
-            } catch (err) {
-                logger.error("[popup] failed to update privacy flag", err);
-                setPrivacyEnabledState(previous);
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Setting update failed.",
-                );
-            }
-        },
-        [privacyEnabledState],
-    );
-
-    const updateResetActivityTimeout = useCallback(
-        async (next: number) => {
-            const previous = resetActivityTimeoutState;
-            setResetActivityTimeoutState(next);
-            try {
-                await setResetActivityTimeout(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update reset activity timeout",
-                    err,
-                );
-                setResetActivityTimeoutState(previous);
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Setting update failed.",
-                );
-            }
-        },
-        [resetActivityTimeoutState],
-    );
-
-    const updateCheckActivityInterval = useCallback(
-        async (next: number) => {
-            const previous = checkActivityIntervalState;
-            setCheckActivityIntervalState(next);
-            try {
-                await setCheckActivityInterval(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update check activity interval",
-                    err,
-                );
-                setCheckActivityIntervalState(previous);
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Setting update failed.",
-                );
-            }
-        },
-        [checkActivityIntervalState],
-    );
-
-    const toggleShowEpisodeTitle = useCallback(
-        async (next: boolean) => {
-            const previous = showEpisodeTitleState;
-            setShowEpisodeTitleState(next);
-            try {
-                await showEpisodeTitle.setValue(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update show episode title",
-                    err,
-                );
-                setShowEpisodeTitleState(previous);
-            }
-        },
-        [showEpisodeTitleState],
-    );
-
-    const toggleShowProgressBar = useCallback(
-        async (next: boolean) => {
-            const previous = showProgressBarState;
-            setShowProgressBarState(next);
-            try {
-                await showProgressBar.setValue(next);
-            } catch (err) {
-                logger.error("[popup] failed to update show progress bar", err);
-                setShowProgressBarState(previous);
-            }
-        },
-        [showProgressBarState],
-    );
-
-    const toggleTitleAsActivityName = useCallback(
-        async (next: boolean) => {
-            const previous = titleAsActivityNameState;
-            setTitleAsActivityNameState(next);
-            try {
-                await titleAsActivityName.setValue(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update title as activity name",
-                    err,
-                );
-                setTitleAsActivityNameState(previous);
-            }
-        },
-        [titleAsActivityNameState],
-    );
-
-    const toggleDisabledSite = useCallback(
-        async (siteKey: string) => {
-            const newDisabled = disabledSitesState.includes(siteKey)
-                ? disabledSitesState.filter((s) => s !== siteKey)
-                : [...disabledSitesState, siteKey];
-            setDisabledSitesState(newDisabled);
-            try {
-                await disabledSites.setValue(newDisabled);
-            } catch (err) {
-                logger.error("[popup] failed to update disabled sites", err);
-                setDisabledSitesState(disabledSitesState);
-            }
-        },
-        [disabledSitesState],
-    );
-
-    const leaderboardSyncIdRef = useRef(0);
-
-    const toggleLeaderboardOptIn = useCallback(
-        async (next: boolean) => {
-            const previous = leaderboardOptInState;
-            const syncId = ++leaderboardSyncIdRef.current;
-
-            // Clear any previous error
-            setError(null);
-
-            // Optimistic update: local state and storage first
-            setLeaderboardOptInState(next);
-            try {
-                await leaderboardOptIn.setValue(next);
-            } catch (err) {
-                if (syncId === leaderboardSyncIdRef.current) {
-                    setLeaderboardOptInState(previous);
-                }
-                logger.error(
-                    "[popup] failed to update leaderboard opt-in (local)",
-                    err,
-                );
-                return;
-            }
-
-            // Then call API if authenticated
-            if (isAuthenticated) {
-                try {
-                    const updated = await updateLeaderboardOptIn(next);
-                    if (syncId === leaderboardSyncIdRef.current) {
-                        // Reconcile with server response
-                        setLeaderboardOptInState(updated.leaderboardOptIn);
-                    }
-                } catch (err) {
-                    // Rollback on API failure
-                    if (syncId === leaderboardSyncIdRef.current) {
-                        setLeaderboardOptInState(previous);
-                        await leaderboardOptIn.setValue(previous);
-                    }
-                    logger.error(
-                        "[popup] failed to update leaderboard opt-in (API)",
-                        err,
-                    );
-                    // Surface error to UI
-                    if (syncId === leaderboardSyncIdRef.current) {
-                        setError(
-                            err instanceof Error
-                                ? err.message
-                                : "Failed to update leaderboard preference",
-                        );
-                    }
-                }
-            }
-        },
-        [leaderboardOptInState, isAuthenticated],
-    );
-
-    const toggleTelemetryEnabled = useCallback(
-        async (next: boolean) => {
-            const previous = telemetryEnabledState;
-            setTelemetryEnabledState(next);
-            try {
-                await telemetryEnabled.setValue(next);
-            } catch (err) {
-                logger.error("[popup] failed to update telemetry enabled", err);
-                setTelemetryEnabledState(previous);
-            }
-        },
-        [telemetryEnabledState],
-    );
-
     const refreshUserStats = useCallback(async () => {
         if (isAuthenticated) {
             await fetchUserStats();
@@ -560,18 +229,10 @@ export function useExtensionStatus() {
     }, [isAuthenticated]);
 
     return {
+        ...preferences,
+        ...membership,
         isAuthenticated,
         isGatewayReady,
-        activityEnabled: activityEnabledState,
-        privacyEnabled: privacyEnabledState,
-        resetActivityTimeout: resetActivityTimeoutState,
-        checkActivityInterval: checkActivityIntervalState,
-        showEpisodeTitle: showEpisodeTitleState,
-        showProgressBar: showProgressBarState,
-        titleAsActivityName: titleAsActivityNameState,
-        disabledSites: disabledSitesState,
-        leaderboardOptIn: leaderboardOptInState,
-        telemetryEnabled: telemetryEnabledState,
         userStats,
         currentAnime,
         pendingWatchTimeSeconds,
@@ -582,16 +243,6 @@ export function useExtensionStatus() {
         setView,
         login,
         logout,
-        toggleActivity,
-        togglePrivacy,
-        updateResetActivityTimeout,
-        updateCheckActivityInterval,
-        toggleShowEpisodeTitle,
-        toggleShowProgressBar,
-        toggleTitleAsActivityName,
-        toggleDisabledSite,
-        toggleLeaderboardOptIn,
-        toggleTelemetryEnabled,
         refreshUserStats,
         refresh,
         setError,

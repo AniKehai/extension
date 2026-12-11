@@ -26,6 +26,18 @@ Use `dev:firefox` or `dev:edge` for the others. If no browser opens, load `.outp
 
 Saving a file reloads the extension.
 
+## Source layout
+
+| When changing                                      | Start here                                                                                                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which pages and embedded players are supported     | `src/domains/scraper/sites/` for individual strategies and `pollPage.ts` for frame selection and messages                                                                         |
+| Pause, resume, tab changes or timeouts             | `src/entrypoints/background/playbackEvents.ts` handles player events and `state.ts` coordinates the active session                                                                |
+| Discord sign-in, reconnects or presence formatting | `src/domains/discord/` contains OAuth, token refresh, user profiles, gateway connections and activity formatting                                                                  |
+| Watch time, rankings or analytics                  | `src/domains/leaderboard/` owns accounting and rankings. `src/domains/telemetry/` owns diagnostic events and pings                                                                |
+| API endpoints and request handling                 | `src/shared/api/client.ts` defines endpoint methods. `transport.ts` handles authentication headers, simultaneous reads, errors and timeouts                                       |
+| Popup settings and defaults                        | `src/shared/storage/preferences.ts` defines storage keys. `src/shared/ui/hooks/` connects values to the UI. Each settings section lives under `src/entrypoints/popup/components/` |
+| Welcome and changelog pages                        | Each page lives under `src/entrypoints/` with its own components                                                                                                                  |
+
 ## Try it
 
 1. Click the extension icon, then **Link with Discord**.

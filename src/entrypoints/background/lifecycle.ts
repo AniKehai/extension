@@ -1,7 +1,7 @@
 import { fireInstallTelemetry, fireUpdateTelemetry } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
 import { contentScriptsInjected } from "@/shared/storage";
-import { reinjectContentScripts } from "./state";
+import { reinjectContentScripts } from "./injection";
 
 let lastSeenVersion: string | null = null;
 let ensureContentScriptsPromise: Promise<void> | null = null;

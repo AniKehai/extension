@@ -1,4 +1,4 @@
-import { exchangeForBackendToken } from "@/domains/discord/auth";
+import { exchangeForBackendToken } from "@/domains/discord/tokens";
 import { hasActiveSession } from "@/domains/playback";
 import { ApiError, apiClient } from "@/shared/api";
 import { logger } from "@/shared/logger";

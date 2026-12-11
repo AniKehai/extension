@@ -2,7 +2,7 @@ import { storage } from "wxt/utils/storage";
 import type {
     LeaderboardEntry,
     LeaderboardPeriod,
-    UserPeriodStat,
+    UserStatsResponse,
 } from "@/shared/api";
 
 export interface LeaderboardStorageData {
@@ -18,22 +18,7 @@ export const leaderboard = storage.defineItem<LeaderboardStorageData | null>(
     },
 );
 
-export interface UserStatsStorageData {
-    isGuildMember: boolean;
-    leaderboardOptIn: boolean;
-    inviteUrl: string | null;
-    stats: {
-        daily: UserPeriodStat;
-        weekly: UserPeriodStat;
-        monthly: UserPeriodStat;
-        allTime: UserPeriodStat;
-    } | null;
-    user: {
-        discordId: string;
-        username: string;
-        globalName: string | null;
-        avatarUrl: string | null;
-    };
+export interface UserStatsStorageData extends UserStatsResponse {
     fetchedAt: number;
 }
 

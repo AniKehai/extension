@@ -15,8 +15,9 @@ import {
     setupLifecycleListeners,
 } from "./lifecycle";
 import { setupTabListeners } from "./listeners";
-import { setupExternalMessageListener, setupMessageListener } from "./messages";
+import { setupMessageListener } from "./messages";
 import { gateway, initGateway, setupCustomizationWatchers } from "./state";
+import { setupExternalMessageListener } from "./websiteStatus";
 
 export default defineBackground(() => {
     // Set logger entrypoint

@@ -10,7 +10,6 @@ export {
 export {
     buildErrorAggregate,
     buildInstallEvent,
-    buildSessionPingEvent,
     buildSiteUsageEvent,
     buildUpdateEvent,
     type ErrorAggregate,

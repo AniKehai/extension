@@ -65,7 +65,7 @@ export type RuntimeMessage =
     | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
     | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
     | { type: "SET_CHECK_ACTIVITY_INTERVAL"; value: number }
-    | { type: "STOPPED" }
+    | { type: "STOPPED"; siteKey?: string }
     | { type: "FETCH_ANILIST"; anilistId: number }
     | { type: "FETCH_ANILIST_BY_TITLE"; title: string }
     | { type: "FETCH_DISCORD_USER" }
@@ -116,29 +116,4 @@ export interface DiscordUser {
     locale?: string;
     mfa_enabled?: boolean;
     premium_type?: number;
-}
-
-export interface UserPeriodStat {
-    periodKey: string;
-    watchSeconds: number;
-    rank: number | null;
-}
-
-export interface UserStatsStorageData {
-    isGuildMember: boolean;
-    leaderboardOptIn: boolean;
-    inviteUrl: string | null;
-    stats: {
-        daily: UserPeriodStat;
-        weekly: UserPeriodStat;
-        monthly: UserPeriodStat;
-        allTime: UserPeriodStat;
-    } | null;
-    user: {
-        discordId: string;
-        username: string;
-        globalName: string | null;
-        avatarUrl: string | null;
-    };
-    fetchedAt: number;
 }

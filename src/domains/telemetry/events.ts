@@ -61,21 +61,6 @@ export async function buildUpdateEvent(): Promise<TelemetryEvent> {
 }
 
 /**
- * Build session ping event (fired periodically)
- */
-export async function buildSessionPingEvent(
-    siteKey?: string,
-): Promise<TelemetryEvent> {
-    return {
-        type: "session_ping",
-        site_key: siteKey,
-        utc_hour: getUtcHour(),
-        browser: getBrowser(),
-        ext_version: getExtensionVersion(),
-    };
-}
-
-/**
  * Build site usage event (fired when user visits a supported site)
  */
 export async function buildSiteUsageEvent(

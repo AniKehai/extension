@@ -1,5 +1,5 @@
 import { User } from "lucide-react";
-import { getAvatarUrl, getDisplayName } from "@/domains/discord/auth";
+import { getAvatarUrl, getDisplayName } from "@/domains/discord/profile";
 import type { DiscordUser } from "@/shared/types";
 
 interface AvatarProps {

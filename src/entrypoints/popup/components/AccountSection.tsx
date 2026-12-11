@@ -1,0 +1,208 @@
+import { AlertCircle, ExternalLink, Link, LogOut, Trophy } from "lucide-react";
+import { motion } from "motion/react";
+import { DISCORD_SERVER_URL } from "@/shared/constants";
+import { AlertBanner } from "@/shared/ui/components/AlertBanner";
+import { Avatar } from "@/shared/ui/components/Avatar";
+import { Panel } from "@/shared/ui/components/Panel";
+import { SettingRow } from "@/shared/ui/components/SettingRow";
+import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
+import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
+import { getExtensionVersion } from "@/shared/version";
+import type { SectionProps } from "./SettingsGroup";
+import { Group } from "./SettingsGroup";
+
+function formatWatchTime(seconds: number): string {
+    const totalMinutes = Math.floor(Math.max(0, seconds) / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+function StatRow({ label, value }: { label: string; value: string }) {
+    return (
+        <div className="flex items-center justify-between text-sm">
+            <span className="text-on-surface-variant">{label}</span>
+            <span className="font-mono font-semibold text-on-surface">
+                {value}
+            </span>
+        </div>
+    );
+}
+
+export function AccountSection({ status }: SectionProps) {
+    const { displayName, user } = useDiscordUser();
+    const username = user?.username ?? "";
+    const version = getExtensionVersion();
+    const userStats = status.userStats;
+
+    return (
+        <>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-outline-variant bg-surface-container px-3 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                    <Avatar user={user} size="md" />
+                    <div className="min-w-0">
+                        <p className="truncate font-sans font-semibold text-[13px] leading-4.5 text-on-surface">
+                            {displayName}
+                        </p>
+                        <p className="truncate font-sans text-[12px] leading-4 text-on-surface-variant">
+                            @{username}
+                        </p>
+                    </div>
+                </div>
+                <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={status.logout}
+                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-error/30 bg-error/10 px-3 py-1.5 font-sans font-semibold text-[11px] text-error transition-colors hover:bg-error/20"
+                >
+                    <LogOut size={12} />
+                    Log out
+                </motion.button>
+            </div>
+
+            {status.error && (
+                <AlertBanner
+                    variant="error"
+                    title="Error"
+                    description={status.error}
+                    onDismiss={() => status.setError?.(null)}
+                />
+            )}
+
+            {userStats && !userStats.isGuildMember && (
+                <AlertBanner
+                    variant="info"
+                    title="Discord Server Membership Required"
+                    description={
+                        <>
+                            <p className="text-body">
+                                To view your watch-time stats and participate in
+                                the leaderboard, you must be a member of the
+                                AniKehai Discord server.
+                            </p>
+                            <a
+                                href={userStats.inviteUrl ?? DISCORD_SERVER_URL}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-2 inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+                            >
+                                <AlertCircle size={14} />
+                                Join Discord Server
+                            </a>
+                        </>
+                    }
+                />
+            )}
+
+            {userStats?.stats && (
+                <Group title="Your Stats">
+                    <Panel variant="default" className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                            <Trophy size={15} className="text-amber" />
+                            <span>Leaderboard Rank</span>
+                        </div>
+                        <StatRow
+                            label="Daily Rank"
+                            value={
+                                userStats.stats.daily.rank
+                                    ? `#${userStats.stats.daily.rank}`
+                                    : "—"
+                            }
+                        />
+                        <StatRow
+                            label="Weekly Rank"
+                            value={
+                                userStats.stats.weekly.rank
+                                    ? `#${userStats.stats.weekly.rank}`
+                                    : "—"
+                            }
+                        />
+                        <StatRow
+                            label="Monthly Rank"
+                            value={
+                                userStats.stats.monthly.rank
+                                    ? `#${userStats.stats.monthly.rank}`
+                                    : "—"
+                            }
+                        />
+                        <StatRow
+                            label="All Time Rank"
+                            value={
+                                userStats.stats.allTime.rank
+                                    ? `#${userStats.stats.allTime.rank}`
+                                    : "—"
+                            }
+                        />
+                        <div className="border-t border-outline-variant pt-2" />
+                        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                            <span>Watch Time</span>
+                        </div>
+                        <StatRow
+                            label="Today"
+                            value={formatWatchTime(
+                                userStats.stats.daily.watchSeconds,
+                            )}
+                        />
+                        <StatRow
+                            label="This Week"
+                            value={formatWatchTime(
+                                userStats.stats.weekly.watchSeconds,
+                            )}
+                        />
+                        <StatRow
+                            label="This Month"
+                            value={formatWatchTime(
+                                userStats.stats.monthly.watchSeconds,
+                            )}
+                        />
+                        <StatRow
+                            label="All Time"
+                            value={formatWatchTime(
+                                userStats.stats.allTime.watchSeconds,
+                            )}
+                        />
+                    </Panel>
+                </Group>
+            )}
+
+            <Group title="Leaderboard">
+                <ToggleSwitch
+                    checked={status.leaderboardOptIn}
+                    onChange={status.toggleLeaderboardOptIn}
+                    label="Weekly Leaderboard"
+                    description="Share anonymized watch time (needs Discord server membership)"
+                />
+            </Group>
+
+            <Group title="Diagnostics">
+                <ToggleSwitch
+                    checked={status.telemetryEnabled}
+                    onChange={status.toggleTelemetryEnabled}
+                    label="Usage & Crash Diagnostics"
+                    description="Anonymous stats and errors. No personal data, Discord info or URLs"
+                />
+            </Group>
+
+            <a
+                href={DISCORD_SERVER_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container px-3 py-2 font-sans font-semibold text-[13px] text-on-surface transition-colors hover:border-primary/40"
+            >
+                <span className="flex items-center gap-3">
+                    <Link size={15} className="text-discord" />
+                    Join Our Discord Server
+                </span>
+                <ExternalLink size={13} className="text-on-surface-variant" />
+            </a>
+
+            <Group title="About">
+                <SettingRow label="AniKehai" description="Version">
+                    <span className="rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5 font-mono text-[11px] text-on-surface-variant">
+                        {version ? `v${version}` : "—"}
+                    </span>
+                </SettingRow>
+            </Group>
+        </>
+    );
+}
