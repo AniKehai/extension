@@ -1,10 +1,9 @@
 import { ChartNoAxesColumn, Clock, type LucideIcon } from "lucide-react";
-import type { UserStatsResponse } from "@/shared/api";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
 
 interface WatchTimeSummaryProps {
-    userStats: UserStatsResponse | null;
-    pendingWatchTimeSeconds: number;
+    todaySeconds: number;
+    weekSeconds: number;
 }
 
 function formatWatchTime(seconds?: number): string {
@@ -50,14 +49,9 @@ function StatCard({
 }
 
 export function WatchTimeSummary({
-    userStats,
-    pendingWatchTimeSeconds,
+    todaySeconds,
+    weekSeconds,
 }: WatchTimeSummaryProps) {
-    const todaySeconds =
-        (userStats?.stats?.daily?.watchSeconds ?? 0) + pendingWatchTimeSeconds;
-    const weekSeconds =
-        (userStats?.stats?.weekly?.watchSeconds ?? 0) + pendingWatchTimeSeconds;
-
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">
             <SectionLabel>Watchtime</SectionLabel>

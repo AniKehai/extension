@@ -1,6 +1,9 @@
 import { storage } from "wxt/utils/storage";
+import type { ConfirmedWatchTime } from "@/domains/leaderboard/watchTotals";
 
 export interface WatchTimeAccumulatorData {
+    confirmed?: ConfirmedWatchTime;
+    retryAfter?: number;
     pendingMs: number;
     siteKey: string | null;
     lastVideoMs: number | null;

@@ -1,6 +1,6 @@
 import { exchangeForBackendToken } from "@/domains/discord/tokens";
 import { hasActiveSession } from "@/domains/playback";
-import { ApiError, apiClient } from "@/shared/api";
+import { ApiError, apiClient, type WatchTimeSyncResponse } from "@/shared/api";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
@@ -8,9 +8,11 @@ import {
     disabledSites,
     leaderboardOptIn,
     privacyEnabled,
+    userStats,
     type WatchTimeAccumulatorData,
     watchTimeAccumulator,
 } from "@/shared/storage";
+import { acknowledgeTime } from "./watchTotals";
 
 const ALARM_NAME = "leaderboard_heartbeat";
 const MIN_BATCH_SECONDS = 10;
@@ -29,7 +31,6 @@ type Tick = {
 };
 
 let queue = Promise.resolve();
-let retryAfter = 0;
 
 function enqueue(operation: () => Promise<void>): Promise<void> {
     queue = queue.then(operation).catch((error: unknown) => {
@@ -138,11 +139,9 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
             batches,
         );
 
-        if (!acc.wasPaused && tick.isPaused) {
-            await flushPending("paused");
-        } else if (batches.some((batch) => batch.pendingMs >= EAGER_FLUSH_MS)) {
+        if (batches.some((batch) => batch.pendingMs >= EAGER_FLUSH_MS)) {
             // Use the scheduled retry when a request has already failed.
-            if (now >= retryAfter) {
+            if (now >= (acc.retryAfter ?? 0)) {
                 await flushPending("threshold");
             }
         }
@@ -159,11 +158,12 @@ async function flushPending(
     const batch = batches.find((entry) => entry.pendingMs >= minimum * 1000);
     if (
         !batch ||
-        Date.now() < retryAfter ||
+        Date.now() < (acc.retryAfter ?? 0) ||
         !(await leaderboardOptIn.getValue())
     )
         return;
 
+    if (globalThis.navigator?.onLine === false) return;
     const token = await backendJwt.getValue();
     if (!token) return;
 
@@ -187,8 +187,10 @@ async function flushPending(
         return apiClient.syncWatchTime({ deltaSeconds, site: batch.siteKey });
     };
 
+    const cached = await userStats.getValue();
+    let result: WatchTimeSyncResponse;
     try {
-        const result = await send(token).catch(async (error: unknown) => {
+        result = await send(token).catch(async (error: unknown) => {
             if (!(error instanceof ApiError && error.isAuthError()))
                 throw error;
             const { discord_token } =
@@ -205,21 +207,40 @@ async function flushPending(
             }
             return send(refreshed);
         });
-
-        if (result.accepted) {
-            // The server can cap accepted time. Retrying an accepted batch
-            // would apply the same watch interval more than once.
-            batch.pendingMs -= deltaSeconds * 1000;
-            await save(
-                { ...acc, lastSyncAt: Date.now() },
-                batches.filter((entry) => entry.pendingMs > 0),
-            );
-        } else if (result.reason === "opted_out") {
-            await save(resetBaseline(acc), []);
-        }
     } catch (error) {
-        retryAfter = Date.now() + 60_000;
+        await watchTimeAccumulator.setValue({
+            ...acc,
+            retryAfter: Date.now() + 60_000,
+        });
+        if (error instanceof ApiError && error.isNetworkError()) {
+            logger.warn(
+                "[watch-time] Network unavailable during sync. Pending time kept for retry.",
+            );
+            return;
+        }
         logger.warn(`[watch-time] Sync failed (${reason})`, error);
+        return;
+    }
+    if (result.accepted) {
+        // The server can cap accepted time. Retrying an accepted batch
+        // would apply the same watch interval more than once.
+        batch.pendingMs -= deltaSeconds * 1000;
+        await save(
+            {
+                ...acc,
+                retryAfter: 0,
+                lastSyncAt: Date.now(),
+                confirmed: acknowledgeTime(
+                    cached,
+                    acc.confirmed,
+                    result.addedSeconds,
+                    Date.now(),
+                ),
+            },
+            batches.filter((entry) => entry.pendingMs > 0),
+        );
+    } else if (result.reason === "opted_out") {
+        await save(resetBaseline(acc), []);
     }
 }
 

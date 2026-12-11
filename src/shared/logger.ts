@@ -128,15 +128,8 @@ function createDefaultLogFn(level: "debug" | "info" | "warning" | "error") {
 
         // Evaluate lazy functions once
         const evaluatedArgs = evaluateArgs(args);
-        const message = evaluatedArgs.join(" ");
-        const _sanitizedData =
-            evaluatedArgs.length > 0
-                ? sanitizeLogData(evaluatedArgs)
-                : undefined;
-
-        // Print to console (with evaluated args)
         const prefix = `[${level.toUpperCase()}] [${currentEntrypoint}]`;
-        const consoleArgs = [prefix, message, ...evaluatedArgs];
+        const consoleArgs = [prefix, ...evaluatedArgs];
         if (level === "error") {
             console.error(...consoleArgs);
         } else if (level === "warning") {

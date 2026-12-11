@@ -44,10 +44,8 @@ export function AppShell({ status }: AppShellProps) {
                             )}
                             <PrivacyControls status={status} />
                             <WatchTimeSummary
-                                userStats={status.userStats}
-                                pendingWatchTimeSeconds={
-                                    status.pendingWatchTimeSeconds
-                                }
+                                todaySeconds={status.watchSeconds("daily")}
+                                weekSeconds={status.watchSeconds("weekly")}
                             />
                         </motion.div>
                     ) : (

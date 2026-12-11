@@ -140,25 +140,25 @@ export function AccountSection({ status }: SectionProps) {
                         <StatRow
                             label="Today"
                             value={formatWatchTime(
-                                userStats.stats.daily.watchSeconds,
+                                status.watchSeconds("daily"),
                             )}
                         />
                         <StatRow
                             label="This Week"
                             value={formatWatchTime(
-                                userStats.stats.weekly.watchSeconds,
+                                status.watchSeconds("weekly"),
                             )}
                         />
                         <StatRow
                             label="This Month"
                             value={formatWatchTime(
-                                userStats.stats.monthly.watchSeconds,
+                                status.watchSeconds("monthly"),
                             )}
                         />
                         <StatRow
                             label="All Time"
                             value={formatWatchTime(
-                                userStats.stats.allTime.watchSeconds,
+                                status.watchSeconds("allTime"),
                             )}
                         />
                     </Panel>

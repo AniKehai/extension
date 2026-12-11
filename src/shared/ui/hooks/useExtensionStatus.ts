@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { fetchDiscordUser } from "@/domains/discord";
 import { fetchUserStats } from "@/domains/leaderboard";
+import {
+    confirmedSeconds,
+    type WatchPeriod,
+} from "@/domains/leaderboard/watchTotals";
 import { logger } from "@/shared/logger";
+import type { WatchTimeAccumulatorData } from "@/shared/storage";
 import {
     backendJwt,
     currentAnimeState,
@@ -28,7 +33,8 @@ export function useExtensionStatus() {
         null,
     );
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
-    const [pendingWatchTimeSeconds, setPendingWatchTimeSeconds] = useState(0);
+    const [accumulator, setAccumulator] =
+        useState<WatchTimeAccumulatorData | null>(null);
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -51,14 +57,14 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-                // Fetch fresh user stats when authenticated, but throttle to once per 60s
+                // Fetch fresh user stats when authenticated, but reuse the cached stats for five minutes
                 if (forceStatsFetch) {
                     void fetchUserStats();
                 } else {
                     const cached = await userStatsStorage.getValue();
                     if (
                         !cached ||
-                        Date.now() - (cached.fetchedAt ?? 0) >= 60_000
+                        Date.now() - (cached.fetchedAt ?? 0) >= 5 * 60_000
                     ) {
                         void fetchUserStats();
                     }
@@ -104,13 +110,11 @@ export function useExtensionStatus() {
         unwatchRefs.current.push(unwatchUserStats);
 
         // Watch watchtime accumulator for live pending watchtime display
+        let receivedAccumulator = false;
         const unwatchWatchTimeAccumulator = watchTimeAccumulator.watch(
             (value) => {
-                if (value) {
-                    setPendingWatchTimeSeconds(
-                        Math.floor(value.pendingMs / 1000),
-                    );
-                }
+                receivedAccumulator = true;
+                setAccumulator(value);
             },
         );
         unwatchRefs.current.push(unwatchWatchTimeAccumulator);
@@ -118,7 +122,7 @@ export function useExtensionStatus() {
         // Watch backend JWT - fetch user stats when JWT becomes available
         const unwatchBackendJwt = backendJwt.watch((jwt: string | null) => {
             if (jwt) {
-                void fetchUserStats();
+                void refresh();
             }
         });
         unwatchRefs.current.push(unwatchBackendJwt);
@@ -142,9 +146,7 @@ export function useExtensionStatus() {
 
         // Read initial watchtime accumulator
         watchTimeAccumulator.getValue().then((value) => {
-            if (value) {
-                setPendingWatchTimeSeconds(Math.floor(value.pendingMs / 1000));
-            }
+            if (mounted && !receivedAccumulator) setAccumulator(value);
         });
 
         // Reactive storage listener for discord_token and auth_error changes
@@ -228,6 +230,10 @@ export function useExtensionStatus() {
         }
     }, [isAuthenticated]);
 
+    const now = Date.now();
+    const watchSeconds = (period: WatchPeriod) =>
+        confirmedSeconds(period, userStats, accumulator?.confirmed, now) +
+        Math.floor((accumulator?.pendingMs ?? 0) / 1000);
     return {
         ...preferences,
         ...membership,
@@ -235,7 +241,7 @@ export function useExtensionStatus() {
         isGatewayReady,
         userStats,
         currentAnime,
-        pendingWatchTimeSeconds,
+        watchSeconds,
         isBootstrapping,
         isAuthLoading,
         error,
