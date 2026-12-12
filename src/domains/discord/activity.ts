@@ -8,6 +8,7 @@ import {
     sanitizeString,
 } from "@/shared/sanitize";
 import type { PlaybackState } from "@/shared/types";
+import { version } from "../../../package.json";
 import { getAppAssetId, getLargeImageKey } from "./assets";
 
 export type ActivityPayload = PlaybackState & {
@@ -20,6 +21,7 @@ export type ActivityPayload = PlaybackState & {
     isPaused: boolean;
     showProgress?: boolean;
     activityName?: string;
+    siteName?: string;
 };
 
 export async function buildActivity(state: ActivityPayload) {
@@ -64,6 +66,9 @@ export async function buildActivity(state: ActivityPayload) {
         episode + (episodeName ? `: ${episodeName}` : "")
     ).slice(0, MAX_STATE_LENGTH);
 
+    const site = sanitizeString(state.siteName, MAX_STATE_LENGTH);
+    const playback = state.isPaused ? "paused" : "playing";
+
     const activity: Record<string, unknown> = {
         name: activityName,
         type: 3,
@@ -73,9 +78,11 @@ export async function buildActivity(state: ActivityPayload) {
         timestamps,
         assets: {
             large_image: largeImage,
-            large_text: title,
+            large_text: `AniKehai v${version}`,
             small_image: smallImage,
-            small_text: state.isPaused ? "paused" : "playing",
+            small_text: site
+                ? `${playback} on ${site}`.slice(0, MAX_STATE_LENGTH)
+                : playback,
         },
     };
 
