@@ -40,7 +40,7 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
         return () => clearInterval(id);
     }, [anime.isPaused, anime.durationMs, anime.updatedAt]);
 
-    const now = anime.updatedAt ? Date.now() - anime.updatedAt : 0;
+    const now = anime.updatedAt ? Math.max(0, Date.now() - anime.updatedAt) : 0;
     const displayCurrentMs = anime.isPaused
         ? anime.currentMs
         : Math.min(anime.currentMs + now, anime.durationMs);

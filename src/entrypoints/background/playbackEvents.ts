@@ -39,7 +39,7 @@ export function cancelPendingInfo(tabId: number): void {
 
 export async function handleInfoUpdate(
     message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
-    sender: { tab?: { id?: number; active?: boolean } },
+    sender: { tab?: { id?: number; active?: boolean; windowId?: number } },
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleInfoUpdate] Ignoring update from tab without id");
@@ -104,6 +104,7 @@ export async function handleInfoUpdate(
 
     if (sameEpisode) {
         if (
+            rawStateBefore.windowId === sender.tab.windowId &&
             rawStateBefore.pageUrl === pageUrl &&
             rawStateBefore.anilistId === metadata.anilistId &&
             rawStateBefore.coverUrl === (metadata.coverUrl ?? null) &&
@@ -133,6 +134,7 @@ export async function handleInfoUpdate(
         coverUrl: metadata.coverUrl ?? null,
         siteKey,
         tabId: senderTabId,
+        windowId: sender.tab.windowId,
         pageUrl,
     });
 
@@ -153,21 +155,32 @@ export async function handleInfoUpdate(
 
 export async function handleTimeUpdate(
     message: Extract<RuntimeMessage, { type: "TIME_UPDATE" }>,
-    sender: { tab?: { id?: number; active?: boolean } },
+    sender: { tab?: { id?: number; active?: boolean; windowId?: number } },
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleTimeUpdate] Ignoring update from tab without id");
         return;
     }
 
-    const activityEnabledValue = await activityEnabled.getValue();
-    if (!activityEnabledValue) return;
+    const { currentMs, durationMs, isPaused } = message.progress;
+    if (
+        typeof isPaused !== "boolean" ||
+        currentMs == null ||
+        durationMs == null ||
+        !Number.isSafeInteger(currentMs) ||
+        !Number.isSafeInteger(durationMs) ||
+        currentMs < 0 ||
+        durationMs < 0 ||
+        (durationMs > 0 && currentMs > durationMs)
+    )
+        return;
 
-    const { progress } = message;
     const senderTabId = sender.tab.id;
-    const disabled = await disabledSites.getValue();
-
-    if (authState.isLoggingOut) return;
+    const [enabled, disabled] = await Promise.all([
+        activityEnabled.getValue(),
+        disabledSites.getValue(),
+    ]);
+    if (!enabled || authState.isLoggingOut) return;
     const activeSession = getRawState();
     const suspended =
         timedOutSession?.tabId === senderTabId ? timedOutSession : null;
@@ -176,12 +189,10 @@ export async function handleTimeUpdate(
     if (!session || (session.siteKey && disabled?.includes(session.siteKey)))
         return;
 
-    const isPaused = progress.isPaused ?? false;
     if (session === suspended) {
         // Embedded players may resolve to a different scraper on shared hosts.
         // The saved episode and tab own the session; the player only supplies progress.
-        if (sender.tab.active === false || progress.isPaused === undefined)
-            return;
+        if (sender.tab.active !== true) return;
         forgetTimedOutSession();
         updateAnimeMetadata({
             title: session.title,
@@ -191,6 +202,7 @@ export async function handleTimeUpdate(
             coverUrl: session.coverUrl,
             siteKey: session.siteKey ?? undefined,
             tabId: senderTabId,
+            windowId: sender.tab.windowId,
             pageUrl: session.pageUrl ?? undefined,
         });
         if (session.siteKey) void onSessionStart(session.siteKey);
@@ -201,15 +213,15 @@ export async function handleTimeUpdate(
     // Record playback tick for watchtime tracking - MUST be called before any early returns
     // to ensure we capture all playback time, regardless of Discord presence throttle
     void recordPlaybackTick({
-        currentMs: progress.currentMs ?? 0,
+        currentMs,
         isPaused,
         isActiveTab,
         siteKey: session.siteKey ?? "unknown",
     });
 
     updateProgressStats({
-        currentMs: progress.currentMs ?? 0,
-        durationMs: progress.durationMs ?? 0,
+        currentMs,
+        durationMs,
         isPaused,
     });
 
@@ -234,7 +246,7 @@ export async function handleTimeUpdate(
 
 export async function handleStopped(
     _message: Extract<RuntimeMessage, { type: "STOPPED" }>,
-    sender: { tab?: { id?: number; active?: boolean } },
+    sender: { tab?: { id?: number; active?: boolean; windowId?: number } },
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleStopped] Ignoring STOPPED from tab without id");

@@ -18,8 +18,9 @@ const banimeStrategy: AnimeSite = {
 
         if (episodeElement?.textContent) {
             const match =
-                episodeElement.textContent.match(/Episode\s*(\d+)/i) ||
-                episodeElement.textContent.match(/Ep\s*(\d+)/i);
+                episodeElement.textContent.match(
+                    /Episode\s*(\d+(?:\.\d+)?)/i,
+                ) || episodeElement.textContent.match(/Ep\s*(\d+(?:\.\d+)?)/i);
             if (match) {
                 episode = `Episode ${match[1]}`;
             }
@@ -30,8 +31,9 @@ const banimeStrategy: AnimeSite = {
             'button[aria-current="true"] span.truncate.text-sm.font-semibold',
         );
         if (activeSidebarItem?.textContent) {
-            const match =
-                activeSidebarItem.textContent.match(/^\d+\s*·\s*(.+)/);
+            const match = activeSidebarItem.textContent.match(
+                /^\d+(?:\.\d+)?\s*·\s*(.+)/,
+            );
             episodeName = match?.[1]
                 ? match[1].trim()
                 : activeSidebarItem.textContent.trim();
@@ -51,6 +53,9 @@ const banimeStrategy: AnimeSite = {
     },
 
     getProgressStats: () => {
+        // Prefer the media clock over sliders, which may represent volume.
+        const video = getStandardVideoStats();
+        if (video.durationMs > 0) return video;
         const timeContainer = document.querySelector(
             '.video-shell .font-mono.tabular-nums, .controls-on .font-mono.tabular-nums, [class*="video"] .font-mono.tabular-nums',
         );
@@ -90,7 +95,11 @@ const banimeStrategy: AnimeSite = {
                 seekSlider.getAttribute("aria-valuenow") || "0",
                 10,
             );
-            if (durationSec > 0) {
+            if (
+                durationSec > 0 &&
+                currentSec >= 0 &&
+                currentSec <= durationSec
+            ) {
                 const playButton = document.querySelector(
                     'button[aria-label="Play"], button[title*="Play" i]',
                 );
@@ -106,17 +115,7 @@ const banimeStrategy: AnimeSite = {
             }
         }
 
-        const videoElement = document.querySelector("video");
-        if (videoElement && Number.isFinite(videoElement.duration)) {
-            const isPaused = videoElement.paused || videoElement.ended;
-            return {
-                currentMs: Math.floor(videoElement.currentTime * 1000),
-                durationMs: Math.floor(videoElement.duration * 1000),
-                isPaused,
-            };
-        }
-
-        return getStandardVideoStats();
+        return video;
     },
 };
 

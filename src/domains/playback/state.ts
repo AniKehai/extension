@@ -11,6 +11,7 @@ interface InternalAnimeState {
     durationMs: number;
     siteKey: string | null;
     tabId: number | null;
+    windowId?: number;
     pageUrl: string | null;
     updatedAt: number;
 }
@@ -79,6 +80,7 @@ export function updateAnimeMetadata(
     metadata: Partial<AnimeMetadata> & {
         siteKey?: string;
         tabId?: number;
+        windowId?: number;
         pageUrl?: string;
     },
 ): void {
@@ -93,6 +95,7 @@ export function updateAnimeMetadata(
         currentAnimeState.coverUrl = metadata.coverUrl;
     if (metadata.siteKey !== undefined)
         currentAnimeState.siteKey = metadata.siteKey;
+    if ("windowId" in metadata) currentAnimeState.windowId = metadata.windowId;
     if (metadata.tabId !== undefined) currentAnimeState.tabId = metadata.tabId;
     if (metadata.pageUrl !== undefined)
         currentAnimeState.pageUrl = metadata.pageUrl;

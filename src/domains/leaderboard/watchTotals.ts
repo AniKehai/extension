@@ -33,15 +33,19 @@ export function confirmedSeconds(
     const start = periodStart(period, now);
     const cachedSeconds =
         cached && cached.fetchedAt >= start
-            ? (cached.stats?.[period].watchSeconds ?? 0)
+            ? (cached.stats?.[period]?.watchSeconds ?? 0)
             : 0;
     const local =
         confirmed &&
         confirmed.at >= start &&
         (!cached || confirmed.owner === cached.user.discordId)
-            ? confirmed.seconds[period]
+            ? (confirmed.seconds?.[period] ?? 0)
             : 0;
-    return Math.max(cachedSeconds, local);
+    return Math.max(
+        0,
+        Number.isFinite(cachedSeconds) ? cachedSeconds : 0,
+        Number.isFinite(local) ? local : 0,
+    );
 }
 
 export function acknowledgeTime(

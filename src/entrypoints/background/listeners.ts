@@ -1,10 +1,11 @@
 import { processLocalhostRedirect } from "@/domains/discord/auth";
-import { flushWatchTime } from "@/domains/leaderboard";
+import { onSessionEnd } from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { cancelPendingInfo } from "./playbackEvents";
 import {
+    activityTimeout,
     clearActivityTimeout,
     clearPresence,
     isTrackedTab,
@@ -28,13 +29,19 @@ export function setupTabListeners(): void {
 
     browser.tabs.onActivated.addListener(async (activeInfo) => {
         const rawState = getRawState();
+        if (
+            rawState.windowId !== undefined &&
+            activeInfo.windowId !== rawState.windowId
+        )
+            return;
         if (hasActiveSession()) {
             if (rawState.tabId !== activeInfo.tabId) {
+                if (activityTimeout !== null) return;
                 // Switched away from the tracked tab — flush watchtime and start the reset timeout
                 logger.log(
                     "[listeners] Switched away from tracked tab, flushing watchtime",
                 );
-                void flushWatchTime("tab_hidden", false);
+                void onSessionEnd("tab_hidden");
                 resetActivityTimeout();
             } else {
                 // The active tab keeps its presence even while paused.

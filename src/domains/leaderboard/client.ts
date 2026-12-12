@@ -58,11 +58,22 @@ async function authenticated<T>(operation: () => Promise<T>): Promise<T> {
     }
 }
 
+let pendingStats:
+    | {
+          owner: string;
+          revision: number;
+          request: Promise<UserStatsResponse | null>;
+      }
+    | undefined;
+
 export async function fetchUserStats(): Promise<UserStatsResponse | null> {
     const revision = preferenceRevision;
     const owner = await browser.storage.local.get("discord_token");
-    if (!owner.discord_token) return null;
-    return safeApiCall(async () => {
+    const token = owner.discord_token;
+    if (typeof token !== "string" || !token) return null;
+    if (pendingStats?.owner === token && pendingStats.revision === revision)
+        return pendingStats.request;
+    const request = safeApiCall(async () => {
         const data = await authenticated(() => apiClient.getUserStats());
         const current = await browser.storage.local.get("discord_token");
         if (current.discord_token !== owner.discord_token) return null;
@@ -71,7 +82,11 @@ export async function fetchUserStats(): Promise<UserStatsResponse | null> {
             await userStatsStorage.setValue({ ...data, fetchedAt: Date.now() });
         }
         return data;
+    }).finally(() => {
+        if (pendingStats?.request === request) pendingStats = undefined;
     });
+    pendingStats = { owner: token, revision, request };
+    return request;
 }
 
 export async function updateLeaderboardOptIn(
@@ -93,5 +108,6 @@ export async function updateLeaderboardOptIn(
         return data;
     } finally {
         preferenceWrites--;
+        preferenceRevision++;
     }
 }

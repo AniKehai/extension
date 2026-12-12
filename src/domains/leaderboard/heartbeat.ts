@@ -101,6 +101,9 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
             token &&
             tick.isActiveTab &&
             !disabled.includes(tick.siteKey);
+        // No baseline to clear and no credit to record. Pending retries use the alarm.
+        if (!eligible && acc.lastTickAt === null && acc.lastVideoMs === null)
+            return;
         const batches = getBatches(acc);
         const wallMs = now - (acc.lastTickAt ?? now);
         const videoMs = tick.currentMs - (acc.lastVideoMs ?? tick.currentMs);
@@ -259,6 +262,14 @@ export function onHeartbeatAlarm(): Promise<void> {
 }
 
 export function initHeartbeat(): Promise<void> {
+    // A brief privacy toggle may happen entirely between two player polls.
+    privacyEnabled.watch((enabled) => {
+        if (enabled)
+            void enqueue(async () => {
+                const acc = await watchTimeAccumulator.getValue();
+                await save(resetBaseline(acc), getBatches(acc));
+            });
+    });
     leaderboardOptIn.watch((enabled) => {
         if (!enabled) void clearPendingWatchTime();
     });
@@ -279,7 +290,9 @@ export function onSessionEnd(reason: string): Promise<void> {
         await save(resetBaseline(acc), getBatches(acc));
         await flushPending(
             reason,
-            reason === "timeout" ? MIN_BATCH_SECONDS : 1,
+            reason === "timeout" || reason === "tab_hidden"
+                ? MIN_BATCH_SECONDS
+                : 1,
         );
         await updateFlushAlarm();
     });

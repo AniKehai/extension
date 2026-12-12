@@ -1,19 +1,16 @@
+function parseClock(timeStr: string | null | undefined): number | null {
+    if (!timeStr) return null;
+
+    const clock = timeStr.trim().replace(/^[-−]\s*/, "");
+    if (!/^\d+(?::\d{1,2}){1,2}$/.test(clock)) return null;
+    const parts = clock.split(":").map(Number);
+    if (parts.slice(1).some((part) => part >= 60)) return null;
+    const ms = parts.reduce((total, part) => total * 60 + part, 0) * 1000;
+    return Number.isSafeInteger(ms) ? ms : null;
+}
+
 export function parseTimeText(timeStr: string | null | undefined): number {
-    if (!timeStr) return 0;
-
-    const cleanStr = timeStr.replace("-", "").trim();
-    const parts = cleanStr.split(":").map(Number);
-
-    if (parts.length === 2) {
-        const [m = 0, s = 0] = parts;
-        if (Number.isNaN(m) || Number.isNaN(s)) return 0;
-        return (m * 60 + s) * 1000;
-    } else if (parts.length === 3) {
-        const [h = 0, m = 0, s = 0] = parts;
-        if (Number.isNaN(h) || Number.isNaN(m) || Number.isNaN(s)) return 0;
-        return (h * 3600 + m * 60 + s) * 1000;
-    }
-    return 0;
+    return parseClock(timeStr) ?? 0;
 }
 
 export function getStandardVideoStats() {
@@ -61,11 +58,11 @@ export function getStandardVideoStats() {
 
     if (elapsedElement || countdownElement) {
         const currentMs = parseTimeText(elapsedElement?.textContent);
-        const remainingMs = parseTimeText(countdownElement?.textContent);
+        const remainingMs = parseClock(countdownElement?.textContent);
 
         return {
             currentMs,
-            durationMs: currentMs + remainingMs,
+            durationMs: remainingMs !== null ? currentMs + remainingMs : 0,
             isPaused: !!pausedElement,
         };
     }

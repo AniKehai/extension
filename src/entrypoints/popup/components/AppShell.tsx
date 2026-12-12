@@ -38,7 +38,10 @@ export function AppShell({ status }: AppShellProps) {
                             className="flex min-h-0 flex-1 flex-col gap-3"
                         >
                             {status.currentAnime ? (
-                                <NowPlayingCard anime={status.currentAnime} />
+                                <NowPlayingCard
+                                    key={status.currentAnime.coverUrl}
+                                    anime={status.currentAnime}
+                                />
                             ) : (
                                 <IdlePanel />
                             )}

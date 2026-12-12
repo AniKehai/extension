@@ -44,11 +44,17 @@ export function useExtensionStatus() {
 
     const unwatchRefs = useRef<Array<() => void>>([]);
 
+    const statusRevision = useRef(0);
+    const gatewayRevision = useRef(0);
     const refresh = useCallback(async (forceStatsFetch = false) => {
         try {
+            const revision = ++statusRevision.current;
+            const gatewayAtStart = gatewayRevision.current;
             const res = await getStatus();
+            if (revision !== statusRevision.current) return;
             setIsAuthenticated(res.hasToken);
-            setIsGatewayReady(res.isGatewayReady);
+            if (gatewayAtStart === gatewayRevision.current)
+                setIsGatewayReady(res.isGatewayReady);
 
             if (res.authError) {
                 setError(res.authError);
@@ -77,6 +83,9 @@ export function useExtensionStatus() {
 
     useEffect(() => {
         let mounted = true;
+        let receivedStats = false;
+        let receivedAnime = false;
+        const initialGateway = gatewayRevision.current;
 
         // Read initial values from storage and bootstrap auth status
         (async () => {
@@ -90,8 +99,9 @@ export function useExtensionStatus() {
 
                 if (!mounted) return;
 
-                setIsGatewayReady(isGatewayReadyValue);
-                setUserStats(userStatsValue);
+                if (gatewayRevision.current === initialGateway)
+                    setIsGatewayReady(isGatewayReadyValue);
+                if (!receivedStats) setUserStats(userStatsValue);
 
                 // Bootstrap auth status by calling refresh() before clearing isBootstrapping
                 await refresh();
@@ -104,6 +114,7 @@ export function useExtensionStatus() {
 
         const unwatchUserStats = userStatsStorage.watch(
             (value: UserStatsStorageData | null) => {
+                receivedStats = true;
                 setUserStats(value);
             },
         );
@@ -128,6 +139,7 @@ export function useExtensionStatus() {
         unwatchRefs.current.push(unwatchBackendJwt);
 
         const unwatchIsGatewayReady = isGatewayReadyStorage.watch((ready) => {
+            gatewayRevision.current++;
             setIsGatewayReady(ready);
             if (ready) {
                 setIsAuthLoading(false);
@@ -137,17 +149,30 @@ export function useExtensionStatus() {
 
         // Watch current anime state from background (reactive, no polling)
         const unwatchCurrentAnime = currentAnimeState.watch((anime) => {
+            receivedAnime = true;
             setCurrentAnime(anime);
         });
         unwatchRefs.current.push(unwatchCurrentAnime);
 
         // Read initial current anime state
-        currentAnimeState.getValue().then(setCurrentAnime);
+        currentAnimeState
+            .getValue()
+            .then((value) => {
+                if (mounted && !receivedAnime) setCurrentAnime(value);
+            })
+            .catch((error: unknown) =>
+                logger.warn("[popup] anime read failed", error),
+            );
 
         // Read initial watchtime accumulator
-        watchTimeAccumulator.getValue().then((value) => {
-            if (mounted && !receivedAccumulator) setAccumulator(value);
-        });
+        watchTimeAccumulator
+            .getValue()
+            .then((value) => {
+                if (mounted && !receivedAccumulator) setAccumulator(value);
+            })
+            .catch((error: unknown) =>
+                logger.warn("[popup] watch time read failed", error),
+            );
 
         // Reactive storage listener for discord_token and auth_error changes
         const onStorageChanged = (
@@ -157,6 +182,7 @@ export function useExtensionStatus() {
             if (areaName !== "local") return;
 
             if (changes.discord_token) {
+                statusRevision.current++;
                 const nextToken = changes.discord_token.newValue;
                 const hasToken =
                     typeof nextToken === "string" && nextToken.length > 0;
@@ -183,6 +209,7 @@ export function useExtensionStatus() {
 
         return () => {
             mounted = false;
+            statusRevision.current++;
             browser.storage.onChanged.removeListener(onStorageChanged);
             for (const unwatch of unwatchRefs.current) {
                 unwatch();
@@ -199,7 +226,9 @@ export function useExtensionStatus() {
             if (res?.status === "failed") {
                 setError(res?.error ?? "Login was cancelled or failed.");
                 setIsAuthLoading(false);
+                return;
             }
+            if (res.status === "pending") return;
             await refresh();
             await fetchDiscordUser();
         } catch (err) {
