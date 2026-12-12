@@ -14,9 +14,20 @@ const TOKEN_KEYS = [
 /**
  * Exchange Discord access token for backend JWT
  */
-export async function exchangeForBackendToken(
-    accessToken: string,
-): Promise<void> {
+let pendingExchange:
+    | { accessToken: string; request: Promise<void> }
+    | undefined;
+export function exchangeForBackendToken(accessToken: string): Promise<void> {
+    if (pendingExchange?.accessToken === accessToken)
+        return pendingExchange.request;
+    const request = exchange(accessToken).finally(() => {
+        if (pendingExchange?.request === request) pendingExchange = undefined;
+    });
+    pendingExchange = { accessToken, request };
+    return request;
+}
+
+async function exchange(accessToken: string): Promise<void> {
     // Guard: only exchange if both accessToken and stored discord_token exist
     const storage = await browser.storage.local.get("discord_token");
     const storedToken = storage.discord_token;
@@ -28,6 +39,9 @@ export async function exchangeForBackendToken(
         const response = await apiClient.authDiscord({ accessToken });
         const current = await browser.storage.local.get("discord_token");
         if (current.discord_token !== accessToken) return;
+        await browser.storage.local.set({
+            watch_owner: response.user.discordId,
+        });
         await backendJwt.setValue(response.token);
         apiClient.setToken(response.token);
         // Sync leaderboard opt-in from server

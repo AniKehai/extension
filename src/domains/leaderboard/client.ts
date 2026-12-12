@@ -25,12 +25,25 @@ export async function fetchLeaderboard(
     params: LeaderboardQueryParams = {},
 ): Promise<LeaderboardResponse | null> {
     return safeApiCall(async () => {
+        const cached = await leaderboardStorage.getValue();
+        if (
+            cached?.period === (params.period ?? "weekly") &&
+            !params.periodKey &&
+            cached.limit === params.limit &&
+            cached.periodKey &&
+            Date.now() - cached.fetchedAt < 300000
+        ) {
+            return { ...cached, periodKey: cached.periodKey };
+        }
         const data = await apiClient.getLeaderboard(params);
-        await leaderboardStorage.setValue({
-            period: params.period ?? "weekly",
-            entries: data.entries,
-            fetchedAt: Date.now(),
-        });
+        if (!params.periodKey)
+            await leaderboardStorage.setValue({
+                limit: params.limit,
+                periodKey: data.periodKey,
+                period: params.period ?? "weekly",
+                entries: data.entries,
+                fetchedAt: Date.now(),
+            });
         return data;
     });
 }

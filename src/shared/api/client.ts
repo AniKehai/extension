@@ -17,8 +17,6 @@ import type {
     LeaderboardQueryParams,
     LeaderboardResponse,
     PublicStatsResponse,
-    TelemetryIngestRequest,
-    TelemetryIngestResponse,
     UserPreferencesRequest,
     UserPreferencesResponse,
     UserStatsResponse,
@@ -105,15 +103,6 @@ class ApiClient extends ApiTransport {
 
     async sendAnalyticsPing(request: AnalyticsPingRequest): Promise<void> {
         await this.request<void>("/v1/analytics/ping", {
-            method: "POST",
-            body: JSON.stringify(request),
-        });
-    }
-
-    async sendTelemetryIngest(
-        request: TelemetryIngestRequest,
-    ): Promise<TelemetryIngestResponse> {
-        return this.request<TelemetryIngestResponse>("/v1/telemetry/ingest", {
             method: "POST",
             body: JSON.stringify(request),
         });

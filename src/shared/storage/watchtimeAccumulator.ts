@@ -2,6 +2,12 @@ import { storage } from "wxt/utils/storage";
 import type { ConfirmedWatchTime } from "@/domains/leaderboard/watchTotals";
 
 export interface WatchTimeAccumulatorData {
+    owner?: string;
+    streamId?: string;
+    sequence?: number;
+    sendingSeconds?: number;
+    sendingBase?: ConfirmedWatchTime;
+    failures?: number;
     confirmed?: ConfirmedWatchTime;
     retryAfter?: number;
     pendingMs: number;
@@ -15,7 +21,7 @@ export interface WatchTimeAccumulatorData {
 
 export const watchTimeAccumulator =
     storage.defineItem<WatchTimeAccumulatorData>(
-        "session:watchtime_accumulator",
+        "local:watchtime_accumulator",
         {
             fallback: {
                 pendingMs: 0,

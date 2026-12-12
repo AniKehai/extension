@@ -7,6 +7,7 @@ const API_BASE =
     DEFAULT_API_BASE;
 
 export class ApiError extends Error {
+    retryAfterMs = 0;
     readonly status: number;
     readonly code: string;
 
@@ -87,6 +88,26 @@ export class ApiTransport {
     }
 
     private async send<T>(path: string, init?: RequestOptions): Promise<T> {
+        // Persist the optional-traffic pause across popup and background restarts.
+        const optional =
+            path.startsWith("/v1/leaderboard") ||
+            path.startsWith("/v1/changelogs") ||
+            path === "/v1/analytics/ping" ||
+            path === "/v1/stats";
+        if (optional) {
+            const { api_pause_until } =
+                await browser.storage.local.get("api_pause_until");
+            if (
+                typeof api_pause_until === "number" &&
+                api_pause_until > Date.now()
+            ) {
+                throw new ApiError(
+                    429,
+                    "PAUSED",
+                    "Optional requests are paused",
+                );
+            }
+        }
         const { timeoutMs = 10_000, ...fetchInit } = init ?? {};
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -98,8 +119,11 @@ export class ApiTransport {
                 signal: controller.signal,
             });
 
-            clearTimeout(timeoutId);
-
+            if (res.headers.get("X-AniKehai-Quota") === "conserve") {
+                void browser.storage.local
+                    .set({ api_pause_until: Date.now() + 3600000 })
+                    .catch(() => {});
+            }
             if (!res.ok) {
                 let errorData: unknown;
                 try {
@@ -107,7 +131,25 @@ export class ApiTransport {
                 } catch {
                     errorData = null;
                 }
-                throw ApiError.fromResponse(res.status, errorData);
+                const failure = ApiError.fromResponse(res.status, errorData);
+                const retry = res.headers.get("Retry-After");
+                if (retry) {
+                    const delay = Number.isFinite(Number(retry))
+                        ? Number(retry) * 1000
+                        : Date.parse(retry) - Date.now();
+                    if (Number.isFinite(delay))
+                        failure.retryAfterMs = Math.max(0, delay);
+                }
+                if (res.status === 429 || res.status === 503) {
+                    void browser.storage.local
+                        .set({
+                            api_pause_until:
+                                Date.now() +
+                                Math.max(300000, failure.retryAfterMs),
+                        })
+                        .catch(() => {});
+                }
+                throw failure;
             }
 
             // Handle 204 No Content
@@ -117,7 +159,6 @@ export class ApiTransport {
 
             return (await res.json()) as T;
         } catch (e) {
-            clearTimeout(timeoutId);
             if (e instanceof ApiError) {
                 throw e;
             }
@@ -127,6 +168,8 @@ export class ApiTransport {
             throw ApiError.networkError(
                 e instanceof Error ? e.message : "Failed to fetch",
             );
+        } finally {
+            clearTimeout(timeoutId);
         }
     }
 }

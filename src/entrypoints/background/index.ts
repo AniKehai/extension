@@ -1,14 +1,8 @@
 import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
-import {
-    initTelemetry,
-    onTelemetryAlarm,
-    recordError,
-    sendAnalyticsPing,
-} from "@/domains/telemetry";
-import { buildErrorAggregate } from "@/domains/telemetry/events";
+import { sendAnalyticsPing } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
-import { installId } from "@/shared/storage";
+
 import {
     ensureContentScriptsInjected,
     initLastSeenVersion,
@@ -27,37 +21,17 @@ export default defineBackground(() => {
         const error =
             event.error ?? new Error(event.message ?? "Unknown error");
         logger.error("[background] Uncaught error:", error);
-
-        // Record error for telemetry
-        const errorAggregate = buildErrorAggregate(
-            "background",
-            undefined,
-            "global_error",
-            error,
-        );
-        recordError(errorAggregate);
     });
 
     self.addEventListener("unhandledrejection", (event) => {
         const reason = event.reason ?? new Error("Unknown rejection");
         logger.error("[background] Unhandled rejection:", reason);
-
-        // Record error for telemetry
-        const errorAggregate = buildErrorAggregate(
-            "background",
-            undefined,
-            "unhandled_rejection",
-            reason,
-        );
-        recordError(errorAggregate);
     });
 
     // Register alarm listeners
     browser.alarms.onAlarm.addListener((alarm) => {
         if (alarm.name === "leaderboard_heartbeat") {
             void onHeartbeatAlarm();
-        } else if (alarm.name === "telemetry_flush") {
-            void onTelemetryAlarm(alarm.name);
         }
     });
 
@@ -104,18 +78,14 @@ export default defineBackground(() => {
         logger.error("[background] initHeartbeat failed:", error);
     });
 
-    // Initialize telemetry (async, non-blocking) - ensure installId exists first
-    (async () => {
-        // Ensure installId is generated for telemetry
-        const currentId = await installId.getValue();
-        if (!currentId) {
-            await installId.setValue(crypto.randomUUID());
-        }
-        await initTelemetry();
-
-        await sendAnalyticsPing("background_startup");
-    })().catch((error) => {
-        logger.error("[background] initTelemetry failed:", error);
+    browser.runtime.onStartup.addListener(() => void sendAnalyticsPing());
+    browser.runtime.onInstalled.addListener(() => {
+        void browser.alarms.clear("telemetry_flush");
+        void browser.storage.local.remove([
+            "telemetry_event_queue",
+            "telemetry_error_queue",
+        ]);
+        void sendAnalyticsPing();
     });
 
     // Ensure content scripts are injected on background startup (handles chrome://extensions reload, Off→On, browser restart)

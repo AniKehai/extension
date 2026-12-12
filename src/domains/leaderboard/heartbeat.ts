@@ -15,14 +15,13 @@ import {
 import { acknowledgeTime } from "./watchTotals";
 
 const ALARM_NAME = "leaderboard_heartbeat";
-const MIN_BATCH_SECONDS = 10;
-const MAX_DELTA_SECONDS = 180;
+const SYNC_MINUTES = 15;
+const MAX_DELTA_SECONDS = 900;
 const SERVER_SYNC_GRACE_SECONDS = 5;
-const EAGER_FLUSH_MS = 150_000;
+
 const MAX_WALL_DELTA_MS = 30_000;
 const MAX_PLAYBACK_RATE = 2.5;
 
-type Batch = NonNullable<WatchTimeAccumulatorData["batches"]>[number];
 type Tick = {
     currentMs: number;
     isPaused: boolean;
@@ -39,22 +38,20 @@ function enqueue(operation: () => Promise<void>): Promise<void> {
     return queue;
 }
 
-function getBatches(acc: WatchTimeAccumulatorData): Batch[] {
-    // Older workers stored one pending balance on the playback baseline.
-    return (
-        acc.batches ??
-        (acc.pendingMs > 0
-            ? [{ siteKey: acc.siteKey ?? "unknown", pendingMs: acc.pendingMs }]
-            : [])
-    );
-}
-
-function save(acc: WatchTimeAccumulatorData, batches: Batch[]): Promise<void> {
-    return watchTimeAccumulator.setValue({
-        ...acc,
-        batches,
-        pendingMs: batches.reduce((total, batch) => total + batch.pendingMs, 0),
-    });
+async function getOwner(): Promise<string | undefined> {
+    const { watch_owner, discord_user_data } = await browser.storage.local.get([
+        "watch_owner",
+        "discord_user_data",
+    ]);
+    if (typeof watch_owner === "string") return watch_owner;
+    if (
+        discord_user_data &&
+        typeof discord_user_data === "object" &&
+        "id" in discord_user_data &&
+        typeof discord_user_data.id === "string"
+    )
+        return discord_user_data.id;
+    return (await userStats.getValue())?.user.discordId;
 }
 
 function resetBaseline(
@@ -71,10 +68,13 @@ function resetBaseline(
 
 async function updateFlushAlarm(): Promise<void> {
     const acc = await watchTimeAccumulator.getValue();
-    const pending = getBatches(acc).some((batch) => batch.pendingMs >= 1000);
+    const pending = acc.pendingMs >= 1000;
     const existing = await browser.alarms.get(ALARM_NAME);
-    if (pending && !existing) {
-        await browser.alarms.create(ALARM_NAME, { periodInMinutes: 3 });
+    if (pending && existing?.periodInMinutes !== SYNC_MINUTES) {
+        await browser.alarms.create(ALARM_NAME, {
+            periodInMinutes: SYNC_MINUTES,
+            delayInMinutes: SYNC_MINUTES + Math.random() / 2,
+        });
     } else if (!pending && existing) {
         await browser.alarms.clear(ALARM_NAME);
     }
@@ -104,7 +104,14 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
         // No baseline to clear and no credit to record. Pending retries use the alarm.
         if (!eligible && acc.lastTickAt === null && acc.lastVideoMs === null)
             return;
-        const batches = getBatches(acc);
+        const owner = await getOwner();
+        if (!owner) return;
+        if (acc.owner && acc.owner !== owner) {
+            await watchTimeAccumulator.removeValue();
+            await updateFlushAlarm();
+            return;
+        }
+        let pendingMs = acc.pendingMs;
         const wallMs = now - (acc.lastTickAt ?? now);
         const videoMs = tick.currentMs - (acc.lastVideoMs ?? tick.currentMs);
 
@@ -121,59 +128,36 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
                 videoMs > wallMs * MAX_PLAYBACK_RATE
                     ? Math.min(wallMs, 10_000)
                     : videoMs;
-            const batch = batches.find(
-                (entry) => entry.siteKey === tick.siteKey,
-            );
-            if (batch) {
-                batch.pendingMs += credit;
-            } else {
-                batches.push({ siteKey: tick.siteKey, pendingMs: credit });
-            }
+            pendingMs += credit;
         }
 
-        await save(
-            {
-                ...acc,
-                siteKey: tick.siteKey,
-                lastTickAt: eligible ? now : null,
-                lastVideoMs: eligible ? tick.currentMs : null,
-                wasPaused: !eligible || tick.isPaused,
-            },
-            batches,
-        );
-
-        if (batches.some((batch) => batch.pendingMs >= EAGER_FLUSH_MS)) {
-            // Use the scheduled retry when a request has already failed.
-            if (now >= (acc.retryAfter ?? 0)) {
-                await flushPending("threshold");
-            }
-        }
-        await updateFlushAlarm();
+        await watchTimeAccumulator.setValue({
+            ...acc,
+            owner,
+            pendingMs,
+            siteKey: tick.siteKey,
+            lastTickAt: eligible ? now : null,
+            lastVideoMs: eligible ? tick.currentMs : null,
+            wasPaused: !eligible || tick.isPaused,
+        });
+        if (acc.pendingMs < 1000 && pendingMs >= 1000) await updateFlushAlarm();
     });
 }
 
-async function flushPending(
-    reason: string,
-    minimum = MIN_BATCH_SECONDS,
-): Promise<void> {
+async function flushPending(reason: string): Promise<void> {
     const acc = await watchTimeAccumulator.getValue();
-    const batches = getBatches(acc);
-    const batch = batches.find((entry) => entry.pendingMs >= minimum * 1000);
     if (
-        !batch ||
+        acc.pendingMs < 1000 ||
         Date.now() < (acc.retryAfter ?? 0) ||
         !(await leaderboardOptIn.getValue())
     )
         return;
-
     if (globalThis.navigator?.onLine === false) return;
     const token = await backendJwt.getValue();
-    if (!token) return;
-
-    const batchSeconds = Math.min(
-        Math.floor(batch.pendingMs / 1000),
-        MAX_DELTA_SECONDS,
-    );
+    if (!token || !acc.owner || acc.owner !== (await getOwner())) return;
+    const batchSeconds =
+        acc.sendingSeconds ??
+        Math.min(Math.floor(acc.pendingMs / 1000), MAX_DELTA_SECONDS);
     // Let the server's elapsed-time allowance recover before sending another
     // batch. Sending too early would get the excess discarded by the server.
     if (
@@ -184,13 +168,34 @@ async function flushPending(
     )
         return;
 
+    // Freeze the amount before sending. A lost response must retry the same
+    // sequence and amount even if more playback arrives before the next alarm.
+    const streamId = acc.streamId ?? crypto.randomUUID();
+    const sequence = acc.sequence ?? 1;
+    const cached = await userStats.getValue();
+    // A fresh stats read between attempts may already include this batch.
+    const sendingBase =
+        acc.sendingBase ??
+        acknowledgeTime(cached, acc.confirmed, 0, Date.now());
+    const frozen = {
+        ...acc,
+        streamId,
+        sequence,
+        sendingSeconds: batchSeconds,
+        sendingBase,
+    };
+    await watchTimeAccumulator.setValue(frozen);
     const deltaSeconds = batchSeconds;
     const send = (jwt: string) => {
         apiClient.setToken(jwt);
-        return apiClient.syncWatchTime({ deltaSeconds, site: batch.siteKey });
+        return apiClient.syncWatchTime({
+            deltaSeconds,
+            site: "combined",
+            streamId,
+            sequence,
+        });
     };
 
-    const cached = await userStats.getValue();
     let result: WatchTimeSyncResponse;
     try {
         result = await send(token).catch(async (error: unknown) => {
@@ -204,6 +209,7 @@ async function flushPending(
             if (
                 !refreshed ||
                 refreshed === token ||
+                acc.owner !== (await getOwner()) ||
                 !(await leaderboardOptIn.getValue())
             ) {
                 throw error;
@@ -212,8 +218,18 @@ async function flushPending(
         });
     } catch (error) {
         await watchTimeAccumulator.setValue({
-            ...acc,
-            retryAfter: Date.now() + 60_000,
+            ...frozen,
+            failures: (acc.failures ?? 0) + 1,
+            retryAfter:
+                Date.now() +
+                Math.max(
+                    error instanceof ApiError ? error.retryAfterMs : 0,
+                    Math.min(
+                        6 * 3600000,
+                        900000 * 2 ** Math.min(5, acc.failures ?? 0),
+                    ),
+                ) +
+                Math.random() * 30000,
         });
         if (error instanceof ApiError && error.isNetworkError()) {
             logger.warn(
@@ -225,40 +241,45 @@ async function flushPending(
         return;
     }
     if (result.accepted) {
-        // The server can cap accepted time. Retrying an accepted batch
-        // would apply the same watch interval more than once.
-        batch.pendingMs -= deltaSeconds * 1000;
-        await save(
-            {
-                ...acc,
-                retryAfter: 0,
-                lastSyncAt: Date.now(),
-                confirmed: acknowledgeTime(
-                    cached,
-                    acc.confirmed,
-                    result.addedSeconds,
-                    Date.now(),
-                ),
-            },
-            batches.filter((entry) => entry.pendingMs > 0),
+        const now = Date.now();
+        const confirmed = acknowledgeTime(
+            null,
+            sendingBase,
+            result.addedSeconds,
+            now,
         );
+        await watchTimeAccumulator.setValue({
+            ...frozen,
+            sequence: sequence + 1,
+            sendingSeconds: undefined,
+            sendingBase: undefined,
+            failures: 0,
+            retryAfter: 0,
+            lastSyncAt: now,
+            pendingMs: acc.pendingMs - deltaSeconds * 1000,
+            confirmed: { ...confirmed, owner: acc.owner },
+        });
     } else if (result.reason === "opted_out") {
-        await save(resetBaseline(acc), []);
+        await watchTimeAccumulator.removeValue();
+        await leaderboardOptIn.setValue(false);
+    } else if (result.reason === "wait") {
+        await watchTimeAccumulator.setValue({
+            ...frozen,
+            retryAfter: Date.now() + (result.retryAfterSeconds ?? 900) * 1000,
+        });
     }
 }
 
-export function flushWatchTime(
-    reason: string,
-    forceSmallBatch = false,
-): Promise<void> {
-    return enqueue(async () => {
-        await flushPending(reason, forceSmallBatch ? 1 : MIN_BATCH_SECONDS);
-        await updateFlushAlarm();
-    });
+// Logout removes local account data, so make one best-effort delivery first.
+export function flushBeforeLogout(): Promise<void> {
+    return enqueue(() => flushPending("logout"));
 }
 
 export function onHeartbeatAlarm(): Promise<void> {
-    return flushWatchTime("alarm", true);
+    return enqueue(async () => {
+        await flushPending("alarm");
+        await updateFlushAlarm();
+    });
 }
 
 export function initHeartbeat(): Promise<void> {
@@ -267,33 +288,47 @@ export function initHeartbeat(): Promise<void> {
         if (enabled)
             void enqueue(async () => {
                 const acc = await watchTimeAccumulator.getValue();
-                await save(resetBaseline(acc), getBatches(acc));
+                await watchTimeAccumulator.setValue(resetBaseline(acc));
             });
     });
     leaderboardOptIn.watch((enabled) => {
         if (!enabled) void clearPendingWatchTime();
     });
-    return enqueue(updateFlushAlarm);
+    return enqueue(async () => {
+        // Import the previous session-only balance once on upgrade.
+        const old = await browser.storage.session?.get("watchtime_accumulator");
+        const legacy = old?.watchtime_accumulator as
+            | WatchTimeAccumulatorData
+            | undefined;
+        if (legacy) {
+            const current = await watchTimeAccumulator.getValue();
+            const owner = await getOwner();
+            if (
+                !current.owner &&
+                owner &&
+                (await leaderboardOptIn.getValue())
+            ) {
+                const { batches: _, ...balance } = resetBaseline(legacy);
+                await watchTimeAccumulator.setValue({ ...balance, owner });
+            }
+            await browser.storage.session.remove("watchtime_accumulator");
+        }
+        await updateFlushAlarm();
+    });
 }
 
 export function onSessionStart(siteKey: string): Promise<void> {
     return enqueue(async () => {
         const acc = await watchTimeAccumulator.getValue();
-        await save({ ...resetBaseline(acc), siteKey }, getBatches(acc));
+        await watchTimeAccumulator.setValue({ ...resetBaseline(acc), siteKey });
         await updateFlushAlarm();
     });
 }
 
-export function onSessionEnd(reason: string): Promise<void> {
+export function onSessionEnd(_reason: string): Promise<void> {
     return enqueue(async () => {
         const acc = await watchTimeAccumulator.getValue();
-        await save(resetBaseline(acc), getBatches(acc));
-        await flushPending(
-            reason,
-            reason === "timeout" || reason === "tab_hidden"
-                ? MIN_BATCH_SECONDS
-                : 1,
-        );
+        await watchTimeAccumulator.setValue(resetBaseline(acc));
         await updateFlushAlarm();
     });
 }

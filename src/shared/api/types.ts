@@ -22,14 +22,18 @@ export interface AuthDiscordResponse {
 
 // Watch Time
 export interface WatchTimeSyncRequest {
-    deltaSeconds: number; // 1-180
+    deltaSeconds: number; // 1-900
+    streamId: string;
+    sequence: number;
     site: string;
 }
 
 export interface WatchTimeSyncResponse {
     accepted: boolean;
     addedSeconds: number;
-    reason?: "opted_out";
+    reason?: "opted_out" | "wait";
+    retryAfterSeconds?: number;
+    replayed?: boolean;
 }
 
 // Leaderboard
@@ -97,37 +101,6 @@ export interface AnalyticsPingRequest {
     extensionVersion?: string;
     os?: string;
     site?: string;
-}
-
-// Telemetry Ingest (batched)
-export interface TelemetryIngestRequest {
-    events: Array<{
-        type: "install" | "update" | "session_ping" | "site_usage";
-        site_key?: string;
-        utc_hour: number;
-        browser: string;
-        ext_version: string;
-    }>;
-    errors: Array<{
-        fingerprint: string;
-        entrypoint:
-            | "background"
-            | "content"
-            | "popup"
-            | "welcome"
-            | "changelog";
-        site_key?: string;
-        action: string;
-        message: string;
-        stack_sample?: string;
-        ext_version: string;
-    }>;
-}
-
-export interface TelemetryIngestResponse {
-    success: boolean;
-    events_ingested: number;
-    errors_ingested: number;
 }
 
 // Changelogs

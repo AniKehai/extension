@@ -1,8 +1,4 @@
-import {
-    flushWatchTime,
-    onSessionStart,
-    recordPlaybackTick,
-} from "@/domains/leaderboard";
+import { onSessionStart, recordPlaybackTick } from "@/domains/leaderboard";
 import {
     commitBroadcast,
     evaluateDiscordUpdate,
@@ -11,10 +7,7 @@ import {
     updateAnimeMetadata,
     updateProgressStats,
 } from "@/domains/playback";
-import {
-    recordSiteUsage,
-    sendAnalyticsPing,
-} from "@/domains/telemetry/batcher";
+import { sendAnalyticsPing } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
 import { activityEnabled, disabledSites } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";
@@ -120,9 +113,7 @@ export async function handleInfoUpdate(
             isPaused: isPaused ?? true,
         });
         void onSessionStart(siteKey);
-        if (wasActiveSession) void flushWatchTime("episode_change", true);
-        else if (isPaused === false) void sendAnalyticsPing(siteKey);
-        recordSiteUsage(siteKey);
+        void sendAnalyticsPing();
         if (sender.tab.active === false) resetActivityTimeout();
     }
 

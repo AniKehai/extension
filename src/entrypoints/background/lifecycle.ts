@@ -1,4 +1,3 @@
-import { fireInstallTelemetry, fireUpdateTelemetry } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
 import { contentScriptsInjected } from "@/shared/storage";
 import { reinjectContentScripts } from "./injection";
@@ -94,11 +93,6 @@ export function setupLifecycleListeners(): void {
                 last_seen_version: currentVersion,
             });
             lastSeenVersion = currentVersion;
-
-            // Fire install telemetry
-            await fireInstallTelemetry().catch((err: unknown) =>
-                logger.error("[Lifecycle] fireInstallTelemetry failed:", err),
-            );
         } else if (details.reason === "update") {
             // Fallback to reading from storage.local if initLastSeenVersion hasn't completed yet
             let previousVersion = lastSeenVersion ?? details.previousVersion;
@@ -122,14 +116,6 @@ export function setupLifecycleListeners(): void {
                     last_seen_version: currentVersion,
                 });
                 lastSeenVersion = currentVersion;
-
-                // Fire update telemetry
-                await fireUpdateTelemetry().catch((err: unknown) =>
-                    logger.error(
-                        "[Lifecycle] fireUpdateTelemetry failed:",
-                        err,
-                    ),
-                );
             }
         }
     });

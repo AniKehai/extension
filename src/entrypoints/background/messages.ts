@@ -3,7 +3,10 @@ import {
     fetchDiscordUser,
     loginWithDiscord,
 } from "@/domains/discord";
-import { clearPendingWatchTime } from "@/domains/leaderboard";
+import {
+    clearPendingWatchTime,
+    flushBeforeLogout,
+} from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
@@ -109,8 +112,10 @@ export function setupMessageListener(): void {
                         clearPlaybackSession();
                         gateway.disconnect();
                         await currentAnimeState.setValue(null);
+                        await flushBeforeLogout();
                         await browser.storage.local.remove([
                             "discord_token",
+                            "watch_owner",
                             "discord_refresh_token",
                             "discord_token_expires_at",
                         ]);

@@ -7,6 +7,8 @@ import type {
 
 export interface LeaderboardStorageData {
     period: LeaderboardPeriod;
+    limit?: number;
+    periodKey?: string;
     entries: LeaderboardEntry[];
     fetchedAt: number;
 }

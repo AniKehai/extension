@@ -1,6 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { recordError } from "@/domains/telemetry/batcher";
-import { buildErrorAggregate } from "@/domains/telemetry/events";
 import { logger } from "@/shared/logger";
 
 type EntrypointName = "popup" | "welcome" | "changelog";
@@ -30,15 +28,6 @@ export class ExtensionErrorBoundary extends Component<Props, State> {
             `[${this.props.entrypoint}] ExtensionErrorBoundary caught error:`,
             error,
         );
-
-        // Record error for telemetry
-        const errorAggregate = buildErrorAggregate(
-            this.props.entrypoint,
-            undefined,
-            "render",
-            error,
-        );
-        recordError(errorAggregate);
     }
 
     handleReload = (): void => {

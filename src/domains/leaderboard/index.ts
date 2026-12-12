@@ -5,7 +5,7 @@ export {
 } from "./client";
 export {
     clearPendingWatchTime,
-    flushWatchTime,
+    flushBeforeLogout,
     initHeartbeat,
     onHeartbeatAlarm,
     onSessionEnd,

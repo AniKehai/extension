@@ -63,14 +63,22 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-                // Fetch fresh user stats when authenticated, but reuse the cached stats for five minutes
+                // Fetch fresh user stats when authenticated, but reuse the cached stats for 30 minutes
                 if (forceStatsFetch) {
                     void fetchUserStats();
                 } else {
                     const cached = await userStatsStorage.getValue();
+                    const { api_pause_until } =
+                        await browser.storage.local.get("api_pause_until");
+                    if (
+                        typeof api_pause_until === "number" &&
+                        api_pause_until > Date.now()
+                    )
+                        return;
+                    if (revision !== statusRevision.current) return;
                     if (
                         !cached ||
-                        Date.now() - (cached.fetchedAt ?? 0) >= 5 * 60_000
+                        Date.now() - (cached.fetchedAt ?? 0) >= 30 * 60_000
                     ) {
                         void fetchUserStats();
                     }

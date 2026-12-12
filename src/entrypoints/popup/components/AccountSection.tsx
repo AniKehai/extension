@@ -89,6 +89,13 @@ export function AccountSection({ status }: SectionProps) {
                                 <AlertCircle size={14} />
                                 Join Discord Server
                             </a>
+                            <button
+                                type="button"
+                                className="ml-3 text-sm font-medium underline"
+                                onClick={() => void status.refreshUserStats()}
+                            >
+                                Check membership
+                            </button>
                         </>
                     }
                 />
@@ -178,8 +185,8 @@ export function AccountSection({ status }: SectionProps) {
                 <ToggleSwitch
                     checked={status.telemetryEnabled}
                     onChange={status.toggleTelemetryEnabled}
-                    label="Usage & Crash Diagnostics"
-                    description="Anonymous stats and errors. No personal data, Discord info or URLs"
+                    label="Daily Usage Statistics"
+                    description="One daily ping with an installation ID, browser, OS and extension version."
                 />
             </Group>
 
