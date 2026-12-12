@@ -18,6 +18,7 @@ export interface ActiveState {
 export type PlaybackState = StoppedState | ActiveState;
 
 export interface AnimeMetadata {
+    anilistId?: number;
     title: string | null | undefined;
     episode: string | null | undefined;
     episodeName?: string | null | undefined;
@@ -66,8 +67,6 @@ export type RuntimeMessage =
     | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
     | { type: "SET_CHECK_ACTIVITY_INTERVAL"; value: number }
     | { type: "STOPPED"; siteKey?: string }
-    | { type: "FETCH_ANILIST"; anilistId: number }
-    | { type: "FETCH_ANILIST_BY_TITLE"; title: string }
     | { type: "FETCH_DISCORD_USER" }
     | { type: "REINJECT_CONTENT_SCRIPTS" }
     | {

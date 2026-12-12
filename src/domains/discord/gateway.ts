@@ -23,7 +23,29 @@ export class DiscordGateway {
     private onReadyChange: ReadyChangeCallback | null = null;
     private hadTimestamps = false;
 
-    async connect() {
+    private connecting: Promise<void> | null = null;
+    private connectionGeneration = 0;
+
+    connect(): Promise<void> {
+        if (this.connecting) return this.connecting;
+        const generation = this.connectionGeneration;
+        this.connecting = this.openConnection(generation).finally(() => {
+            if (generation === this.connectionGeneration)
+                this.connecting = null;
+        });
+        return this.connecting;
+    }
+
+    private async openConnection(generation: number) {
+        if (
+            this.ws &&
+            (this.ws.readyState === WebSocket.OPEN ||
+                this.ws.readyState === WebSocket.CONNECTING)
+        ) {
+            logger.log("[Gateway] Already connected or connecting.");
+            return;
+        }
+
         this.isManualDisconnect = false;
         this.lastSentPresenceJson = null;
         this.presenceQueue = Promise.resolve();
@@ -35,6 +57,7 @@ export class DiscordGateway {
             "discord_token_expires_at",
         ]);
 
+        if (generation !== this.connectionGeneration) return;
         let token =
             typeof storage.discord_token === "string"
                 ? storage.discord_token
@@ -48,18 +71,10 @@ export class DiscordGateway {
             token = await refreshDiscordToken();
         }
 
+        if (generation !== this.connectionGeneration) return;
         this.token = token;
 
         if (!this.token) {
-            return;
-        }
-
-        if (
-            this.ws &&
-            (this.ws.readyState === WebSocket.OPEN ||
-                this.ws.readyState === WebSocket.CONNECTING)
-        ) {
-            logger.log("[Gateway] Already connected or connecting.");
             return;
         }
 
@@ -239,8 +254,16 @@ export class DiscordGateway {
     private async processSetActivity(state: ActivityPayload) {
         if (!this.isReady || !this.ws) return;
 
+        const socket = this.ws;
+        const expected = state.type === "STOPPED" ? null : state;
+        if (this.cachedActivity !== expected) return;
         const { payload, timestamps, isStopped } = await buildActivity(state);
-        if (!this.isReady || !this.ws) return;
+        if (
+            !this.isReady ||
+            this.ws !== socket ||
+            this.cachedActivity !== expected
+        )
+            return;
         const serializedPayload = JSON.stringify(payload);
         if (this.lastSentPresenceJson === serializedPayload) {
             logger.log(
@@ -289,6 +312,8 @@ export class DiscordGateway {
     }
 
     public disconnect() {
+        this.connectionGeneration++;
+        this.connecting = null;
         this.isManualDisconnect = true;
         const wasReady = this.isReady;
         this.isReady = false;

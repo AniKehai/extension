@@ -3,17 +3,20 @@ import { flushWatchTime } from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
+import { cancelPendingInfo } from "./playbackEvents";
 import {
     clearActivityTimeout,
     clearPresence,
     isTrackedTab,
     resetActivityTimeout,
+    timedOutSession,
 } from "./state";
 
 const handledAuthUrls = new Set<string>();
 
 export function setupTabListeners(): void {
     browser.tabs.onRemoved.addListener((tabId) => {
+        cancelPendingInfo(tabId);
         if (isTrackedTab(tabId)) {
             logger.log("[listeners] Tracked tab closed, clearing presence");
             clearActivityTimeout();
@@ -44,7 +47,18 @@ export function setupTabListeners(): void {
     });
 
     browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+        if (changeInfo.url) cancelPendingInfo(tabId);
         const currentUrl = changeInfo.url ?? tab.url;
+        // A destination outside the scraper's origin has no script to send STOPPED.
+        if (changeInfo.url && isTrackedTab(tabId)) {
+            const previous = getRawState().pageUrl ?? timedOutSession?.pageUrl;
+            if (
+                previous &&
+                new URL(previous).origin !== new URL(changeInfo.url).origin
+            ) {
+                await clearPresence("navigation");
+            }
+        }
         if (!currentUrl?.startsWith(MOBILE_REDIRECT_URI)) {
             return;
         }

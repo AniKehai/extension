@@ -1,4 +1,3 @@
-import { fetchAniListCoverByTitle, fetchAnilistCover } from "@/domains/anilist";
 import {
     clearCachedDiscordUser,
     fetchDiscordUser,
@@ -25,11 +24,8 @@ import {
 } from "./playbackEvents";
 import {
     authState,
-    clearActivityTimeout,
     clearPlaybackSession,
-    clearPresence,
     gateway,
-    publishPresence,
     settingsReady,
     settingsState,
 } from "./state";
@@ -133,16 +129,7 @@ export function setupMessageListener(): void {
 
                 if (message.type === "SET_ACTIVITY_ENABLED") {
                     const enabled = !!message.enabled;
-                    if (!enabled) {
-                        clearActivityTimeout();
-                        await activityEnabled.setValue(enabled);
-                        await clearPresence("activity_disabled");
-                    } else {
-                        await activityEnabled.setValue(enabled);
-                        if (hasActiveSession()) {
-                            await publishPresence("activity_enabled");
-                        }
-                    }
+                    await activityEnabled.setValue(enabled);
                     sendResponse({ success: true });
                     return;
                 }
@@ -151,16 +138,7 @@ export function setupMessageListener(): void {
                     const enabled = !!message.enabled;
                     await privacyEnabled.setValue(enabled);
 
-                    const activityEnabledValue =
-                        await activityEnabled.getValue();
-                    if (!activityEnabledValue) {
-                        sendResponse({ success: true });
-                        return;
-                    }
-
-                    if (hasActiveSession()) {
-                        await publishPresence("setPrivacy/toggle");
-                    }
+                    // The storage watcher publishes the change once.
                     sendResponse({ success: true });
                     return;
                 }
@@ -213,20 +191,6 @@ export function setupMessageListener(): void {
                         checkActivityInterval:
                             settingsState.checkActivityInterval,
                     });
-                    return;
-                }
-
-                if (message.type === "FETCH_ANILIST") {
-                    const coverUrl = await fetchAnilistCover(message.anilistId);
-                    sendResponse({ coverUrl });
-                    return;
-                }
-
-                if (message.type === "FETCH_ANILIST_BY_TITLE") {
-                    const coverUrl = await fetchAniListCoverByTitle(
-                        message.title,
-                    );
-                    sendResponse({ coverUrl });
                     return;
                 }
 

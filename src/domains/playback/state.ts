@@ -1,6 +1,7 @@
 import type { AnimeMetadata, AnimeState, ProgressStats } from "@/shared/types";
 
 interface InternalAnimeState {
+    anilistId?: number;
     title: string | null;
     episode: string | null;
     episodeName: string | undefined;
@@ -31,6 +32,9 @@ const initialInternalState: InternalAnimeState = {
 let currentAnimeState: InternalAnimeState = { ...initialInternalState };
 
 interface BroadcastState {
+    anilistId?: number;
+    pageUrl?: string | null;
+    siteKey?: string | null;
     title: string | null;
     episode: string | null;
     coverUrl: string;
@@ -78,6 +82,8 @@ export function updateAnimeMetadata(
         pageUrl?: string;
     },
 ): void {
+    if ("anilistId" in metadata)
+        currentAnimeState.anilistId = metadata.anilistId;
     if (metadata.title !== undefined) currentAnimeState.title = metadata.title;
     if (metadata.episode !== undefined)
         currentAnimeState.episode = metadata.episode;
@@ -117,7 +123,10 @@ export function evaluateDiscordUpdate(
     const hasInfoChanged =
         currentAnimeState.title !== lastBroadcast.title ||
         currentAnimeState.episode !== lastBroadcast.episode ||
-        currentAnimeState.coverUrl !== lastBroadcast.coverUrl ||
+        currentAnimeState.anilistId !== lastBroadcast.anilistId ||
+        currentAnimeState.pageUrl !== lastBroadcast.pageUrl ||
+        currentAnimeState.siteKey !== lastBroadcast.siteKey ||
+        (currentAnimeState.coverUrl ?? "") !== lastBroadcast.coverUrl ||
         currentAnimeState.episodeName !== lastBroadcast.episodeName;
 
     const hasStateChanged =
@@ -176,6 +185,9 @@ export function commitBroadcast(
 ): void {
     lastBroadcast = {
         title: currentAnimeState.title,
+        anilistId: currentAnimeState.anilistId,
+        pageUrl: currentAnimeState.pageUrl,
+        siteKey: currentAnimeState.siteKey,
         episode: currentAnimeState.episode,
         coverUrl: currentAnimeState.coverUrl ?? "",
         episodeName: currentAnimeState.episodeName,

@@ -59,6 +59,7 @@ export async function buildResolvedPayload(
     const resolvedCoverUrl = await resolveCoverUrl(
         rawState.coverUrl,
         rawState.title,
+        rawState.anilistId,
     );
 
     const sanitizedCoverUrl = sanitizeCoverUrl(resolvedCoverUrl);

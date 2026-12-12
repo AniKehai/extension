@@ -91,6 +91,7 @@ export function pollPage(
     if (isMainFrame) {
         const meta = strategy.getAnimeMetadata();
         const metadata: AnimeMetadata = {
+            anilistId: meta.anilistId,
             title: sanitizeString(meta.title, MAX_TITLE_LENGTH),
             episode: sanitizeString(meta.episode, MAX_EPISODE_LENGTH),
             episodeName: sanitizeString(

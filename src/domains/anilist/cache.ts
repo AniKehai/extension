@@ -1,6 +1,6 @@
 import { storage } from "wxt/utils/storage";
 
-const CACHE_PREFIX = "anilist_cover:";
+const CACHE_PREFIX = "anilist_cover_v2:";
 
 interface CachedCover {
     coverUrl: string;
@@ -8,7 +8,7 @@ interface CachedCover {
 }
 
 export async function getCachedCover(title: string): Promise<string | null> {
-    const key = `${CACHE_PREFIX}${normalizeTitle(title)}`;
+    const key = `${CACHE_PREFIX}${title}`;
     const item = storage.defineItem<CachedCover | null>(`local:${key}`, {
         fallback: null,
     });
@@ -29,7 +29,7 @@ export async function setCachedCover(
     title: string,
     coverUrl: string,
 ): Promise<void> {
-    const key = `${CACHE_PREFIX}${normalizeTitle(title)}`;
+    const key = `${CACHE_PREFIX}${title}`;
     const item = storage.defineItem<CachedCover | null>(`local:${key}`, {
         fallback: null,
     });
@@ -38,13 +38,4 @@ export async function setCachedCover(
         coverUrl,
         cachedAt: Date.now(),
     });
-}
-
-function normalizeTitle(title: string): string {
-    return title
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "")
-        .slice(0, 100);
 }

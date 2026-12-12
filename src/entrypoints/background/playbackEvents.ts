@@ -20,6 +20,7 @@ import { activityEnabled, disabledSites } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";
 
 import {
+    authState,
     clearActivityTimeout,
     clearPresence,
     forgetTimedOutSession,
@@ -28,6 +29,14 @@ import {
     resetActivityTimeout,
     timedOutSession,
 } from "./state";
+
+// A stop or a newer page poll can arrive while the previous poll reads storage.
+const pendingInfo = new Map<number, symbol>();
+
+export function cancelPendingInfo(tabId: number): void {
+    pendingInfo.delete(tabId);
+}
+
 export async function handleInfoUpdate(
     message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
     sender: { tab?: { id?: number; active?: boolean } },
@@ -37,12 +46,22 @@ export async function handleInfoUpdate(
         return;
     }
 
-    const activityEnabledValue = await activityEnabled.getValue();
-    if (!activityEnabledValue) return;
-
+    const senderTabId = sender.tab.id;
+    const poll = Symbol();
+    pendingInfo.set(senderTabId, poll);
     const { siteKey, metadata, pageUrl, isPaused } = message;
-
-    const disabledSitesValue = await disabledSites.getValue();
+    const [enabled, disabledSitesValue] = await Promise.all([
+        activityEnabled.getValue(),
+        disabledSites.getValue(),
+    ]).catch((error: unknown) => {
+        if (pendingInfo.get(senderTabId) === poll)
+            pendingInfo.delete(senderTabId);
+        throw error;
+    });
+    if (pendingInfo.get(senderTabId) !== poll) return;
+    pendingInfo.delete(senderTabId);
+    if (!enabled) return;
+    if (authState.isLoggingOut || !metadata.title || !metadata.episode) return;
     const disabledSet = new Set(disabledSitesValue ?? []);
     if (disabledSet.has(siteKey)) {
         logger.log(
@@ -51,7 +70,6 @@ export async function handleInfoUpdate(
         return;
     }
 
-    const senderTabId = sender.tab.id;
     const wasActiveSession = hasActiveSession();
     const rawStateBefore = getRawState();
 
@@ -66,10 +84,9 @@ export async function handleInfoUpdate(
         return;
 
     // Only reject inactive tab if there's already an active session from a different tab
-    const rawState = getRawState();
     if (
-        hasActiveSession() &&
-        rawState.tabId !== senderTabId &&
+        wasActiveSession &&
+        rawStateBefore.tabId !== senderTabId &&
         !sender.tab.active
     ) {
         logger.log(
@@ -78,71 +95,46 @@ export async function handleInfoUpdate(
         return;
     }
 
-    // Make same-episode INFO_UPDATE polls a no-op on active sessions.
-    // If we already have an active session for the same tabId, title, and episode,
-    // return early without modifying rawState.isPaused, touching timeouts,
-    // or sending a duplicate Discord presence payload without timestamps.
-    if (
+    const sameEpisode =
         wasActiveSession &&
         rawStateBefore.tabId === senderTabId &&
         rawStateBefore.siteKey === siteKey &&
         rawStateBefore.title === metadata.title &&
-        rawStateBefore.episode === metadata.episode
-    ) {
-        return;
-    }
+        rawStateBefore.episode === metadata.episode;
 
-    forgetTimedOutSession();
-    clearActivityTimeout();
-
-    // Resolve isPaused for new sessions.
-    // When isPaused is undefined (iframe player not yet reported), initialize with
-    // isPaused: true so Discord shows "paused" rather than "playing" without timestamps
-    // until the first TIME_UPDATE arrives from the <video> element.
-    const resolvedIsPausedForNewSession =
-        isPaused ?? (wasActiveSession ? rawStateBefore.isPaused : true);
-
-    // If this is a new session, start heartbeat tracking.
-    // We now ALWAYS start tracking (even when paused) so that:
-    // - tabId gets bound to the session for TIME_UPDATE routing
-    // - cross-origin player iframes can send TIME_UPDATE and be matched
-    // - heartbeat system knows about the session and can resume on unpause
-    // The only thing we DON'T do for paused sessions is send analytics ping.
-    if (!wasActiveSession) {
-        updateProgressStats({ isPaused: resolvedIsPausedForNewSession });
+    if (sameEpisode) {
+        if (
+            rawStateBefore.pageUrl === pageUrl &&
+            rawStateBefore.anilistId === metadata.anilistId &&
+            rawStateBefore.coverUrl === (metadata.coverUrl ?? null) &&
+            rawStateBefore.episodeName === (metadata.episodeName ?? undefined)
+        )
+            return;
+    } else {
+        forgetTimedOutSession();
+        clearActivityTimeout();
+        updateProgressStats({
+            currentMs: 0,
+            durationMs: 0,
+            isPaused: isPaused ?? true,
+        });
         void onSessionStart(siteKey);
+        if (wasActiveSession) void flushWatchTime("episode_change", true);
+        else if (isPaused === false) void sendAnalyticsPing(siteKey);
+        recordSiteUsage(siteKey);
+        if (sender.tab.active === false) resetActivityTimeout();
     }
 
     updateAnimeMetadata({
         title: metadata.title ?? null,
         episode: metadata.episode ?? null,
-        episodeName: metadata.episodeName ?? undefined,
+        episodeName: metadata.episodeName ?? null,
+        anilistId: metadata.anilistId,
         coverUrl: metadata.coverUrl ?? null,
         siteKey,
         tabId: senderTabId,
         pageUrl,
     });
-
-    // If this is a new session, send analytics ping only when not paused
-    // (resume/unpause will be handled by TIME_UPDATE and recordPlaybackTick)
-    if (!wasActiveSession && !resolvedIsPausedForNewSession) {
-        void sendAnalyticsPing(siteKey);
-    } else if (
-        wasActiveSession &&
-        (rawStateBefore.tabId !== senderTabId ||
-            rawStateBefore.siteKey !== siteKey ||
-            rawStateBefore.title !== metadata.title ||
-            rawStateBefore.episode !== metadata.episode)
-    ) {
-        // Episode changed - flush current watchtime for the previous episode
-        void onSessionStart(siteKey);
-        void flushWatchTime("episode_change", true);
-    }
-
-    // Record site usage for telemetry (debounced)
-    recordSiteUsage(siteKey);
-
-    if (sender.tab.active === false) resetActivityTimeout();
 
     const { shouldUpdate, newEstimatedStart } =
         evaluateDiscordUpdate("INFO_UPDATE");
@@ -175,6 +167,7 @@ export async function handleTimeUpdate(
     const senderTabId = sender.tab.id;
     const disabled = await disabledSites.getValue();
 
+    if (authState.isLoggingOut) return;
     const activeSession = getRawState();
     const suspended =
         timedOutSession?.tabId === senderTabId ? timedOutSession : null;
@@ -192,6 +185,7 @@ export async function handleTimeUpdate(
         forgetTimedOutSession();
         updateAnimeMetadata({
             title: session.title,
+            anilistId: session.anilistId,
             episode: session.episode,
             episodeName: session.episodeName,
             coverUrl: session.coverUrl,
@@ -247,6 +241,7 @@ export async function handleStopped(
         return;
     }
 
+    cancelPendingInfo(sender.tab.id);
     if (!isTrackedTab(sender.tab.id)) return;
 
     await clearPresence("stopped");

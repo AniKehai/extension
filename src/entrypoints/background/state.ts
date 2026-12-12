@@ -24,7 +24,8 @@ import { buildResolvedPayload } from "./presencePayload";
 
 export const gateway = new DiscordGateway();
 
-let publishPresenceQueue: Promise<void> = Promise.resolve();
+// The gateway serializes sends. Slow metadata lookups must not block newer events.
+let presenceRevision = 0;
 
 export let activityTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -69,8 +70,10 @@ export const settingsReady = browser.storage.local
 
 export function setupCustomizationWatchers(): void {
     const _watchers = [
-        activityEnabled.watch(() =>
-            publishPresence("customization/activityEnabled"),
+        activityEnabled.watch((enabled) =>
+            enabled
+                ? publishPresence("customization/activityEnabled")
+                : clearPresence("activity_disabled"),
         ),
         showEpisodeTitle.watch(() =>
             publishPresence("customization/showEpisodeTitle"),
@@ -97,93 +100,62 @@ export function setupCustomizationWatchers(): void {
     ];
 }
 export function clearPlaybackSession(): void {
+    presenceRevision++;
     clearActivityTimeout();
     timedOutSession = null;
     clearAnimeState();
-}
-
-async function performClearPresence(context: string): Promise<void> {
-    const session = getRawState();
-    clearPlaybackSession();
-    if (context === "timeout" && session.title) timedOutSession = session;
-    void onSessionEnd(context);
-
-    if (gateway.isConnected()) {
-        try {
-            await gateway.setActivity({
-                type: "STOPPED",
-                title: "",
-                episode: "",
-                coverUrl: "",
-                currentMs: 0,
-                durationMs: 0,
-                isPaused: true,
-            });
-        } catch (err) {
-            logger.error(`[${context}]`, err);
-        }
-    }
-    await currentAnimeState.setValue(null);
-}
-
-export async function publishPresence(context: string): Promise<void> {
-    // Serialize presence updates through a promise queue to prevent
-    // out-of-order TIME_UPDATE/INFO_UPDATE from overwriting customization changes.
-    const next = publishPresenceQueue.then(async () => {
-        if (!hasActiveSession()) return;
-
-        const activityEnabledValue = await activityEnabled.getValue();
-        if (!activityEnabledValue) {
-            await performClearPresence("activity_disabled");
-            return;
-        }
-
-        const rawState = getRawState();
-        const resolvedPayload = await buildResolvedPayload(rawState);
-        if (!resolvedPayload) {
-            await performClearPresence("no_resolved_payload");
-            return;
-        }
-
-        // Re-check session validity after async buildResolvedPayload to prevent
-        // races where session was cleared while building the payload.
-        if (!hasActiveSession()) {
-            await performClearPresence("session_cleared_during_build");
-            return;
-        }
-
-        try {
-            await gateway.setActivity({
-                type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
-                ...resolvedPayload,
-            });
-        } catch (err) {
-            logger.error(`[${context}]`, err);
-        }
-
-        await currentAnimeState.setValue(resolvedPayload);
-    });
-
-    publishPresenceQueue = next.catch(() => {});
-    return next;
 }
 
 export async function clearPresence(
     context: string,
     expectedTimeout?: ReturnType<typeof setTimeout>,
 ): Promise<void> {
-    // Serialize through the same queue as publishPresence to prevent races
-    const next = publishPresenceQueue.then(async () => {
-        if (
-            expectedTimeout !== undefined &&
-            activityTimeout !== expectedTimeout
-        )
-            return;
-        await performClearPresence(context);
-    });
+    if (expectedTimeout !== undefined && activityTimeout !== expectedTimeout)
+        return;
+    const session = getRawState();
+    clearPlaybackSession();
+    const revision = presenceRevision;
+    if (context === "timeout" && session.title) timedOutSession = session;
+    void onSessionEnd(context);
 
-    publishPresenceQueue = next.catch(() => {});
-    return next;
+    // STOPPED also invalidates the gateway's offline reconnect cache.
+    try {
+        await gateway.setActivity({
+            type: "STOPPED",
+            title: "",
+            episode: "",
+            coverUrl: "",
+            currentMs: 0,
+            durationMs: 0,
+            isPaused: true,
+        });
+    } catch (err) {
+        logger.error(`[${context}]`, err);
+    }
+    if (revision === presenceRevision) await currentAnimeState.setValue(null);
+}
+
+export async function publishPresence(context: string): Promise<void> {
+    if (!hasActiveSession() || authState.isLoggingOut) return;
+    const revision = ++presenceRevision;
+    const enabled = await activityEnabled.getValue();
+    if (revision !== presenceRevision) return;
+    if (!enabled) return clearPresence("activity_disabled");
+
+    const resolvedPayload = await buildResolvedPayload(getRawState());
+    if (revision !== presenceRevision || authState.isLoggingOut) return;
+    if (!resolvedPayload) return clearPresence("no_resolved_payload");
+
+    try {
+        await gateway.setActivity({
+            type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
+            ...resolvedPayload,
+        });
+    } catch (err) {
+        logger.error(`[${context}]`, err);
+    }
+    if (revision === presenceRevision)
+        await currentAnimeState.setValue(resolvedPayload);
 }
 
 export function resetActivityTimeout(): void {
