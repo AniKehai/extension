@@ -12,6 +12,7 @@ export interface WatchTimeAccumulatorData {
     serverRetryAt?: number;
     confirmed?: ConfirmedWatchTime;
     retryAfter?: number;
+    nextSyncAt?: number;
     pendingMs: number;
     siteKey: string | null;
     lastVideoMs: number | null;

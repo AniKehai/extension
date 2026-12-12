@@ -15,8 +15,8 @@ import {
 import { acknowledgeTime } from "./watchTotals";
 
 const ALARM_NAME = "leaderboard_heartbeat";
-const SYNC_MINUTES = 15;
 const MAX_DELTA_SECONDS = 900;
+const SYNC_MS = MAX_DELTA_SECONDS * 1000;
 const SERVER_SYNC_GRACE_SECONDS = 5;
 
 const MAX_WALL_DELTA_MS = 30_000;
@@ -66,17 +66,70 @@ function resetBaseline(
     };
 }
 
+function batchSize(acc: WatchTimeAccumulatorData): number {
+    return (
+        acc.sendingSeconds ??
+        Math.min(Math.floor(acc.pendingMs / 1000), MAX_DELTA_SECONDS)
+    );
+}
+
+function earliestUpload(acc: WatchTimeAccumulatorData): number {
+    const allowedAt =
+        acc.lastSyncAt === undefined
+            ? 0
+            : acc.lastSyncAt +
+              (batchSize(acc) - SERVER_SYNC_GRACE_SECONDS) * 1000;
+    return Math.max(allowedAt, acc.retryAfter ?? 0, acc.serverRetryAt ?? 0);
+}
+
+// Elapsed wall time and accumulated playback are two ways to reach the
+// same deadline. Never restart the countdown after a pause or worker restart.
+function deadline(acc: WatchTimeAccumulatorData, now: number): number {
+    const remaining = Math.max(0, SYNC_MS - acc.pendingMs);
+    return Math.max(
+        earliestUpload(acc),
+        Math.min(acc.nextSyncAt ?? Infinity, now + remaining),
+    );
+}
+
 async function updateFlushAlarm(): Promise<void> {
-    const acc = await watchTimeAccumulator.getValue();
-    const pending = acc.pendingMs >= 1000;
+    let acc = await watchTimeAccumulator.getValue();
     const existing = await browser.alarms.get(ALARM_NAME);
-    if (pending && existing?.periodInMinutes !== SYNC_MINUTES) {
-        await browser.alarms.create(ALARM_NAME, {
-            periodInMinutes: SYNC_MINUTES,
-            delayInMinutes: SYNC_MINUTES + Math.random() / 2,
-        });
-    } else if (!pending && existing) {
-        await browser.alarms.clear(ALARM_NAME);
+    if (acc.pendingMs < 1000) {
+        if (existing) await browser.alarms.clear(ALARM_NAME);
+        return;
+    }
+    const now = Date.now();
+    // Preserve an earlier scheduled alarm when upgrading from periodic sync.
+    const savedDeadline = acc.nextSyncAt;
+    if (acc.nextSyncAt === undefined && existing?.periodInMinutes) {
+        acc = { ...acc, nextSyncAt: existing.scheduledTime };
+    }
+    let when = deadline(acc, now);
+    if (when <= now) {
+        // Leave a recovery alarm in place if the worker stops mid-request.
+        await browser.alarms.create(ALARM_NAME, { when: now + SYNC_MS });
+        await flushPending("deadline");
+        acc = await watchTimeAccumulator.getValue();
+        if (acc.pendingMs < 1000) {
+            await browser.alarms.clear(ALARM_NAME);
+            return;
+        }
+        const after = Date.now();
+        when = deadline(acc, after);
+        // Offline or missing account data must not cause a tight retry loop.
+        if (when <= after) {
+            when = after + SYNC_MS;
+            acc = { ...acc, retryAfter: when };
+        }
+        await watchTimeAccumulator.setValue({ ...acc, nextSyncAt: when });
+        await browser.alarms.create(ALARM_NAME, { when });
+        return;
+    }
+    if (savedDeadline !== when)
+        await watchTimeAccumulator.setValue({ ...acc, nextSyncAt: when });
+    if (existing?.periodInMinutes || existing?.scheduledTime !== when) {
+        await browser.alarms.create(ALARM_NAME, { when });
     }
 }
 
@@ -140,7 +193,14 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
             lastVideoMs: eligible ? tick.currentMs : null,
             wasPaused: !eligible || tick.isPaused,
         });
-        if (acc.pendingMs < 1000 && pendingMs >= 1000) await updateFlushAlarm();
+        if (
+            pendingMs >= 1000 &&
+            (acc.nextSyncAt === undefined ||
+                (pendingMs > acc.pendingMs &&
+                    deadline({ ...acc, pendingMs }, now) < acc.nextSyncAt) ||
+                (now >= acc.nextSyncAt && !acc.offlinePending))
+        )
+            await updateFlushAlarm();
     });
 }
 
@@ -148,7 +208,7 @@ async function flushPending(reason: string): Promise<void> {
     const acc = await watchTimeAccumulator.getValue();
     if (
         acc.pendingMs < 1000 ||
-        Date.now() < (acc.retryAfter ?? 0) ||
+        Date.now() < earliestUpload(acc) ||
         !(await leaderboardOptIn.getValue())
     )
         return;
@@ -158,18 +218,7 @@ async function flushPending(reason: string): Promise<void> {
     }
     const token = await backendJwt.getValue();
     if (!token || !acc.owner || acc.owner !== (await getOwner())) return;
-    const batchSeconds =
-        acc.sendingSeconds ??
-        Math.min(Math.floor(acc.pendingMs / 1000), MAX_DELTA_SECONDS);
-    // Let the server's elapsed-time allowance recover before sending another
-    // batch. Sending too early would get the excess discarded by the server.
-    if (
-        acc.lastSyncAt !== undefined &&
-        Math.floor((Date.now() - acc.lastSyncAt) / 1000) +
-            SERVER_SYNC_GRACE_SECONDS <
-            batchSeconds
-    )
-        return;
+    const batchSeconds = batchSize(acc);
 
     // Freeze the amount before sending. A lost response must retry the same
     // sequence and amount even if more playback arrives before the next alarm.
@@ -269,6 +318,7 @@ async function flushPending(reason: string): Promise<void> {
         await watchTimeAccumulator.setValue({
             ...frozen,
             sequence: sequence + 1,
+            nextSyncAt: undefined,
             sendingSeconds: undefined,
             sendingBase: undefined,
             offlinePending: false,
@@ -298,10 +348,7 @@ export function flushBeforeLogout(): Promise<void> {
 }
 
 export function onHeartbeatAlarm(): Promise<void> {
-    return enqueue(async () => {
-        await flushPending("alarm");
-        await updateFlushAlarm();
-    });
+    return enqueue(updateFlushAlarm);
 }
 
 let lastRecovery = -Infinity;
