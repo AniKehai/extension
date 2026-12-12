@@ -33,7 +33,10 @@ function isContextInvalidatedError(err: unknown): boolean {
 async function sendPlaybackMessage(message: PlaybackMessage): Promise<void> {
     if (!isContextValid()) return;
     try {
-        await browser.runtime.sendMessage(message);
+        await browser.runtime.sendMessage({
+            ...message,
+            sampledAt: Date.now(),
+        });
     } catch (error) {
         if (!isContextInvalidatedError(error)) logger.warn(message.type, error);
     }
@@ -118,6 +121,13 @@ export default defineContentScript({
 
         scriptCtx = ctx;
 
+        if (window === window.top)
+            ctx.addEventListener(window, "online", () => {
+                if (isContextValid())
+                    void browser.runtime
+                        .sendMessage({ type: "NETWORK_RESTORED" })
+                        .catch(() => {});
+            });
         // Cleanup helper to tear down this instance
         const cleanup = (): void => {
             if (intervalId) clearInterval(intervalId);

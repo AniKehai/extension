@@ -1,6 +1,7 @@
 import { logger } from "@/shared/logger";
 
-export async function reinjectContentScripts(): Promise<void> {
+export async function reinjectContentScripts() {
+    let refreshed = 0;
     const { content_scripts: contentScripts = [] } =
         browser.runtime.getManifest();
 
@@ -30,6 +31,7 @@ export async function reinjectContentScripts(): Promise<void> {
 
         for (const [index, result] of results.entries()) {
             const tab = injectableTabs[index];
+            if (result.status === "fulfilled") refreshed++;
             if (result.status === "rejected") {
                 logger.warn(
                     "[reinject] Failed for tab:",
@@ -39,4 +41,5 @@ export async function reinjectContentScripts(): Promise<void> {
             }
         }
     }
+    return refreshed;
 }

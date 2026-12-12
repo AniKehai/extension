@@ -11,4 +11,5 @@ export {
     onSessionEnd,
     onSessionStart,
     recordPlaybackTick,
+    recoverWatchTime,
 } from "./heartbeat";

@@ -1,7 +1,10 @@
 import { ChartNoAxesColumn, Clock, type LucideIcon } from "lucide-react";
 import { SectionLabel } from "@/shared/ui/components/SectionLabel";
 
+import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+
 interface WatchTimeSummaryProps {
+    sync: ExtensionStatus["sync"];
     todaySeconds: number;
     weekSeconds: number;
 }
@@ -49,12 +52,21 @@ function StatCard({
 }
 
 export function WatchTimeSummary({
+    sync,
     todaySeconds,
     weekSeconds,
 }: WatchTimeSummaryProps) {
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">
-            <SectionLabel>Watchtime</SectionLabel>
+            <div className="flex items-center justify-between gap-1">
+                <SectionLabel>Watchtime</SectionLabel>
+                <span
+                    role="status"
+                    className={`text-[11px] font-medium tabular-nums ${sync.warning ? "text-amber" : "text-on-surface-variant"}`}
+                >
+                    {sync.label}
+                </span>
+            </div>
             <div className="flex min-h-0 flex-1 gap-3">
                 <StatCard
                     label="Today"

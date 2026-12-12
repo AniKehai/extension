@@ -152,7 +152,10 @@ async function flushPending(reason: string): Promise<void> {
         !(await leaderboardOptIn.getValue())
     )
         return;
-    if (globalThis.navigator?.onLine === false) return;
+    if (globalThis.navigator?.onLine === false) {
+        await watchTimeAccumulator.setValue({ ...acc, offlinePending: true });
+        return;
+    }
     const token = await backendJwt.getValue();
     if (!token || !acc.owner || acc.owner !== (await getOwner())) return;
     const batchSeconds =
@@ -216,9 +219,24 @@ async function flushPending(reason: string): Promise<void> {
             }
             return send(refreshed);
         });
+        // Keep the frozen sequence when an outage returns a malformed success body.
+        if (
+            !result ||
+            (result.accepted === true
+                ? result.addedSeconds !== deltaSeconds &&
+                  !(result.replayed && result.addedSeconds === 0)
+                : result.accepted !== false ||
+                  (result.reason !== "opted_out" && result.reason !== "wait"))
+        ) {
+            throw new Error("Watch-time acknowledgement unavailable");
+        }
     } catch (error) {
         await watchTimeAccumulator.setValue({
             ...frozen,
+            offlinePending: error instanceof ApiError && error.isNetworkError(),
+            serverRetryAt:
+                Date.now() +
+                (error instanceof ApiError ? error.retryAfterMs : 0),
             failures: (acc.failures ?? 0) + 1,
             retryAfter:
                 Date.now() +
@@ -253,6 +271,8 @@ async function flushPending(reason: string): Promise<void> {
             sequence: sequence + 1,
             sendingSeconds: undefined,
             sendingBase: undefined,
+            offlinePending: false,
+            serverRetryAt: 0,
             failures: 0,
             retryAfter: 0,
             lastSyncAt: now,
@@ -265,6 +285,8 @@ async function flushPending(reason: string): Promise<void> {
     } else if (result.reason === "wait") {
         await watchTimeAccumulator.setValue({
             ...frozen,
+            offlinePending: false,
+            failures: 0,
             retryAfter: Date.now() + (result.retryAfterSeconds ?? 900) * 1000,
         });
     }
@@ -278,6 +300,23 @@ export function flushBeforeLogout(): Promise<void> {
 export function onHeartbeatAlarm(): Promise<void> {
     return enqueue(async () => {
         await flushPending("alarm");
+        await updateFlushAlarm();
+    });
+}
+
+let lastRecovery = -Infinity;
+export function recoverWatchTime() {
+    return enqueue(async () => {
+        const acc = await watchTimeAccumulator.getValue();
+        if (
+            !acc.offlinePending ||
+            Date.now() < (acc.serverRetryAt ?? 0) ||
+            Date.now() - lastRecovery < 60000
+        )
+            return;
+        lastRecovery = Date.now();
+        await watchTimeAccumulator.setValue({ ...acc, retryAfter: 0 });
+        await flushPending("online");
         await updateFlushAlarm();
     });
 }

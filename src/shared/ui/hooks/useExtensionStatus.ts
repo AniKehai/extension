@@ -22,10 +22,27 @@ import {
     loginDiscord,
     logoutDiscord,
 } from "../lib/runtime-messages";
+import { syncStatus } from "../lib/syncStatus";
 import { useLeaderboardPreference } from "./useLeaderboardPreference";
 import { usePlaybackPreferences } from "./usePlaybackPreferences";
 
 export function useExtensionStatus() {
+    const [online, setOnline] = useState(() => navigator.onLine);
+    useEffect(() => {
+        const update = () => {
+            setOnline(navigator.onLine);
+            if (navigator.onLine)
+                void browser.runtime
+                    .sendMessage({ type: "NETWORK_RESTORED" })
+                    .catch(() => {});
+        };
+        window.addEventListener("online", update);
+        window.addEventListener("offline", update);
+        return () => {
+            window.removeEventListener("online", update);
+            window.removeEventListener("offline", update);
+        };
+    }, []);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isGatewayReady, setIsGatewayReady] = useState(false);
 
@@ -176,7 +193,13 @@ export function useExtensionStatus() {
         watchTimeAccumulator
             .getValue()
             .then((value) => {
-                if (mounted && !receivedAccumulator) setAccumulator(value);
+                if (mounted && !receivedAccumulator) {
+                    setAccumulator(value);
+                    if (value.offlinePending && navigator.onLine)
+                        void browser.runtime
+                            .sendMessage({ type: "NETWORK_RESTORED" })
+                            .catch(() => {});
+                }
             })
             .catch((error: unknown) =>
                 logger.warn("[popup] watch time read failed", error),
@@ -274,6 +297,8 @@ export function useExtensionStatus() {
     return {
         ...preferences,
         ...membership,
+        online,
+        sync: syncStatus(accumulator, membership.leaderboardOptIn, online),
         isAuthenticated,
         isGatewayReady,
         userStats,

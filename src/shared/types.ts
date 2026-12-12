@@ -60,17 +60,20 @@ export type ViewName = "home" | "presence" | "sites" | "account";
 
 export type RuntimeMessage =
     | { type: "GET_STATUS" }
+    | { type: "GET_PRESENCE_STATUS" }
+    | { type: "NETWORK_RESTORED" | "RECONNECT_DISCORD" }
     | { type: "LOGIN_DISCORD" }
     | { type: "LOGOUT_DISCORD" }
     | { type: "SET_ACTIVITY_ENABLED"; enabled: boolean }
     | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
     | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
     | { type: "SET_CHECK_ACTIVITY_INTERVAL"; value: number }
-    | { type: "STOPPED"; siteKey?: string }
+    | { type: "STOPPED"; sampledAt?: number; siteKey?: string }
     | { type: "FETCH_DISCORD_USER" }
     | { type: "REINJECT_CONTENT_SCRIPTS" }
     | {
           type: "INFO_UPDATE";
+          sampledAt?: number;
           siteKey: string;
           metadata: AnimeMetadata;
           pageUrl: string;
@@ -78,6 +81,7 @@ export type RuntimeMessage =
       }
     | {
           type: "TIME_UPDATE";
+          sampledAt?: number;
           siteKey: string;
           progress: ProgressStats;
       };

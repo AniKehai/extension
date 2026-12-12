@@ -60,7 +60,7 @@ export async function buildResolvedPayload(
         rawState.coverUrl,
         rawState.title,
         rawState.anilistId,
-    );
+    ).catch(() => null);
 
     const sanitizedCoverUrl = sanitizeCoverUrl(resolvedCoverUrl);
 
@@ -97,7 +97,7 @@ export async function buildResolvedPayload(
             ? strategyByKey[rawState.siteKey]?.displayName
             : undefined,
         pageUrl: rawState.pageUrl ?? undefined,
-        updatedAt: Date.now(),
+        updatedAt: rawState.updatedAt,
     };
 
     return resolved;

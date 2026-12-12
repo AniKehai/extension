@@ -8,6 +8,7 @@ import { SettingRow } from "@/shared/ui/components/SettingRow";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { getExtensionVersion } from "@/shared/version";
+import { Diagnostics } from "./Diagnostics";
 import type { SectionProps } from "./SettingsGroup";
 import { Group } from "./SettingsGroup";
 
@@ -181,7 +182,8 @@ export function AccountSection({ status }: SectionProps) {
                 />
             </Group>
 
-            <Group title="Diagnostics">
+            <Diagnostics status={status} />
+            <Group title="Usage statistics">
                 <ToggleSwitch
                     checked={status.telemetryEnabled}
                     onChange={status.toggleTelemetryEnabled}

@@ -16,6 +16,7 @@ export class DiscordGateway {
     private isManualDisconnect = false;
     private reconnectAttempts = 0;
     private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    private sentActivity = false;
     private lastSentPresenceJson: string | null = null;
     private presenceQueue: Promise<void> = Promise.resolve();
     private seq: number | null = null;
@@ -47,6 +48,7 @@ export class DiscordGateway {
         }
 
         this.isManualDisconnect = false;
+        this.sentActivity = false;
         this.lastSentPresenceJson = null;
         this.presenceQueue = Promise.resolve();
         this.seq = null;
@@ -294,9 +296,6 @@ export class DiscordGateway {
             logger.log("[Gateway] Sent clear payload to remove timestamps");
         }
 
-        this.lastSentPresenceJson = serializedPayload;
-        this.hadTimestamps = !isStopped && timestamps !== undefined;
-
         logger.log("[Gateway] Sending presence payload:", () =>
             JSON.stringify(payload, null, 2),
         );
@@ -309,6 +308,9 @@ export class DiscordGateway {
             return;
         }
         this.ws.send(serializedPayload);
+        this.sentActivity = !isStopped;
+        this.lastSentPresenceJson = serializedPayload;
+        this.hadTimestamps = !isStopped && timestamps !== undefined;
     }
 
     public disconnect() {
@@ -322,6 +324,7 @@ export class DiscordGateway {
             clearTimeout(this.reconnectTimeout);
             this.reconnectTimeout = null;
         }
+        this.sentActivity = false;
         this.lastSentPresenceJson = null;
         this.presenceQueue = Promise.resolve();
         this.hadTimestamps = false;
@@ -330,6 +333,10 @@ export class DiscordGateway {
         if (wasReady) {
             this.onReadyChange?.(false);
         }
+    }
+
+    public hasSentActivity(): boolean {
+        return this.isReady && this.sentActivity;
     }
 
     public isConnected(): boolean {

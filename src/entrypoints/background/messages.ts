@@ -6,6 +6,7 @@ import {
 import {
     clearPendingWatchTime,
     flushBeforeLogout,
+    recoverWatchTime,
 } from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { apiClient } from "@/shared/api/client";
@@ -51,6 +52,29 @@ export function setupMessageListener(): void {
 
                 if (message.type === "STOPPED") {
                     await handleStopped(message, sender);
+                    return;
+                }
+
+                if (
+                    message.type === "RECONNECT_DISCORD" ||
+                    message.type === "NETWORK_RESTORED"
+                ) {
+                    if (!authState.isLoggingOut) {
+                        if (message.type === "RECONNECT_DISCORD")
+                            gateway.disconnect();
+                        if (!gateway.isConnected())
+                            void gateway
+                                .connect()
+                                .catch((error) =>
+                                    logger.warn(
+                                        "[gateway] reconnect failed",
+                                        error,
+                                    ),
+                                );
+                        if (message.type === "NETWORK_RESTORED")
+                            await recoverWatchTime();
+                    }
+                    sendResponse({ success: true });
                     return;
                 }
 
@@ -174,6 +198,10 @@ export function setupMessageListener(): void {
                     return;
                 }
 
+                if (message.type === "GET_PRESENCE_STATUS") {
+                    sendResponse({ sent: gateway.hasSentActivity() });
+                    return;
+                }
                 if (message.type === "GET_STATUS") {
                     const storage = await browser.storage.local.get([
                         "discord_token",
@@ -200,8 +228,8 @@ export function setupMessageListener(): void {
                 }
 
                 if (message.type === "REINJECT_CONTENT_SCRIPTS") {
-                    await reinjectContentScripts();
-                    sendResponse({ success: true });
+                    const refreshed = await reinjectContentScripts();
+                    sendResponse({ success: true, refreshed });
                     return;
                 }
             };

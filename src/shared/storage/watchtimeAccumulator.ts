@@ -8,6 +8,8 @@ export interface WatchTimeAccumulatorData {
     sendingSeconds?: number;
     sendingBase?: ConfirmedWatchTime;
     failures?: number;
+    offlinePending?: boolean;
+    serverRetryAt?: number;
     confirmed?: ConfirmedWatchTime;
     retryAfter?: number;
     pendingMs: number;

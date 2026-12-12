@@ -16,16 +16,21 @@ export function parseTimeText(timeStr: string | null | undefined): number {
 export function getStandardVideoStats() {
     let bestVideo: HTMLVideoElement | null = null;
     let maxArea = -1;
+    let playing = false;
 
     for (const video of document.querySelectorAll("video")) {
-        if (!video.paused && !video.ended && Number.isFinite(video.duration)) {
-            bestVideo = video;
-            break;
-        }
-
+        const active =
+            !video.paused && !video.ended && Number.isFinite(video.duration);
         const rect = video.getBoundingClientRect();
         const area = rect.width * rect.height;
-        if (area > maxArea) {
+        if (
+            area <= 0 &&
+            !video.matches(":fullscreen") &&
+            document.pictureInPictureElement !== video
+        )
+            continue;
+        if ((active && !playing) || (active === playing && area > maxArea)) {
+            playing = active;
             maxArea = area;
             bestVideo = video;
         }

@@ -20,10 +20,15 @@ import {
     isTrackedTab,
     publishPresence,
     resetActivityTimeout,
+    settingsState,
     timedOutSession,
 } from "./state";
 
 // A stop or a newer page poll can arrive while the previous poll reads storage.
+let episodeStart = 0;
+let lastProgress = 0;
+let playerFrame: number | undefined;
+let latestMetadata = 0;
 const pendingInfo = new Map<number, symbol>();
 
 export function cancelPendingInfo(tabId: number): void {
@@ -32,7 +37,10 @@ export function cancelPendingInfo(tabId: number): void {
 
 export async function handleInfoUpdate(
     message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
-    sender: { tab?: { id?: number; active?: boolean; windowId?: number } },
+    sender: {
+        frameId?: number;
+        tab?: { id?: number; active?: boolean; windowId?: number };
+    },
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleInfoUpdate] Ignoring update from tab without id");
@@ -40,6 +48,8 @@ export async function handleInfoUpdate(
     }
 
     const senderTabId = sender.tab.id;
+    const sampledAt = message.sampledAt ?? Date.now();
+    if (sampledAt < latestMetadata && isTrackedTab(senderTabId)) return;
     const poll = Symbol();
     pendingInfo.set(senderTabId, poll);
     const { siteKey, metadata, pageUrl, isPaused } = message;
@@ -88,6 +98,7 @@ export async function handleInfoUpdate(
         return;
     }
 
+    latestMetadata = sampledAt;
     const sameEpisode =
         wasActiveSession &&
         rawStateBefore.tabId === senderTabId &&
@@ -105,6 +116,9 @@ export async function handleInfoUpdate(
         )
             return;
     } else {
+        episodeStart = sampledAt;
+        lastProgress = 0;
+        playerFrame = undefined;
         forgetTimedOutSession();
         clearActivityTimeout();
         updateProgressStats({
@@ -146,13 +160,17 @@ export async function handleInfoUpdate(
 
 export async function handleTimeUpdate(
     message: Extract<RuntimeMessage, { type: "TIME_UPDATE" }>,
-    sender: { tab?: { id?: number; active?: boolean; windowId?: number } },
+    sender: {
+        frameId?: number;
+        tab?: { id?: number; active?: boolean; windowId?: number };
+    },
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleTimeUpdate] Ignoring update from tab without id");
         return;
     }
 
+    const sampledAt = message.sampledAt ?? Date.now();
     const { currentMs, durationMs, isPaused } = message.progress;
     if (
         typeof isPaused !== "boolean" ||
@@ -180,6 +198,18 @@ export async function handleTimeUpdate(
     if (!session || (session.siteKey && disabled?.includes(session.siteKey)))
         return;
 
+    // Discard samples captured before an episode switch, including reads that
+    // completed out of order. A paused secondary frame cannot pause a live one.
+    if (sampledAt < episodeStart || sampledAt < lastProgress) return;
+    if (
+        session !== suspended &&
+        playerFrame !== undefined &&
+        sender.frameId !== playerFrame &&
+        sampledAt - lastProgress <
+            settingsState.checkActivityInterval * 2000 + 1000 &&
+        (isPaused || !activeSession.isPaused)
+    )
+        return;
     if (session === suspended) {
         // Embedded players may resolve to a different scraper on shared hosts.
         // The saved episode and tab own the session; the player only supplies progress.
@@ -199,6 +229,8 @@ export async function handleTimeUpdate(
         if (session.siteKey) void onSessionStart(session.siteKey);
     }
 
+    playerFrame = sender.frameId;
+    lastProgress = sampledAt;
     const isActiveTab = sender.tab.active === true;
 
     // Record playback tick for watchtime tracking - MUST be called before any early returns
@@ -237,13 +269,21 @@ export async function handleTimeUpdate(
 
 export async function handleStopped(
     _message: Extract<RuntimeMessage, { type: "STOPPED" }>,
-    sender: { tab?: { id?: number; active?: boolean; windowId?: number } },
+    sender: {
+        frameId?: number;
+        tab?: { id?: number; active?: boolean; windowId?: number };
+    },
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleStopped] Ignoring STOPPED from tab without id");
         return;
     }
 
+    if (
+        (_message.sampledAt ?? Date.now()) < latestMetadata &&
+        isTrackedTab(sender.tab.id)
+    )
+        return;
     cancelPendingInfo(sender.tab.id);
     if (!isTrackedTab(sender.tab.id)) return;
 
