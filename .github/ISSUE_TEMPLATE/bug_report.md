@@ -27,8 +27,9 @@ What you expected to see on your Discord Rich Presence.
 
 **Screenshots / logs**
 Add screenshots of your Discord status and, if you can, the extension logs.
-How to turn logs on: open the extension's background service worker console and run `enable_logs = true`
-(see https://github.com/AniKehai/extension/blob/main/docs/troubleshooting.md#how-to-turn-on-logs).
+To enable logs, run `enable_logs = true` in the extension’s background console. Run `enable_logs = false` when finished. Remove tokens and personal information before sharing logs or screenshots.
+
+> Want to work on a fix? Ask the developer in the [community Discord server](https://discord.gg/3MBMWCJs8d) before you start.
 
 **Environment**
 
