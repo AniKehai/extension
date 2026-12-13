@@ -6,6 +6,7 @@
 import type { ChangelogEntry, ChangelogsQueryParams } from "@/shared/api";
 import { apiClient, safeApiCall } from "@/shared/api";
 import { changelogs as changelogsStorage } from "@/shared/storage";
+import { getExtensionVersion } from "@/shared/version";
 
 /**
  * Fetch changelogs from backend and update storage
@@ -14,7 +15,7 @@ export async function fetchChangelogs(
     params: ChangelogsQueryParams = {},
 ): Promise<ChangelogEntry[] | null> {
     return safeApiCall(async () => {
-        const version = browser.runtime.getManifest().version;
+        const version = getExtensionVersion();
         const { changelog_cache } =
             await browser.storage.local.get("changelog_cache");
         const key = `${version}-${String(params.limit)}`;

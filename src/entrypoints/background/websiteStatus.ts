@@ -1,5 +1,6 @@
 import { logger } from "@/shared/logger";
 import { activityEnabled } from "@/shared/storage";
+import { getExtensionVersion } from "@/shared/version";
 import { gateway } from "./state";
 export function setupExternalMessageListener(): void {
     browser.runtime.onMessageExternal.addListener(
@@ -33,7 +34,7 @@ export function setupExternalMessageListener(): void {
                             await activityEnabled.getValue();
                         sendResponse({
                             installed: true,
-                            version: manifest.version,
+                            version: getExtensionVersion(),
                             isAuthenticated:
                                 typeof storage.discord_token === "string" &&
                                 !!storage.discord_token,

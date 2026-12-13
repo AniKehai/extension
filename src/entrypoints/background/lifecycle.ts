@@ -1,5 +1,6 @@
 import { logger } from "@/shared/logger";
 import { contentScriptsInjected } from "@/shared/storage";
+import { getExtensionVersion } from "@/shared/version";
 import { reinjectContentScripts } from "./injection";
 
 let lastSeenVersion: string | null = null;
@@ -79,7 +80,7 @@ export async function ensureContentScriptsInjected(
 
 export function setupLifecycleListeners(): void {
     browser.runtime.onInstalled.addListener(async (details) => {
-        const currentVersion = browser.runtime.getManifest().version;
+        const currentVersion = getExtensionVersion();
 
         // Always reinject content scripts on install or update
         await ensureContentScriptsInjected(true);
@@ -95,7 +96,7 @@ export function setupLifecycleListeners(): void {
             lastSeenVersion = currentVersion;
         } else if (details.reason === "update") {
             // Fallback to reading from storage.local if initLastSeenVersion hasn't completed yet
-            let previousVersion = lastSeenVersion ?? details.previousVersion;
+            let previousVersion = lastSeenVersion;
             if (previousVersion === null) {
                 const storage =
                     await browser.storage.local.get("last_seen_version");
