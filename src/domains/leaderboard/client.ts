@@ -51,12 +51,22 @@ export async function fetchLeaderboard(
 let preferenceRevision = 0;
 let preferenceWrites = 0;
 
-async function authenticated<T>(operation: () => Promise<T>): Promise<T> {
+async function authenticated<T>(
+    operation: () => Promise<T>,
+    expectedOwner?: string,
+): Promise<T | null> {
     const jwt = await backendJwt.getValue();
     const { discord_token: token } =
         await browser.storage.local.get("discord_token");
-    if (!jwt || typeof token !== "string" || !token)
-        throw new Error("Sign in to Discord first.");
+    // Discord signs in before the backend exchange completes. The JWT
+    // watcher refreshes stats once the session is ready.
+    if (
+        !jwt ||
+        typeof token !== "string" ||
+        !token ||
+        (expectedOwner !== undefined && token !== expectedOwner)
+    )
+        return null;
     apiClient.setToken(jwt);
     try {
         return await operation();
@@ -87,7 +97,8 @@ export async function fetchUserStats(): Promise<UserStatsResponse | null> {
     if (pendingStats?.owner === token && pendingStats.revision === revision)
         return pendingStats.request;
     const request = safeApiCall(async () => {
-        const data = await authenticated(() => apiClient.getUserStats());
+        const data = await authenticated(() => apiClient.getUserStats(), token);
+        if (!data) return null;
         const current = await browser.storage.local.get("discord_token");
         if (current.discord_token !== owner.discord_token) return null;
         if (!preferenceWrites && revision === preferenceRevision) {
@@ -111,6 +122,7 @@ export async function updateLeaderboardOptIn(
         const data = await authenticated(() =>
             apiClient.updatePreferences({ leaderboardOptIn: optIn }),
         );
+        if (!data) throw new Error("Sign in to Discord first.");
         await leaderboardOptIn.setValue(data.leaderboardOptIn);
         const stats = await userStatsStorage.getValue();
         if (stats)

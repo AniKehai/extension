@@ -2,6 +2,7 @@ import { refreshDiscordUserOnStartup } from "@/domains/discord";
 import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
 import { sendAnalyticsPing } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
+import { checkActivityInterval, disabledSites } from "@/shared/storage";
 
 import {
     ensureContentScriptsInjected,
@@ -14,6 +15,37 @@ import { gateway, initGateway, setupCustomizationWatchers } from "./state";
 import { setupExternalMessageListener } from "./websiteStatus";
 
 export default defineBackground(() => {
+    const local = browser.storage.local as typeof browser.storage.local & {
+        setAccessLevel?: (options: {
+            accessLevel: "TRUSTED_CONTEXTS";
+        }) => Promise<void>;
+    };
+    void local
+        .setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
+        .catch(() => logger.error("Storage isolation unavailable"));
+    const notifyPlayback = () => {
+        const matches =
+            browser.runtime
+                .getManifest()
+                .content_scripts?.flatMap((script) => script.matches ?? []) ??
+            [];
+        if (!matches.length) return;
+        void browser.tabs
+            .query({ url: matches })
+            .then((tabs) => {
+                for (const tab of tabs) {
+                    if (tab.id !== undefined && !tab.discarded)
+                        void browser.tabs
+                            .sendMessage(tab.id, {
+                                type: "PLAYBACK_SETTINGS_CHANGED",
+                            })
+                            .catch(() => {});
+                }
+            })
+            .catch(() => logger.warn("Could not notify playback tabs"));
+    };
+    checkActivityInterval.watch(notifyPlayback);
+    disabledSites.watch(notifyPlayback);
     // Set logger entrypoint
     logger.setEntrypoint("background");
 

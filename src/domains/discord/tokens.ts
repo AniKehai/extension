@@ -85,6 +85,11 @@ async function performRefresh(): Promise<string | null> {
         });
         const data = await res.json();
 
+        // A late refresh must not overwrite a newer login or undo logout.
+        const current = await browser.storage.local.get(
+            "discord_refresh_token",
+        );
+        if (current.discord_refresh_token !== refreshToken) return null;
         if (data.access_token) {
             const expiresAt = Date.now() + data.expires_in * 1000;
             await browser.storage.local.set({

@@ -66,10 +66,10 @@ export class ApiTransport {
         this.jwt = token;
     }
 
-    private buildHeaders(init?: RequestInit): Headers {
+    private buildHeaders(path: string, init?: RequestInit): Headers {
         const headers = new Headers(init?.headers);
         headers.set("Content-Type", "application/json");
-        if (this.jwt) {
+        if (this.jwt && path !== "/v1/analytics/ping") {
             headers.set("Authorization", `Bearer ${this.jwt}`);
         }
         return headers;
@@ -115,7 +115,7 @@ export class ApiTransport {
         try {
             const res = await fetch(`${this.baseUrl}${path}`, {
                 ...fetchInit,
-                headers: this.buildHeaders(fetchInit),
+                headers: this.buildHeaders(path, fetchInit),
                 signal: controller.signal,
             });
 

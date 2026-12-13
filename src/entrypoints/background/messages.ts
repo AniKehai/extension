@@ -13,7 +13,9 @@ import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
+    checkActivityInterval,
     currentAnimeState,
+    disabledSites,
     privacyEnabled,
 } from "@/shared/storage";
 import { backendJwt } from "@/shared/storage/backendJwt";
@@ -37,7 +39,33 @@ import {
 export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
         (message: RuntimeMessage, sender, sendResponse) => {
+            if (
+                !message ||
+                sender.id !== browser.runtime.id ||
+                typeof message.type !== "string"
+            )
+                return false;
+            const fromUI = sender.url?.startsWith(browser.runtime.getURL("/"));
+            if (
+                !fromUI &&
+                ![
+                    "INFO_UPDATE",
+                    "TIME_UPDATE",
+                    "STOPPED",
+                    "NETWORK_RESTORED",
+                    "GET_PLAYBACK_SETTINGS",
+                ].includes(message.type)
+            )
+                return false;
             const handleMessage = async () => {
+                if (message.type === "GET_PLAYBACK_SETTINGS") {
+                    const [interval, disabled] = await Promise.all([
+                        checkActivityInterval.getValue(),
+                        disabledSites.getValue(),
+                    ]);
+                    sendResponse({ interval, disabled });
+                    return;
+                }
                 await settingsReady;
 
                 if (message.type === "INFO_UPDATE") {
@@ -140,6 +168,9 @@ export function setupMessageListener(): void {
                         await browser.storage.local.remove([
                             "discord_token",
                             "watch_owner",
+                            "oauth_verifier",
+                            "oauth_state",
+                            "oauth_expires_at",
                             "discord_refresh_token",
                             "discord_token_expires_at",
                         ]);

@@ -61,11 +61,6 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
         const challenge = await generateCodeChallenge(verifier);
         const state = generateOAuthState();
 
-        await browser.storage.local.set({
-            oauth_verifier: verifier,
-            oauth_state: state,
-        });
-
         const hasLaunchWebAuthFlow =
             typeof browser?.identity?.getRedirectURL === "function" &&
             typeof browser?.identity?.launchWebAuthFlow === "function";
@@ -106,6 +101,7 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             await browser.storage.local.remove([
                 "oauth_verifier",
                 "oauth_state",
+                "oauth_expires_at",
             ]);
 
             // Exchange Discord access token for backend JWT
@@ -116,13 +112,23 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             return { status: "token" };
         }
 
+        // Only the tab-based flow needs state across background restarts.
+        await browser.storage.local.set({
+            oauth_verifier: verifier,
+            oauth_state: state,
+            oauth_expires_at: Date.now() + 10 * 60_000,
+        });
         const authUrl = buildAuthUrl(MOBILE_REDIRECT_URI, challenge, state);
         await browser.tabs.create({ url: authUrl });
 
         return { status: "pending" };
     } catch (error) {
         logger.error("Auth Error:", error);
-        await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
+        await browser.storage.local.remove([
+            "oauth_verifier",
+            "oauth_state",
+            "oauth_expires_at",
+        ]);
         return {
             status: "failed",
             error: error instanceof Error ? error.message : "Auth Error",
@@ -167,32 +173,36 @@ export async function processLocalhostRedirect(
     try {
         const url = new URL(urlStr);
 
-        const errorParam =
-            url.searchParams.get("error_description") ||
-            url.searchParams.get("error");
-        if (errorParam) {
-            await browser.storage.local.remove([
-                "oauth_verifier",
-                "oauth_state",
-            ]);
-            return {
-                success: false,
-                error: decodeURIComponent(errorParam.replace(/\+/g, " ")),
-            };
-        }
-
-        // Validate state parameter
-        const returnedState = url.searchParams.get("state");
-        const storage = await browser.storage.local.get("oauth_state");
-        const expectedState = storage.oauth_state as string;
-        if (!expectedState || returnedState !== expectedState) {
-            await browser.storage.local.remove([
-                "oauth_verifier",
-                "oauth_state",
-            ]);
+        const expected = new URL(MOBILE_REDIRECT_URI);
+        const session = await browser.storage.local.get([
+            "oauth_state",
+            "oauth_verifier",
+            "oauth_expires_at",
+        ]);
+        if (
+            url.origin !== expected.origin ||
+            url.pathname !== expected.pathname ||
+            !session.oauth_state ||
+            url.searchParams.get("state") !== session.oauth_state
+        ) {
             return {
                 success: false,
                 error: "OAuth state mismatch. Please try logging in again.",
+            };
+        }
+        if (
+            typeof session.oauth_expires_at !== "number" ||
+            Date.now() >= session.oauth_expires_at ||
+            url.searchParams.has("error")
+        ) {
+            await browser.storage.local.remove([
+                "oauth_verifier",
+                "oauth_state",
+                "oauth_expires_at",
+            ]);
+            return {
+                success: false,
+                error: "Authorization expired or cancelled. Please try again.",
             };
         }
 
@@ -201,6 +211,7 @@ export async function processLocalhostRedirect(
             await browser.storage.local.remove([
                 "oauth_verifier",
                 "oauth_state",
+                "oauth_expires_at",
             ]);
             return {
                 success: false,
@@ -208,13 +219,13 @@ export async function processLocalhostRedirect(
             };
         }
 
-        const tokenStorage = await browser.storage.local.get("oauth_verifier");
-        const verifier = tokenStorage.oauth_verifier as string;
+        const verifier = session.oauth_verifier;
 
         if (!verifier || typeof verifier !== "string") {
             await browser.storage.local.remove([
                 "oauth_verifier",
                 "oauth_state",
+                "oauth_expires_at",
             ]);
             return {
                 success: false,
@@ -227,7 +238,11 @@ export async function processLocalhostRedirect(
             MOBILE_REDIRECT_URI,
             verifier,
         );
-        await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
+        await browser.storage.local.remove([
+            "oauth_verifier",
+            "oauth_state",
+            "oauth_expires_at",
+        ]);
 
         // Exchange Discord access token for backend JWT
         await exchangeForBackendToken(accessToken);
@@ -237,7 +252,11 @@ export async function processLocalhostRedirect(
         return { success: true, token: accessToken };
     } catch (e) {
         logger.error("Mobile Exchange Error:", e);
-        await browser.storage.local.remove(["oauth_verifier", "oauth_state"]);
+        await browser.storage.local.remove([
+            "oauth_verifier",
+            "oauth_state",
+            "oauth_expires_at",
+        ]);
         const message =
             e instanceof Error
                 ? e.message

@@ -26,22 +26,22 @@
 
 :root {
     /* Surfaces & Borders */
-    --color-surface: #13141a;
-    --color-surface-low: #191b23;
-    --color-surface-container: #1e202a;
-    --color-surface-high: #272a36;
-    --color-outline-variant: #2c2f3e;
-    --color-outline: #6e7489;
+    --color-surface: #0b0a0f;
+    --color-surface-low: #12101a;
+    --color-surface-container: #191624;
+    --color-surface-high: #262133;
+    --color-outline-variant: #332d42;
+    --color-outline: #7c5d8c;
 
     /* Text & Accents */
-    --color-on-surface: #f1f5f9;
-    --color-on-surface-variant: #9ba1b4;
-    --color-primary: #22d3ee;
-    --color-on-primary: #042f38;
-    --color-primary-container: #0e4a57;
-    --color-on-primary-container: #a5f3fc;
-    --color-switch-thumb: #94a3b8;
-    --color-idle: #94a3b8;
+    --color-on-surface: #f4f4f8;
+    --color-on-surface-variant: #b2afc4;
+    --color-primary: #7bc8f6;
+    --color-on-primary: #0b0a0f;
+    --color-primary-container: #453351;
+    --color-on-primary-container: #f2e5ff;
+    --color-switch-thumb: #b2afc4;
+    --color-idle: #b2afc4;
     --color-discord: #5865f2;
     --color-success: #34d399;
     --color-error: #f87171;

@@ -1,3 +1,8 @@
+import { useEffect, useState } from "react";
+import {
+    browserAllowsAnalytics,
+    updateAnalytics,
+} from "@/shared/analyticsConsent";
 import {
     activityEnabled,
     checkActivityInterval,
@@ -63,9 +68,33 @@ export function usePlaybackPreferences(setError: (message: string) => void) {
     );
     const [telemetryEnabledState, toggleTelemetryEnabled] = usePreference(
         telemetryEnabled,
-        true,
+        false,
         setError,
+        updateAnalytics,
     );
+    const [granted, setGranted] = useState(
+        import.meta.env.BROWSER !== "firefox",
+    );
+    useEffect(() => {
+        if (import.meta.env.BROWSER !== "firefox") return;
+        let revision = 0;
+        const refresh = () => {
+            const current = ++revision;
+            void browserAllowsAnalytics()
+                .catch(() => false)
+                .then((ok) => {
+                    if (current === revision) setGranted(ok);
+                });
+        };
+        browser.permissions.onAdded.addListener(refresh);
+        browser.permissions.onRemoved.addListener(refresh);
+        refresh();
+        return () => {
+            revision++;
+            browser.permissions.onAdded.removeListener(refresh);
+            browser.permissions.onRemoved.removeListener(refresh);
+        };
+    }, []);
     const [disabledSitesState, setDisabledSitesState] = usePreference(
         disabledSites,
         [] as string[],
@@ -86,7 +115,7 @@ export function usePlaybackPreferences(setError: (message: string) => void) {
         showProgressBar: showProgressBarState,
         titleAsActivityName: titleAsActivityNameState,
         disabledSites: disabledSitesState,
-        telemetryEnabled: telemetryEnabledState,
+        telemetryEnabled: granted && telemetryEnabledState,
         toggleActivity,
         togglePrivacy,
         updateResetActivityTimeout,

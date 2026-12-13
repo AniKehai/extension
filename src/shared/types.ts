@@ -61,6 +61,7 @@ export type ViewName = "home" | "presence" | "sites" | "account";
 export type RuntimeMessage =
     | { type: "GET_STATUS" }
     | { type: "GET_PRESENCE_STATUS" }
+    | { type: "GET_PLAYBACK_SETTINGS" }
     | { type: "NETWORK_RESTORED" | "RECONNECT_DISCORD" }
     | { type: "LOGIN_DISCORD" }
     | { type: "LOGOUT_DISCORD" }

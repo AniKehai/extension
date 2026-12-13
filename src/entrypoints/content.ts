@@ -2,7 +2,8 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { getContentScriptMatches } from "@/domains/scraper";
 import { type PlaybackMessage, pollPage } from "@/domains/scraper/pollPage";
 import { logger } from "@/shared/logger";
-import { checkActivityInterval, disabledSites } from "@/shared/storage";
+
+let settingsRevision = 0;
 
 let currentCheckInterval = 5;
 let currentDisabledSites = new Set<string>();
@@ -51,7 +52,6 @@ async function scrapeAndSend(): Promise<void> {
         if (!isContextInvalidatedError(err)) {
             logger.error("scrapeAndSend failed:", err);
         }
-        // Stop interval on context invalidation to prevent further errors
         if (isContextInvalidatedError(err) || !isContextValid()) {
             if (intervalId) clearInterval(intervalId);
             intervalId = null;
@@ -71,18 +71,27 @@ async function refreshSettings(): Promise<void> {
     if (!isContextValid()) return;
 
     try {
-        currentCheckInterval = (await checkActivityInterval.getValue()) ?? 5;
-        currentDisabledSites = new Set((await disabledSites.getValue()) ?? []);
+        const revision = ++settingsRevision;
+        const settings = await browser.runtime.sendMessage({
+            type: "GET_PLAYBACK_SETTINGS",
+        });
+        if (revision !== settingsRevision || !isContextValid()) return;
+        if (
+            !settings ||
+            !Array.isArray(settings.disabled) ||
+            !Number.isFinite(settings.interval)
+        )
+            throw new Error("Missing playback settings");
+        currentCheckInterval = Math.max(1, settings.interval);
+        currentDisabledSites = new Set(settings.disabled);
         startInterval();
     } catch (err) {
         if (!isContextInvalidatedError(err) && isContextValid()) {
             logger.warn("refreshSettings failed:", err);
         }
-        // Stop interval on context invalidation
-        if (isContextInvalidatedError(err) || !isContextValid()) {
-            if (intervalId) clearInterval(intervalId);
-            intervalId = null;
-        }
+        if (intervalId) clearInterval(intervalId);
+        intervalId = null;
+        throw err;
     }
 }
 
@@ -132,17 +141,8 @@ export default defineContentScript({
         const cleanup = (): void => {
             if (intervalId) clearInterval(intervalId);
             intervalId = null;
-            try {
-                // Unwatch may throw if context is already invalidated
-                unwatchInterval();
-            } catch {
-                // Ignore
-            }
-            try {
-                unwatchDisabled();
-            } catch {
-                // Ignore
-            }
+            settingsRevision++;
+            browser.runtime.onMessage.removeListener(onSettings);
             scriptCtx = null;
             // Only delete if we're still the registered cleanup
             if (windowRecord[CLEANUP_KEY] === cleanup) {
@@ -157,8 +157,16 @@ export default defineContentScript({
             void handleLocationChange();
         });
 
-        let unwatchInterval = (): void => {};
-        let unwatchDisabled = (): void => {};
+        function onSettings(message: unknown) {
+            if (
+                message &&
+                typeof message === "object" &&
+                "type" in message &&
+                message.type === "PLAYBACK_SETTINGS_CHANGED"
+            )
+                void handleLocationChange();
+        }
+        browser.runtime.onMessage.addListener(onSettings);
 
         try {
             await refreshSettings();
@@ -175,18 +183,6 @@ export default defineContentScript({
             cleanup();
             return;
         }
-
-        unwatchInterval = checkActivityInterval.watch((newInterval) => {
-            if (!isContextValid()) return;
-            currentCheckInterval = newInterval ?? 5;
-            startInterval();
-        });
-
-        unwatchDisabled = disabledSites.watch((newDisabled) => {
-            if (!isContextValid()) return;
-            currentDisabledSites = new Set(newDisabled ?? []);
-            void handleLocationChange();
-        });
 
         ctx.onInvalidated(() => {
             cleanup();

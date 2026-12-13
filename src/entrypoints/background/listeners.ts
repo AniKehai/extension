@@ -66,7 +66,20 @@ export function setupTabListeners(): void {
                 await clearPresence("navigation");
             }
         }
-        if (!currentUrl?.startsWith(MOBILE_REDIRECT_URI)) {
+        if (!currentUrl?.startsWith(MOBILE_REDIRECT_URI)) return;
+        const callback = new URL(currentUrl);
+        const expected = new URL(MOBILE_REDIRECT_URI);
+        if (
+            callback.origin !== expected.origin ||
+            callback.pathname !== expected.pathname ||
+            !callback.searchParams.has("state")
+        )
+            return;
+        const { oauth_state } = await browser.storage.local.get("oauth_state");
+        if (
+            !oauth_state ||
+            callback.searchParams.get("state") !== oauth_state
+        ) {
             return;
         }
 

@@ -1,6 +1,7 @@
+import { analyticsAllowed } from "@/shared/analyticsConsent";
 import { ApiError, apiClient } from "@/shared/api";
 import { logger } from "@/shared/logger";
-import { installId, telemetryEnabled } from "@/shared/storage";
+import { installId } from "@/shared/storage";
 import { getExtensionVersion } from "@/shared/version";
 
 let pending: Promise<void> | undefined;
@@ -15,10 +16,7 @@ export function sendAnalyticsPing(): Promise<void> {
 }
 
 async function ping() {
-    if (
-        !(await telemetryEnabled.getValue()) ||
-        globalThis.navigator?.onLine === false
-    )
+    if (!(await analyticsAllowed()) || globalThis.navigator?.onLine === false)
         return;
     const day = new Date().toISOString().slice(0, 10);
     const { analytics_day, analytics_retry_at } =
@@ -37,12 +35,13 @@ async function ping() {
         id = crypto.randomUUID();
         await installId.setValue(id);
     }
-    if (!(await telemetryEnabled.getValue())) return;
+    if (!(await analyticsAllowed())) return;
     // Bound retries even if the browser shuts down while sending.
     await browser.storage.local.set({
         analytics_retry_at: Date.now() + 3600000,
     });
     try {
+        if (!(await analyticsAllowed())) return;
         await apiClient.sendAnalyticsPing({
             installId: id,
             browser: /firefox/i.test(navigator.userAgent)

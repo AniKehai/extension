@@ -48,7 +48,7 @@ export const titleAsActivityName = storage.defineItem<boolean>(
 );
 
 export const telemetryEnabled = storage.defineItem("local:telemetry_enabled", {
-    fallback: true,
+    fallback: import.meta.env.BROWSER !== "firefox",
 });
 
 export const leaderboardOptIn = storage.defineItem("local:leaderboard_opt_in", {
