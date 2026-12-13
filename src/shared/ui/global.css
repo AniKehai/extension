@@ -2,7 +2,7 @@
 
 @font-face {
     font-family: "Space Grotesk";
-    src: url("/fonts/space-grotesk.ttf") format("truetype");
+    src: url("/fonts/space-grotesk.woff2") format("woff2");
     font-weight: 300 700;
     font-display: swap;
     font-style: normal;
@@ -10,7 +10,7 @@
 
 @font-face {
     font-family: "Geist";
-    src: url("/fonts/geist.ttf") format("truetype");
+    src: url("/fonts/geist.woff2") format("woff2");
     font-weight: 100 900;
     font-display: swap;
     font-style: normal;
@@ -18,7 +18,7 @@
 
 @font-face {
     font-family: "Space Mono";
-    src: url("/fonts/space-mono.ttf") format("truetype");
+    src: url("/fonts/space-mono.woff2") format("woff2");
     font-weight: 400 700;
     font-display: swap;
     font-style: normal;

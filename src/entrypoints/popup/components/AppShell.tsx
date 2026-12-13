@@ -26,7 +26,7 @@ export function AppShell({ status }: AppShellProps) {
                 <ViewTabs view={status.view} onChange={status.setView} />
             </div>
 
-            <div className="-mr-6 -mb-4 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pr-4 pb-4 scrollbar-gutter-stable">
+            <div className="-mx-6 -mb-4 flex min-h-0 flex-1 flex-col overflow-clip">
                 <AnimatePresence mode="wait" initial={false}>
                     {status.view === "home" ? (
                         <motion.div
@@ -35,7 +35,7 @@ export function AppShell({ status }: AppShellProps) {
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: -16 }}
                             transition={{ duration: 0.22, ease: "easeOut" }}
-                            className="flex min-h-0 flex-1 flex-col gap-3"
+                            className="mx-6 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-4"
                         >
                             {status.currentAnime ? (
                                 <NowPlayingCard
@@ -59,7 +59,12 @@ export function AppShell({ status }: AppShellProps) {
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: 16 }}
                             transition={{ duration: 0.22, ease: "easeOut" }}
-                            className="flex flex-col"
+                            className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-4 pl-6 ${
+                                status.view === "sites" ||
+                                status.view === "account"
+                                    ? "scroll-pb-10 pb-10 mask-[linear-gradient(to_bottom,black_calc(100%-2rem),transparent_calc(100%-0.5rem))]"
+                                    : "pb-4"
+                            }`}
                         >
                             <SettingsView
                                 status={status}
