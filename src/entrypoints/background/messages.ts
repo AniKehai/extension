@@ -13,9 +13,7 @@ import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
 import {
     activityEnabled,
-    checkActivityInterval,
     currentAnimeState,
-    disabledSites,
     privacyEnabled,
 } from "@/shared/storage";
 import { backendJwt } from "@/shared/storage/backendJwt";
@@ -59,11 +57,14 @@ export function setupMessageListener(): void {
                 return false;
             const handleMessage = async () => {
                 if (message.type === "GET_PLAYBACK_SETTINGS") {
-                    const [interval, disabled] = await Promise.all([
-                        checkActivityInterval.getValue(),
-                        disabledSites.getValue(),
-                    ]);
-                    sendResponse({ interval, disabled });
+                    const settings = await browser.storage.local.get({
+                        check_activity_interval: 5,
+                        disabled_sites: [],
+                    });
+                    sendResponse({
+                        interval: settings.check_activity_interval,
+                        disabled: settings.disabled_sites,
+                    });
                     return;
                 }
                 await settingsReady;

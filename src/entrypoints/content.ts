@@ -67,47 +67,48 @@ function startInterval(): void {
     }, currentCheckInterval * 1000);
 }
 
-async function refreshSettings(): Promise<void> {
+// A worker restart can interrupt the reply while the page stays alive.
+const retryDelays = [150, 500, 1500];
+
+async function refreshPlayback(): Promise<void> {
     if (!isContextValid()) return;
+    const revision = ++settingsRevision;
+    const active = () => revision === settingsRevision && isContextValid();
 
-    try {
-        const revision = ++settingsRevision;
-        const settings = await browser.runtime.sendMessage({
-            type: "GET_PLAYBACK_SETTINGS",
-        });
-        if (revision !== settingsRevision || !isContextValid()) return;
-        if (
-            !settings ||
-            !Array.isArray(settings.disabled) ||
-            !Number.isFinite(settings.interval)
-        )
-            throw new Error("Missing playback settings");
-        currentCheckInterval = Math.max(1, settings.interval);
-        currentDisabledSites = new Set(settings.disabled);
-        startInterval();
-    } catch (err) {
-        if (!isContextInvalidatedError(err) && isContextValid()) {
-            logger.warn("refreshSettings failed:", err);
-        }
-        if (intervalId) clearInterval(intervalId);
-        intervalId = null;
-        throw err;
-    }
-}
-
-async function handleLocationChange(): Promise<void> {
-    if (!isContextValid()) return;
-
-    try {
-        await refreshSettings();
-        await scrapeAndSend();
-    } catch (err) {
-        if (!isContextInvalidatedError(err)) {
-            logger.error("handleLocationChange failed:", err);
-        }
-        if (isContextInvalidatedError(err) || !isContextValid()) {
-            if (intervalId) clearInterval(intervalId);
-            intervalId = null;
+    // Never poll with stale site permissions while a refresh is pending.
+    if (intervalId !== null) clearInterval(intervalId);
+    intervalId = null;
+    for (let attempt = 0; active(); attempt++) {
+        try {
+            const settings = await browser.runtime.sendMessage({
+                type: "GET_PLAYBACK_SETTINGS",
+            });
+            if (!active()) return;
+            if (
+                !settings ||
+                !Array.isArray(settings.disabled) ||
+                !Number.isFinite(settings.interval)
+            ) {
+                throw new Error("Missing playback settings");
+            }
+            currentCheckInterval = Math.max(1, settings.interval);
+            currentDisabledSites = new Set(settings.disabled);
+            startInterval();
+            await scrapeAndSend();
+            return;
+        } catch (error) {
+            if (!active() || isContextInvalidatedError(error)) return;
+            const delay = retryDelays[attempt];
+            if (delay === undefined) {
+                logger.warn(
+                    "[content] Playback paused until settings are available",
+                    error,
+                );
+                return;
+            }
+            await new Promise<void>((resolve) =>
+                window.setTimeout(resolve, delay),
+            );
         }
     }
 }
@@ -142,8 +143,9 @@ export default defineContentScript({
             if (intervalId) clearInterval(intervalId);
             intervalId = null;
             settingsRevision++;
-            browser.runtime.onMessage.removeListener(onSettings);
             scriptCtx = null;
+            if (!ctx.isInvalid)
+                browser.runtime.onMessage.removeListener(onSettings);
             // Only delete if we're still the registered cleanup
             if (windowRecord[CLEANUP_KEY] === cleanup) {
                 delete windowRecord[CLEANUP_KEY];
@@ -154,7 +156,7 @@ export default defineContentScript({
         windowRecord[CLEANUP_KEY] = cleanup;
 
         ctx.addEventListener(window, "wxt:locationchange", () => {
-            void handleLocationChange();
+            void refreshPlayback();
         });
 
         function onSettings(message: unknown) {
@@ -164,28 +166,11 @@ export default defineContentScript({
                 "type" in message &&
                 message.type === "PLAYBACK_SETTINGS_CHANGED"
             )
-                void handleLocationChange();
+                void refreshPlayback();
         }
         browser.runtime.onMessage.addListener(onSettings);
 
-        try {
-            await refreshSettings();
-            await scrapeAndSend();
-        } catch (err) {
-            if (!isContextInvalidatedError(err)) {
-                logger.error("[content] Initialization failed:", err);
-            }
-            // Stop interval on context invalidation
-            if (isContextInvalidatedError(err) || !isContextValid()) {
-                if (intervalId) clearInterval(intervalId);
-                intervalId = null;
-            }
-            cleanup();
-            return;
-        }
-
-        ctx.onInvalidated(() => {
-            cleanup();
-        });
+        ctx.onInvalidated(cleanup);
+        await refreshPlayback();
     },
 });
