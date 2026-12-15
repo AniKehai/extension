@@ -1,7 +1,7 @@
 import type { ApiErrorResponse } from "./types";
 
 // Base URL from build-time env var with fallback
-const DEFAULT_API_BASE = "https://api.anikehai.workers.dev";
+const DEFAULT_API_BASE = "https://api.anikehai.app";
 const API_BASE =
     (import.meta.env.WXT_API_BASE_URL as string | undefined) ??
     DEFAULT_API_BASE;
