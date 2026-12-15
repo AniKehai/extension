@@ -21,12 +21,26 @@ const kotoplayStrategy: AnimeSite = {
             return { title: null, episode: null, coverUrl: null };
         }
 
+        const watchHeading = document.querySelector<HTMLElement>(
+            ".at-whead[data-slug]",
+        );
+        if (watchHeading && watchHeading.dataset.slug !== match[1]) {
+            return { title: null, episode: null, coverUrl: null };
+        }
+
+        const heading = document.querySelector("h1.at-wtitle")?.cloneNode(true);
+        if (heading instanceof Element) heading.querySelector(".ep")?.remove();
+        const title =
+            document.querySelector("#series-title")?.textContent?.trim() ||
+            heading?.textContent?.trim();
+
         return {
-            title: document.querySelector("#series-title")?.textContent?.trim(),
+            title,
             episode: `Episode ${match[2]}`,
             coverUrl:
-                document.querySelector<HTMLImageElement>("#series-poster")
-                    ?.src ?? null,
+                document.querySelector<HTMLImageElement>(
+                    "#series-poster, img.d-poster",
+                )?.src ?? null,
         };
     },
 

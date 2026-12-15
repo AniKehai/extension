@@ -10,7 +10,10 @@ const miruroV2Strategy: AnimeSite = {
         const episodeElement =
             document.querySelector(".watch-title-meta span") ??
             document.querySelector(".watch-now-row p span:first-child");
-        const episodeNameElement = document.querySelector(".watch-now-row h1");
+        const episodeNameElement =
+            document.querySelector(
+                ".episode-card[data-ep-active] .episode-title",
+            ) ?? document.querySelector(".watch-now-row h1");
         const imageElement =
             document.querySelector<HTMLImageElement>(".watch-show-cover img") ??
             document.querySelector<HTMLImageElement>(
