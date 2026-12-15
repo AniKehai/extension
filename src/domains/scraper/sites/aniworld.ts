@@ -51,14 +51,7 @@ const aniworldStrategy: AnimeSite = {
             episode,
             episodeName:
                 episodeName && episodeName !== episode ? episodeName : null,
-            coverUrl:
-                document
-                    .querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                    ?.content?.trim() ||
-                document.querySelector<HTMLImageElement>(
-                    'img[src*="/media/images/backdrop/"]',
-                )?.src ||
-                null,
+            coverUrl: null,
         };
     },
 
