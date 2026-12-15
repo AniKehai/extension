@@ -83,21 +83,37 @@ async function authenticated<T>(
 
 let pendingStats:
     | {
+          verifyMembership: boolean;
           owner: string;
           revision: number;
           request: Promise<UserStatsResponse | null>;
       }
     | undefined;
 
-export async function fetchUserStats(): Promise<UserStatsResponse | null> {
+export async function fetchUserStats(
+    verifyMembership = false,
+): Promise<UserStatsResponse | null> {
     const revision = preferenceRevision;
     const owner = await browser.storage.local.get("discord_token");
     const token = owner.discord_token;
     if (typeof token !== "string" || !token) return null;
-    if (pendingStats?.owner === token && pendingStats.revision === revision)
-        return pendingStats.request;
+    if (pendingStats?.owner === token && pendingStats.revision === revision) {
+        if (!verifyMembership || pendingStats.verifyMembership)
+            return pendingStats.request;
+        // Serialize behind an ordinary read so its stale result cannot win.
+        await pendingStats.request;
+        if (
+            (await browser.storage.local.get("discord_token")).discord_token !==
+            token
+        )
+            return null;
+        return fetchUserStats(true);
+    }
     const request = safeApiCall(async () => {
-        const data = await authenticated(() => apiClient.getUserStats(), token);
+        const data = await authenticated(
+            () => apiClient.getUserStats(verifyMembership),
+            token,
+        );
         if (!data) return null;
         const current = await browser.storage.local.get("discord_token");
         if (current.discord_token !== owner.discord_token) return null;
@@ -109,7 +125,7 @@ export async function fetchUserStats(): Promise<UserStatsResponse | null> {
     }).finally(() => {
         if (pendingStats?.request === request) pendingStats = undefined;
     });
-    pendingStats = { owner: token, revision, request };
+    pendingStats = { verifyMembership, owner: token, revision, request };
     return request;
 }
 

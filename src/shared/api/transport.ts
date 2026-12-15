@@ -55,6 +55,7 @@ interface RequestOptions extends RequestInit {
 export class ApiTransport {
     private readonly pendingReads = new Map<string, Promise<unknown>>();
     private baseUrl: string;
+    private readonly cooldowns = new Map<string, number>();
     private jwt: string | null = null;
 
     constructor(baseUrl: string = API_BASE) {
@@ -88,6 +89,19 @@ export class ApiTransport {
     }
 
     private async send<T>(path: string, init?: RequestOptions): Promise<T> {
+        const scope = path.endsWith("?verifyMembership=1")
+            ? "membership"
+            : (path.split("?")[0] ?? path);
+        const remaining = (this.cooldowns.get(scope) ?? 0) - Date.now();
+        if (remaining > 0) {
+            const error = new ApiError(
+                429,
+                "RATE_LIMITED",
+                `Please try again in ${Math.ceil(remaining / 1000)} seconds.`,
+            );
+            error.retryAfterMs = remaining;
+            throw error;
+        }
         // Persist the optional-traffic pause across popup and background restarts.
         const optional =
             path.startsWith("/v1/leaderboard") ||
@@ -141,13 +155,11 @@ export class ApiTransport {
                         failure.retryAfterMs = Math.max(0, delay);
                 }
                 if (res.status === 429 || res.status === 503) {
-                    void browser.storage.local
-                        .set({
-                            api_pause_until:
-                                Date.now() +
-                                Math.max(300000, failure.retryAfterMs),
-                        })
-                        .catch(() => {});
+                    const until = Date.now() + (failure.retryAfterMs || 60000);
+                    this.cooldowns.set(
+                        scope,
+                        Math.max(this.cooldowns.get(scope) ?? 0, until),
+                    );
                 }
                 throw failure;
             }

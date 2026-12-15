@@ -79,9 +79,12 @@ class ApiClient extends ApiTransport {
 
     // ========== User Stats ==========
 
-    async getUserStats(): Promise<UserStatsResponse> {
-        const data =
-            await this.request<UserStatsResponse>("/v1/users/me/stats");
+    async getUserStats(verifyMembership = false): Promise<UserStatsResponse> {
+        const data = await this.request<UserStatsResponse>(
+            verifyMembership
+                ? "/v1/users/me/stats?verifyMembership=1"
+                : "/v1/users/me/stats",
+        );
         if (data.stats) {
             for (const period of [
                 "daily",

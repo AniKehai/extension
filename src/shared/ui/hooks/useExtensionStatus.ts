@@ -285,9 +285,8 @@ export function useExtensionStatus() {
     }, []);
 
     const refreshUserStats = useCallback(async () => {
-        if (isAuthenticated) {
-            await fetchUserStats();
-        }
+        if (!isAuthenticated) return null;
+        return fetchUserStats(true);
     }, [isAuthenticated]);
 
     const now = Date.now();

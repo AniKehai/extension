@@ -1,5 +1,13 @@
-import { AlertCircle, ExternalLink, Link, LogOut, Trophy } from "lucide-react";
+import {
+    ExternalLink,
+    Link,
+    LogOut,
+    RefreshCw,
+    Trophy,
+    Users,
+} from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import { AlertBanner } from "@/shared/ui/components/AlertBanner";
 import { Avatar } from "@/shared/ui/components/Avatar";
@@ -27,6 +35,80 @@ function StatRow({ label, value }: { label: string; value: string }) {
                 {value}
             </span>
         </div>
+    );
+}
+
+function MembershipCard({ status }: SectionProps) {
+    const [state, setState] = useState<
+        "idle" | "checking" | "missing" | "error"
+    >("idle");
+    const checking = state === "checking";
+    async function check() {
+        if (checking) return;
+        setState("checking");
+        try {
+            const result = await status.refreshUserStats();
+            setState(
+                !result ? "error" : result.isGuildMember ? "idle" : "missing",
+            );
+        } catch {
+            setState("error");
+        }
+    }
+    const button =
+        "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm text-xs font-semibold transition-colors";
+    return (
+        <section
+            aria-labelledby="membership-heading"
+            className="rounded-lg border border-primary/25 bg-linear-to-br from-primary/10 to-surface-container p-3.5"
+        >
+            <div className="flex items-center gap-2">
+                <Users aria-hidden size={17} className="text-primary" />
+                <h3
+                    id="membership-heading"
+                    className="text-sm font-semibold text-on-surface"
+                >
+                    Join the AniKehai community
+                </h3>
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-on-surface-variant">
+                Unlock your watch-time stats and compete on the weekly
+                leaderboard. Join with your connected Discord account, then
+                check your membership.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+                <a
+                    href={status.userStats?.inviteUrl || DISCORD_SERVER_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`${button} bg-primary text-on-primary hover:bg-primary/90`}
+                >
+                    Join Discord Server <ExternalLink size={13} aria-hidden />
+                </a>
+                <button
+                    type="button"
+                    disabled={checking}
+                    onClick={check}
+                    className={`${button} border border-outline bg-surface-low text-on-surface hover:border-primary disabled:opacity-70`}
+                >
+                    <RefreshCw
+                        aria-hidden
+                        size={13}
+                        className={checking ? "motion-safe:animate-spin" : ""}
+                    />
+                    {checking ? "Checking…" : "Check membership"}
+                </button>
+            </div>
+            <p
+                role="status"
+                className="mt-2 text-xs leading-4 text-on-surface-variant empty:hidden"
+            >
+                {state === "missing" &&
+                    "We couldn’t find this account in the server yet. Finish joining in Discord, then try again."}
+                {state === "error" &&
+                    "We couldn’t verify membership. Wait 30 seconds and try again."}
+            </p>
+        </section>
     );
 }
 
@@ -71,35 +153,7 @@ export function AccountSection({ status }: SectionProps) {
             )}
 
             {userStats && !userStats.isGuildMember && (
-                <AlertBanner
-                    variant="info"
-                    title="Discord Server Membership Required"
-                    description={
-                        <>
-                            <p className="text-body">
-                                To view your watch-time stats and participate in
-                                the leaderboard, you must be a member of the
-                                AniKehai Discord server.
-                            </p>
-                            <a
-                                href={userStats.inviteUrl ?? DISCORD_SERVER_URL}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-2 inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
-                            >
-                                <AlertCircle size={14} />
-                                Join Discord Server
-                            </a>
-                            <button
-                                type="button"
-                                className="ml-3 text-sm font-medium underline"
-                                onClick={() => void status.refreshUserStats()}
-                            >
-                                Check membership
-                            </button>
-                        </>
-                    }
-                />
+                <MembershipCard status={status} />
             )}
 
             {userStats?.stats && (
@@ -192,18 +246,25 @@ export function AccountSection({ status }: SectionProps) {
                 />
             </Group>
 
-            <a
-                href={DISCORD_SERVER_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container px-3 py-2 font-sans font-semibold text-[13px] text-on-surface transition-colors hover:border-primary/40"
-            >
-                <span className="flex items-center gap-3">
-                    <Link size={15} className="text-discord" />
-                    Join Our Discord Server
-                </span>
-                <ExternalLink size={13} className="text-on-surface-variant" />
-            </a>
+            {(!userStats || userStats.isGuildMember) && (
+                <a
+                    href={DISCORD_SERVER_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container px-3 py-2 font-sans font-semibold text-[13px] text-on-surface transition-colors hover:border-primary/40"
+                >
+                    <span className="flex items-center gap-3">
+                        <Link size={15} className="text-discord" />
+                        {userStats?.isGuildMember
+                            ? "Open Discord Server"
+                            : "Join Our Discord Server"}
+                    </span>
+                    <ExternalLink
+                        size={13}
+                        className="text-on-surface-variant"
+                    />
+                </a>
+            )}
 
             <Group title="About">
                 <SettingRow label="AniKehai" description="Version">
