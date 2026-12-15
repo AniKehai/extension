@@ -36,19 +36,28 @@ const miruroStrategy: AnimeSite = {
         const info = getEpisodeInfo();
 
         const epParam = new URLSearchParams(window.location.search).get("ep");
+        const episodeSource = info
+            ? { episode: info.episode, episodeName: info.name }
+            : v2Metadata.episode
+              ? {
+                    episode: v2Metadata.episode,
+                    episodeName: v2Metadata.episodeName ?? null,
+                }
+              : null;
         const episode =
-            info?.episode ??
+            episodeSource?.episode ??
             (epParam && EPISODE_NUMBER_REGEX.test(epParam)
                 ? `Episode ${epParam}`
                 : null);
+        const episodeName =
+            episodeSource?.episodeName && episodeSource.episodeName !== episode
+                ? episodeSource.episodeName
+                : null;
 
         return {
             title: (cover?.alt ?? "").trim() || v2Metadata.title,
-            episode: episode ?? v2Metadata.episode,
-            episodeName:
-                info?.name && info.name !== episode
-                    ? info.name
-                    : v2Metadata.episodeName,
+            episode,
+            episodeName,
             coverUrl: cover?.src || v2Metadata.coverUrl,
         };
     },
