@@ -6,6 +6,23 @@ const EPISODE_LABEL_REGEX = /^Episode\s+([^\s:]+?)(?::\s*([\s\S]*))?$/i;
 const normalizeLabel = (value: string): string =>
     value.replace(/\s+/g, " ").trim();
 
+const getTvdbCoverUrl = (): string | null => {
+    const html = document.documentElement.innerHTML;
+    const logoMatch = html.match(
+        /\\?"clearLogoUrl\\?"\s*,\s*\\?"(https:\/\/artworks\.thetvdb\.com\/[^"\\]+)\\?"/,
+    );
+    const logoUrl = logoMatch?.[1] ?? null;
+    if (!logoUrl) return null;
+    if (logoUrl.includes("/icons/")) return logoUrl;
+
+    const seriesId = logoUrl.match(/\/series\/(\d+)\//)?.[1];
+    if (!seriesId) return null;
+    const artworkRegex = new RegExp(
+        `https://artworks\\.thetvdb\\.com/banners/(?:v4/)?series/${seriesId}/(?:icons|posters)/[^"\\\\]+`,
+    );
+    return html.match(artworkRegex)?.[0] ?? null;
+};
+
 const getEpisodeLabel = (): string | null => {
     for (const element of document.querySelectorAll("p")) {
         if (element.textContent?.trim() === "You are Watching") {
@@ -41,6 +58,7 @@ const anidapStrategy: AnimeSite = {
                     ? label[2].trim()
                     : null,
             coverUrl:
+                getTvdbCoverUrl() ||
                 document
                     .querySelector<HTMLMetaElement>('meta[property="og:image"]')
                     ?.content?.trim() ||

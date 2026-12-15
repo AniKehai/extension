@@ -16,6 +16,7 @@ export const ALLOWED_COVER_DOMAINS = [
     "cdn.myanimelist.net",
     "image.tmdb.org",
     "img.anili.st",
+    "artworks.thetvdb.com",
     // Site owned image hosts
     "cdn.anipixcdn.co",
     "aniwaves.ru",

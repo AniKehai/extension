@@ -11,9 +11,13 @@ const originalDocument = Object.getOwnPropertyDescriptor(
 function setPage({
     search = "",
     label = null,
+    html = "",
+    ogImage = null,
 }: {
     search?: string;
     label?: string | null;
+    html?: string;
+    ogImage?: string | null;
 } = {}): void {
     Object.defineProperty(globalThis, "window", {
         configurable: true,
@@ -33,8 +37,13 @@ function setPage({
         value: {
             querySelectorAll: (selector: string) =>
                 selector === "p" && labelElement ? [labelElement] : [],
-            querySelector: (selector: string) =>
-                selector === "h1" ? { textContent: "Example" } : null,
+            querySelector: (selector: string) => {
+                if (selector === "h1") return { textContent: "Example" };
+                if (selector === 'meta[property="og:image"]' && ogImage)
+                    return { content: ogImage };
+                return null;
+            },
+            documentElement: { innerHTML: html },
         },
     });
 }
@@ -71,5 +80,39 @@ describe("Anidap episode parsing", () => {
         const metadata = anidap.getAnimeMetadata();
         assert.equal(metadata.episode, "Episode 5");
         assert.equal(metadata.episodeName, "The Long Title");
+    });
+
+    test("uses TheTVDB icon artwork as the cover when available", () => {
+        const iconUrl =
+            "https://artworks.thetvdb.com/banners/v4/series/463051/icons/680e1e4070eb5.png";
+        setPage({
+            html: String.raw`\"clearLogoUrl\",\"${iconUrl}\"`,
+            ogImage: "https://img.anili.st/media/191656",
+        });
+        assert.equal(anidap.getAnimeMetadata().coverUrl, iconUrl);
+    });
+
+    test("finds a matching TheTVDB icon when the site only exposes a clearlogo", () => {
+        const logoUrl =
+            "https://artworks.thetvdb.com/banners/v4/series/81797/clearlogo/611b6189d88b6.png";
+        const iconUrl =
+            "https://artworks.thetvdb.com/banners/series/81797/icons/5eee2a0450c0e.jpg";
+        setPage({
+            html: String.raw`\"clearLogoUrl\",\"${logoUrl}\" \"${iconUrl}\"`,
+        });
+        assert.equal(anidap.getAnimeMetadata().coverUrl, iconUrl);
+    });
+
+    test("falls back to the existing cover when TheTVDB has no icon", () => {
+        const logoUrl =
+            "https://artworks.thetvdb.com/banners/v4/series/81797/clearlogo/611b6189d88b6.png";
+        setPage({
+            html: String.raw`\"clearLogoUrl\",\"${logoUrl}\"`,
+            ogImage: "https://img.anili.st/media/21",
+        });
+        assert.equal(
+            anidap.getAnimeMetadata().coverUrl,
+            "https://img.anili.st/media/21",
+        );
     });
 });
