@@ -4,6 +4,15 @@ import type { AnimeSite } from "@/shared/types";
 const EPISODE_PATH_REGEX = /^\/anime\/[^/]+\/\d+\/?$/;
 const TITLE_EPISODE_REGEX = /^(.*?)\s+Episodio\s+(\d+(?:\.\d+)?)/i;
 
+const getAnilistId = (): number | undefined => {
+    const href = document.querySelector<HTMLAnchorElement>(
+        'a[href*="anilist.co/anime/"]',
+    )?.href;
+    const match = href?.match(/anilist\.co\/anime\/(\d+)/);
+    const id = match ? Number(match[1]) : 0;
+    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+};
+
 const getTitleEpisode = (): {
     title: string | null;
     episode: string | null;
@@ -43,14 +52,8 @@ const animeunityStrategy: AnimeSite = {
             title: title || null,
             episode: titleEpisode.episode,
             episodeName: null,
-            coverUrl:
-                document
-                    .querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                    ?.content?.trim() ||
-                document.querySelector<HTMLImageElement>(
-                    'img[src*="img.animeunity.cv/anime/"]',
-                )?.src ||
-                null,
+            coverUrl: null,
+            anilistId: getAnilistId(),
         };
     },
 

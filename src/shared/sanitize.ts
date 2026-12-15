@@ -15,7 +15,6 @@ export const ALLOWED_COVER_DOMAINS = [
     "anilist.co",
     "cdn.myanimelist.net",
     "image.tmdb.org",
-    "img.animeunity.cv",
     // Site owned image hosts
     "cdn.anipixcdn.co",
     "aniwaves.ru",
