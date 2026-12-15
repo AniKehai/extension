@@ -1,5 +1,6 @@
 import { getStandardVideoStats } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
+import miruroV2Strategy from "./miruro-v2";
 
 const COVER_SELECTOR =
     'img[src*="anilistcdn/media/anime/cover"][alt]:not([alt=""])';
@@ -22,7 +23,7 @@ const getEpisodeInfo = (): { episode: string; name: string | null } | null => {
 };
 
 const miruroStrategy: AnimeSite = {
-    domains: ["www.miruro.cx"],
+    domains: ["www.miruro.cx", "miruro.to", "www.miruro.to"],
     iframe_src: ["strm.cx", "megaplay.buzz"],
 
     getAnimeMetadata: () => {
@@ -30,6 +31,7 @@ const miruroStrategy: AnimeSite = {
             return { title: null, episode: null, coverUrl: null };
         }
 
+        const v2Metadata = miruroV2Strategy.getAnimeMetadata();
         const cover = document.querySelector<HTMLImageElement>(COVER_SELECTOR);
         const info = getEpisodeInfo();
 
@@ -41,10 +43,13 @@ const miruroStrategy: AnimeSite = {
                 : null);
 
         return {
-            title: (cover?.alt ?? "").trim() || null,
-            episode,
-            episodeName: info?.name && info.name !== episode ? info.name : null,
-            coverUrl: cover?.src || null,
+            title: (cover?.alt ?? "").trim() || v2Metadata.title,
+            episode: episode ?? v2Metadata.episode,
+            episodeName:
+                info?.name && info.name !== episode
+                    ? info.name
+                    : v2Metadata.episodeName,
+            coverUrl: cover?.src || v2Metadata.coverUrl,
         };
     },
 
