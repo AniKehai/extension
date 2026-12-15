@@ -12,11 +12,14 @@ const animeSaturnStrategy: AnimeSite = {
         );
         if (!match) return { title: null, episode: null, coverUrl: null };
 
-        return {
-            title: document
+        const title =
+            document
                 .querySelector("a.player-card__title")
                 ?.textContent?.replace(/\s*\(ITA\)\s*$/, "")
-                .trim(),
+                .trim() ?? null;
+
+        return {
+            title,
             episode: `Episode ${match[1]?.replace("-", ".")}`,
             coverUrl:
                 document.querySelector<HTMLImageElement>(
