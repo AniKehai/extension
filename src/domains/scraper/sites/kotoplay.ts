@@ -3,7 +3,12 @@ import type { AnimeSite } from "@/shared/types";
 
 const kotoplayStrategy: AnimeSite = {
     displayName: "KotoPlay",
-    domains: ["kotoplay.to", "www.kotoplay.to"],
+    domains: [
+        "kotoplay.to",
+        "www.kotoplay.to",
+        "kotoplay.tv",
+        "www.kotoplay.tv",
+    ],
     iframe_src: ["vidwish.live", "vidtube.site", "megaplay.buzz"],
 
     getAnimeMetadata: () => {
