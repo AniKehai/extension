@@ -16,7 +16,7 @@ const getEpisodeName = (): string | null => {
 const anipmStrategy: AnimeSite = {
     displayName: "ani.pm",
     domains: ["anipm.pk", "ani.nz", "ani.vg", "ani.pm"],
-    iframe_src: ["embed.settlar.io"],
+    iframe_src: ["embed.settlar.io", "beta.cno.to"],
 
     getAnimeMetadata: () => {
         const match = window.location.pathname.match(EPISODE_PATH_REGEX);
