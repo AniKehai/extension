@@ -1,12 +1,16 @@
 import { getStandardVideoStats } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
-const EPISODE_LABEL_REGEX = /^Episode\s+([^:]+?)(?::\s*(.*))?$/i;
+const EPISODE_LABEL_REGEX = /^Episode\s+([^\s:]+?)(?::\s*([\s\S]*))?$/i;
+
+const normalizeLabel = (value: string): string =>
+    value.replace(/\s+/g, " ").trim();
 
 const getEpisodeLabel = (): string | null => {
     for (const element of document.querySelectorAll("p")) {
         if (element.textContent?.trim() === "You are Watching") {
-            return element.nextElementSibling?.textContent?.trim() ?? null;
+            const text = element.nextElementSibling?.textContent;
+            return text ? normalizeLabel(text) : null;
         }
     }
     return null;
@@ -23,7 +27,9 @@ const anidapStrategy: AnimeSite = {
         }
 
         const label = getEpisodeLabel()?.match(EPISODE_LABEL_REGEX);
-        const epParam = new URLSearchParams(window.location.search).get("ep");
+        const epParam =
+            new URLSearchParams(window.location.search).get("ep")?.trim() ||
+            null;
         const episodeNumber = label?.[1]?.trim() || epParam;
         const episode = episodeNumber ? `Episode ${episodeNumber}` : null;
 
