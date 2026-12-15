@@ -7,13 +7,18 @@ const miruroV2Strategy: AnimeSite = {
 
     getAnimeMetadata: () => {
         const titleElement = document.querySelector(".watch-anime-title");
-        const episodeElement = document.querySelector(
-            ".watch-now-row p span:first-child",
-        );
-        const episodeNameElement = document.querySelector(".watch-now-row h1");
-        const imageElement = document.querySelector(
-            ".watch-description img[data-cover-target]",
-        ) as HTMLImageElement;
+        const episodeElement =
+            document.querySelector(".watch-title-meta span") ??
+            document.querySelector(".watch-now-row p span:first-child");
+        const episodeNameElement =
+            document.querySelector(
+                ".episode-card[data-ep-active] .episode-title",
+            ) ?? document.querySelector(".watch-now-row h1");
+        const imageElement =
+            document.querySelector<HTMLImageElement>(".watch-show-cover img") ??
+            document.querySelector<HTMLImageElement>(
+                ".watch-description img[data-cover-target]",
+            );
 
         const title = titleElement?.textContent?.trim();
         const episode = episodeElement?.textContent?.trim();
@@ -24,7 +29,9 @@ const miruroV2Strategy: AnimeSite = {
             title: title ?? null,
             episode: episode ?? null,
             episodeName:
-                episodeName && episode !== episodeName ? episodeName : null,
+                episodeName && episode !== episodeName && title !== episodeName
+                    ? episodeName
+                    : null,
             coverUrl: coverUrl ?? null,
         };
     },
