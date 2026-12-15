@@ -100,7 +100,7 @@ function getEpisodeTitle(slug: string, episode: number): string | null {
 }
 
 const kotoplayStrategy: AnimeSite = {
-    displayName: "KotoPlay",
+    displayName: "Aniyan",
     domains: [
         "kotoplay.to",
         "www.kotoplay.to",
