@@ -13,11 +13,13 @@ function setPage({
     label = null,
     html = "",
     ogImage = null,
+    anilistCover = null,
 }: {
     search?: string;
     label?: string | null;
     html?: string;
     ogImage?: string | null;
+    anilistCover?: string | null;
 } = {}): void {
     Object.defineProperty(globalThis, "window", {
         configurable: true,
@@ -41,6 +43,11 @@ function setPage({
                 if (selector === "h1") return { textContent: "Example" };
                 if (selector === 'meta[property="og:image"]' && ogImage)
                     return { content: ogImage };
+                if (
+                    selector === 'img[src*="anilistcdn/media/anime/cover/"]' &&
+                    anilistCover
+                )
+                    return { src: anilistCover };
                 return null;
             },
             documentElement: { innerHTML: html },
@@ -92,24 +99,32 @@ describe("Anidap episode parsing", () => {
         assert.equal(anidap.getAnimeMetadata().coverUrl, iconUrl);
     });
 
-    test("finds a matching TheTVDB icon when the site only exposes a clearlogo", () => {
+    test("ignores a TheTVDB clearlogo and uses the AniList portrait cover", () => {
         const logoUrl =
             "https://artworks.thetvdb.com/banners/v4/series/81797/clearlogo/611b6189d88b6.png";
         const iconUrl =
             "https://artworks.thetvdb.com/banners/series/81797/icons/5eee2a0450c0e.jpg";
+        const anilistCover =
+            "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21-ELSYx3yMPcKM.jpg";
         setPage({
             html: String.raw`\"clearLogoUrl\",\"${logoUrl}\" \"${iconUrl}\"`,
+            anilistCover,
         });
-        assert.equal(anidap.getAnimeMetadata().coverUrl, iconUrl);
+        assert.equal(anidap.getAnimeMetadata().coverUrl, anilistCover);
     });
 
-    test("falls back to the existing cover when TheTVDB has no icon", () => {
-        const logoUrl =
-            "https://artworks.thetvdb.com/banners/v4/series/81797/clearlogo/611b6189d88b6.png";
+    test("prefers the AniList portrait cover over the og:image banner", () => {
+        const anilistCover =
+            "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg";
         setPage({
-            html: String.raw`\"clearLogoUrl\",\"${logoUrl}\"`,
+            anilistCover,
             ogImage: "https://img.anili.st/media/21",
         });
+        assert.equal(anidap.getAnimeMetadata().coverUrl, anilistCover);
+    });
+
+    test("falls back to og:image when no portrait cover exists", () => {
+        setPage({ ogImage: "https://img.anili.st/media/21" });
         assert.equal(
             anidap.getAnimeMetadata().coverUrl,
             "https://img.anili.st/media/21",

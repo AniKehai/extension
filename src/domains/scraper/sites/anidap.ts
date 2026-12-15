@@ -13,15 +13,17 @@ const getTvdbCoverUrl = (): string | null => {
     );
     const logoUrl = logoMatch?.[1] ?? null;
     if (!logoUrl) return null;
-    if (logoUrl.includes("/icons/")) return logoUrl;
-
-    const seriesId = logoUrl.match(/\/series\/(\d+)\//)?.[1];
-    if (!seriesId) return null;
-    const artworkRegex = new RegExp(
-        `https://artworks\\.thetvdb\\.com/banners/(?:v4/)?series/${seriesId}/(?:icons|posters)/[^"\\\\]+`,
-    );
-    return html.match(artworkRegex)?.[0] ?? null;
+    return logoUrl.includes("/icons/") || logoUrl.includes("/posters/")
+        ? logoUrl
+        : null;
 };
+
+const getAnilistCoverUrl = (): string | null =>
+    document
+        .querySelector<HTMLImageElement>(
+            'img[src*="anilistcdn/media/anime/cover/"]',
+        )
+        ?.src?.trim() || null;
 
 const getEpisodeLabel = (): string | null => {
     for (const element of document.querySelectorAll("p")) {
@@ -59,12 +61,10 @@ const anidapStrategy: AnimeSite = {
                     : null,
             coverUrl:
                 getTvdbCoverUrl() ||
+                getAnilistCoverUrl() ||
                 document
                     .querySelector<HTMLMetaElement>('meta[property="og:image"]')
                     ?.content?.trim() ||
-                document.querySelector<HTMLImageElement>(
-                    'img[src*="anilistcdn/media/anime/banner"]',
-                )?.src ||
                 null,
         };
     },
