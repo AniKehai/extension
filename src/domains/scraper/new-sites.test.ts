@@ -4,6 +4,7 @@ import { getContentScriptMatches } from "./config";
 import animeSaturn from "./sites/animesaturn";
 import kotoplay from "./sites/kotoplay";
 import miruro from "./sites/miruro";
+import miruroV2 from "./sites/miruro-v2";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalDocument = Object.getOwnPropertyDescriptor(
@@ -77,6 +78,23 @@ describe("AnimeSaturn", () => {
 });
 
 describe("Miruro", () => {
+    test("reads the current Miruro.cx watch layout", () => {
+        setPage("/watch/example", {
+            ".watch-anime-title": { textContent: "Example" },
+            ".watch-title-meta span": { textContent: "Episode 4" },
+            ".watch-now-row h1": { textContent: "Example" },
+            ".watch-show-cover img": {
+                src: "https://s4.anilist.co/file/cover.jpg",
+            },
+        });
+        assert.deepEqual(miruroV2.getAnimeMetadata(), {
+            title: "Example",
+            episode: "Episode 4",
+            episodeName: null,
+            coverUrl: "https://s4.anilist.co/file/cover.jpg",
+        });
+    });
+
     test("supports the alternate watch layout", () => {
         setPage("/watch/example", {
             ".watch-anime-title": { textContent: "Example" },
