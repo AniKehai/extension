@@ -1,0 +1,51 @@
+import { getStandardVideoStats } from "@/domains/scraper/parser";
+import type { AnimeSite } from "@/shared/types";
+
+const EPISODE_LABEL_REGEX = /^Episode\s+([^:]+?)(?::\s*(.*))?$/i;
+
+const getEpisodeLabel = (): string | null => {
+    for (const element of document.querySelectorAll("p")) {
+        if (element.textContent?.trim() === "You are Watching") {
+            return element.nextElementSibling?.textContent?.trim() ?? null;
+        }
+    }
+    return null;
+};
+
+const anidapStrategy: AnimeSite = {
+    displayName: "Anidap",
+    domains: ["anidap.lol"],
+    iframe_src: ["aniembed.se"],
+
+    getAnimeMetadata: () => {
+        if (!/^\/watch\/?$/.test(window.location.pathname)) {
+            return { title: null, episode: null, coverUrl: null };
+        }
+
+        const label = getEpisodeLabel()?.match(EPISODE_LABEL_REGEX);
+        const epParam = new URLSearchParams(window.location.search).get("ep");
+        const episodeNumber = label?.[1]?.trim() || epParam;
+        const episode = episodeNumber ? `Episode ${episodeNumber}` : null;
+
+        return {
+            title: document.querySelector("h1")?.textContent?.trim() || null,
+            episode,
+            episodeName:
+                label?.[2]?.trim() && label[2].trim() !== episode
+                    ? label[2].trim()
+                    : null,
+            coverUrl:
+                document
+                    .querySelector<HTMLMetaElement>('meta[property="og:image"]')
+                    ?.content?.trim() ||
+                document.querySelector<HTMLImageElement>(
+                    'img[src*="anilistcdn/media/anime/banner"]',
+                )?.src ||
+                null,
+        };
+    },
+
+    getProgressStats: () => getStandardVideoStats(),
+};
+
+export default anidapStrategy;
