@@ -17,6 +17,7 @@ export const ALLOWED_COVER_DOMAINS = [
     "image.tmdb.org",
     "img.anili.st",
     "artworks.thetvdb.com",
+    "img.saturncdn.net",
     // Site owned image hosts
     "cdn.anipixcdn.co",
     "aniwaves.ru",
