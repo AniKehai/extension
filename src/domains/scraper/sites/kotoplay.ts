@@ -1,5 +1,94 @@
 import { getStandardVideoStats } from "@/domains/scraper/parser";
+import { logger } from "@/shared/logger";
 import type { AnimeSite } from "@/shared/types";
+
+interface EpisodeTitles {
+    slug: string;
+    titles: Map<number, string>;
+    nextRequest: number;
+    pending: boolean;
+}
+
+let cachedTitles: EpisodeTitles | null = null;
+
+function getEpisodeTitle(slug: string, episode: number): string | null {
+    const episodeLink = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>("#at-eppanel a[data-ep]"),
+    ).find((link) => Number(link.dataset.ep) === episode);
+    const tip = episodeLink?.getAttribute("data-tip") ?? "";
+    const tipTitle = tip
+        .match(
+            /^Ep\s+\d+(?:\.\d+)?\s+·\s+(.+?)(?:\s+—\s+(?:Not watched yet|Watched)\b|$)/i,
+        )?.[1]
+        ?.trim();
+    const visibleTitle = episodeLink?.querySelector(".et")?.textContent?.trim();
+    if (tipTitle || visibleTitle) return tipTitle || visibleTitle || null;
+
+    if (!cachedTitles || cachedTitles.slug !== slug) {
+        cachedTitles = {
+            slug,
+            titles: new Map(),
+            nextRequest: 0,
+            pending: false,
+        };
+    }
+
+    const cache = cachedTitles;
+    if (!cache.pending && Date.now() >= cache.nextRequest) {
+        cache.pending = true;
+        const url = new URL("/data/anime", window.location.origin);
+        url.searchParams.set("slug", slug);
+        void fetch(url)
+            .then(async (response) => {
+                if (!response.ok)
+                    throw new Error(
+                        `Episode lookup returned ${response.status}`,
+                    );
+                const data: unknown = await response.json();
+                if (
+                    !data ||
+                    typeof data !== "object" ||
+                    !("anime" in data) ||
+                    !Array.isArray(data.anime)
+                )
+                    throw new Error("Invalid episode lookup response");
+                const show = data.anime.find(
+                    (item) =>
+                        item &&
+                        typeof item === "object" &&
+                        item.slug === slug &&
+                        Array.isArray(item.chapters),
+                );
+                if (!show) throw new Error("Episode list not found");
+                const titles = new Map<number, string>();
+                for (const chapter of show.chapters) {
+                    if (
+                        !chapter ||
+                        typeof chapter !== "object" ||
+                        typeof chapter.title !== "string" ||
+                        !/^\d+(?:\.\d+)?$/.test(String(chapter.chapter_number))
+                    )
+                        continue;
+                    const number = Number(chapter.chapter_number);
+                    const decoder = document.createElement("textarea");
+                    decoder.innerHTML = chapter.title;
+                    const title = decoder.value.trim();
+                    if (title && !/^Episode\s+\d+(?:\.\d+)?$/i.test(title))
+                        titles.set(number, title);
+                }
+                cache.titles = titles;
+                cache.nextRequest = Date.now() + 10 * 60_000;
+            })
+            .catch((error: unknown) => {
+                cache.nextRequest = Date.now() + 30_000;
+                logger.warn("[kotoplay] Episode title lookup failed", error);
+            })
+            .finally(() => {
+                cache.pending = false;
+            });
+    }
+    return cache.titles.get(episode) ?? null;
+}
 
 const kotoplayStrategy: AnimeSite = {
     displayName: "KotoPlay",
@@ -42,6 +131,10 @@ const kotoplayStrategy: AnimeSite = {
         return {
             title,
             episode: `Episode ${match[2]}`,
+            episodeName:
+                match[1] && match[2]
+                    ? getEpisodeTitle(match[1], Number(match[2]))
+                    : null,
             coverUrl:
                 document.querySelector<HTMLImageElement>(
                     "#series-poster, img.d-poster",
