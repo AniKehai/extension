@@ -19,7 +19,13 @@ const aniworldStrategy: AnimeSite = {
 
     getAnimeMetadata: () => {
         const match = window.location.pathname.match(EPISODE_PATH_REGEX);
-        if (!match?.[1]) return { title: null, episode: null, coverUrl: null };
+        if (!match?.[1])
+            return {
+                title: null,
+                episode: null,
+                episodeName: null,
+                coverUrl: null,
+            };
 
         const title =
             document
