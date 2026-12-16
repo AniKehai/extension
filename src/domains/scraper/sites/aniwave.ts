@@ -3,6 +3,7 @@ import type { AnimeSite } from "@/shared/types";
 
 const aniwaveStrategy: AnimeSite = {
     domains: ["aniwaves.ru"],
+    coverDomains: ["aniwaves.ru"],
     iframe_src: ["play.echovideo.ru", "mfw09.org", "playmogo.com"],
 
     getAnimeMetadata: () => {

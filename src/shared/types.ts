@@ -34,6 +34,8 @@ export interface ProgressStats {
 export interface AnimeSite {
     domains: string[];
     iframe_src: string[];
+    /** Trusted HTTPS cover hosts, including their subdomains. Does not grant script access. */
+    coverDomains?: readonly string[];
     getAnimeMetadata: () => AnimeMetadata;
     getProgressStats: () => ProgressStats;
     displayName?: string;

@@ -52,6 +52,7 @@ const findShadowVideo = (): HTMLVideoElement | null => {
 
 const myanimexStrategy: AnimeSite = {
     domains: ["myanimex.com", "www.myanimex.com"],
+    coverDomains: ["myanimexadmin.online"],
     iframe_src: ["player.mediadelivery.net"],
 
     getAnimeMetadata: () => {

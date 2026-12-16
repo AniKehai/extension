@@ -3,6 +3,7 @@ import type { AnimeSite } from "@/shared/types";
 
 const hianimeStrategy: AnimeSite = {
     domains: ["hianime.fm"],
+    coverDomains: ["hianime.fm"],
     iframe_src: ["zokoanime.video", "megaplay.buzz"],
 
     getAnimeMetadata: () => {

@@ -3,6 +3,7 @@ import type { AnimeSite } from "@/shared/types";
 
 const aniwatchStrategy: AnimeSite = {
     domains: ["aniwatch.cx"],
+    coverDomains: ["aniwatch.cx"],
     iframe_src: ["vidnest.fun", "tryembed.us.cc", "megaplay.buzz"],
 
     getAnimeMetadata: () => {
