@@ -17,11 +17,6 @@ const isMatch = (host: string, d: string) => host === d;
 const isSubdomainMatch = (host: string, d: string) =>
     host === d || host.endsWith(`.${d}`);
 
-const KAA_EPISODE_PATH_REGEX = /\/ep-(\d+(?:\.\d+)?)/;
-
-const GRACE_PERIOD_MS = 30_000;
-const pageLoadTime = Date.now();
-
 let wasTracking = false;
 function resolveSiteKey(host: string): string | null {
     for (const [key, strategy] of Object.entries(strategyByKey)) {
@@ -74,20 +69,6 @@ export function pollPage(
         return;
     }
 
-    const isKaaLtEpisodePage =
-        isMainFrame &&
-        host === "kaa.lt" &&
-        KAA_EPISODE_PATH_REGEX.test(window.location.pathname) &&
-        !!(
-            document.querySelector(".v-card__title") ||
-            document.querySelector(".v-image__image") ||
-            document.querySelector(".episode-list-item")
-        );
-
-    const now = Date.now();
-    const inGracePeriod: boolean =
-        isKaaLtEpisodePage && now - pageLoadTime < GRACE_PERIOD_MS;
-
     if (isMainFrame) {
         const meta = strategy.getAnimeMetadata();
         const metadata: AnimeMetadata = {
@@ -104,10 +85,6 @@ export function pollPage(
         const hasValidMetadata = metadata.title && metadata.episode;
 
         if (!hasValidMetadata) {
-            if (inGracePeriod) {
-                logger.log("[kaa] Grace period: skipping STOPPED");
-                return;
-            }
             sendPlaybackMessage({ type: "STOPPED", siteKey });
             wasTracking = false;
             return;
