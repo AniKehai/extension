@@ -19,7 +19,9 @@ A lightweight, standalone browser extension that shows the anime you are watchin
 ![Firefox Active Users](https://img.shields.io/badge/firefox_active_users-42-blue?style=flat&labelColor=555555)
 <!-- DOWNLOADS:END -->
 
-[![Discord Server Invite](.github/assets/discord-invite.svg)](https://discord.gg/3MBMWCJs8d)
+<p align=center>
+<a href="https://discord.gg/3MBMWCJs8d"><img src="https://invidget.switchblade.xyz/3MBMWCJs8d"></a>
+</p>
 
 </div>
 
