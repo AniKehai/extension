@@ -19,16 +19,9 @@ export function AccountLeaderboard({ status }: SectionProps) {
         >
             <div className="flex items-center gap-2 px-3.5 py-3">
                 <Trophy size={17} className="text-amber" aria-hidden />
-                <h3 className="flex-1 text-sm font-semibold text-on-surface">
+                <h3 className="text-sm font-semibold text-on-surface">
                     Leaderboard
                 </h3>
-                {status.sync.label && (
-                    <span
-                        className={`text-xs ${status.sync.warning ? "text-amber" : "text-on-surface-variant"}`}
-                    >
-                        {status.sync.label}
-                    </span>
-                )}
             </div>
             {stats && (
                 <table
