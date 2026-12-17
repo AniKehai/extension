@@ -4,6 +4,7 @@ import { DISCORD_SERVER_URL } from "@/shared/constants";
 import { Panel } from "@/shared/ui/components/Panel";
 import { Pill } from "@/shared/ui/components/Pill";
 import { SectionHeader } from "@/shared/ui/components/SectionHeader";
+import { SiteIcon } from "@/shared/ui/components/SiteIcon";
 
 const SUPPORTED_SITES = strategies.map((site) => {
     const domain = (site.domains[0] ?? "").replace(/^www\./, "");
@@ -60,26 +61,27 @@ export function SupportedSites() {
                 title="Supported Sites"
                 badge={<Pill>{SUPPORTED_SITES.length} sites</Pill>}
             />
-            <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+            <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {SUPPORTED_SITES.map((site) => (
                     <a
                         key={site.domain}
                         href={site.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex h-13 items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container px-3 py-2 transition-colors hover:border-primary/40"
+                        className="group flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant bg-surface-container p-4 transition-colors hover:border-primary/40 hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
-                        <div className="flex min-w-0 flex-col">
-                            <span className="truncate font-sans text-[13px] font-semibold leading-4.5 text-on-surface">
+                        <SiteIcon domain={site.domain} size={36} />
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="truncate font-sans text-sm font-semibold leading-5 text-on-surface">
                                 {site.name}
                             </span>
-                            <span className="truncate font-sans text-[12px] leading-4 text-primary">
+                            <span className="truncate font-sans text-[12px] leading-4 text-on-surface-variant">
                                 {site.domain}
                             </span>
                         </div>
                         <ExternalLink
-                            size={13}
-                            className="shrink-0 text-on-surface-variant"
+                            size={15}
+                            className="shrink-0 text-on-surface-variant transition-colors group-hover:text-primary"
                             aria-hidden="true"
                         />
                     </a>
