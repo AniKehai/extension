@@ -101,14 +101,7 @@ function getEpisodeTitle(slug: string, episode: number): string | null {
 
 const kotoplayStrategy: AnimeSite = {
     displayName: "Aniyan",
-    domains: [
-        "kotoplay.to",
-        "www.kotoplay.to",
-        "kotoplay.tv",
-        "www.kotoplay.tv",
-        "aniyan.to",
-        "www.aniyan.to",
-    ],
+    domains: ["aniyan.to", "kotoplay.to", "kotoplay.tv"],
     iframe_src: ["vidwish.live", "vidtube.site", "megaplay.buzz"],
 
     getAnimeMetadata: () => {

@@ -66,7 +66,7 @@ function getV2Episode() {
 }
 
 const miruroStrategy: AnimeSite = {
-    domains: ["www.miruro.cx", "miruro.to", "www.miruro.to", "miruro.cx"],
+    domains: ["miruro.cx", "www.miruro.cx"],
     iframe_src: ["strm.cx", "megaplay.buzz"],
 
     getAnimeMetadata: () => {
