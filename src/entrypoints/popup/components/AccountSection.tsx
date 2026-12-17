@@ -268,7 +268,7 @@ export function AccountSection({ status }: SectionProps) {
 
             <Group title="About">
                 <SettingRow label="AniKehai" description="Version">
-                    <span className="rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5 font-mono text-[11px] text-on-surface-variant">
+                    <span className="font-mono text-[11px] text-on-surface-variant">
                         {version ? `v${version}` : "—"}
                     </span>
                 </SettingRow>

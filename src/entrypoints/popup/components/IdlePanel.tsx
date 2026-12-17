@@ -31,9 +31,9 @@ export function IdlePanel() {
                 </p>
             </div>
 
-            <div className="absolute top-4 right-4 flex items-center gap-1 rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5">
+            <div className="absolute top-4 right-4 flex h-5 items-center gap-1 rounded-full border border-outline-variant bg-surface-high px-2.5">
                 <span className="size-1.5 shrink-0 rounded-full bg-idle" />
-                <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-on-surface-variant whitespace-nowrap">
+                <span className="font-sans font-semibold text-[11px] leading-none tracking-[0.4px] text-on-surface-variant [text-box:trim-both_cap_alphabetic] whitespace-nowrap">
                     IDLE
                 </span>
             </div>

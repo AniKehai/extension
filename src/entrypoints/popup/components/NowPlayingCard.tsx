@@ -130,10 +130,11 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                 initial={{ opacity: 0, scale: 0.92 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.18 }}
-                className={`absolute top-4 right-4 flex items-center gap-1 rounded-full border px-2.5 py-0.5 ${anime.isPaused ? "border-outline-variant bg-surface-high text-on-surface" : "border-primary/40 bg-primary/15 text-primary"}`}
+                className={`absolute top-4 right-4 flex h-5 items-center gap-1 rounded-full border px-2.5 ${anime.isPaused ? "border-outline-variant bg-surface-high text-on-surface" : "border-primary/40 bg-primary/15 text-primary"}`}
             >
                 <motion.span
                     aria-hidden
+                    className="inline-flex items-center"
                     animate={
                         anime.isPaused && !reduce
                             ? { opacity: [1, 0.45, 1] }
@@ -163,7 +164,7 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                         />
                     )}
                 </motion.span>
-                <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] whitespace-nowrap">
+                <span className="font-sans font-semibold text-[11px] leading-none tracking-[0.4px] [text-box:trim-both_cap_alphabetic] whitespace-nowrap">
                     {anime.isPaused ? "PAUSED" : "PLAYING"}
                 </span>
             </motion.div>
