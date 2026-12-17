@@ -76,13 +76,19 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="truncate font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-primary">
+                    <p className="truncate pr-24 font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-primary">
                         {siteName}
                     </p>
-                    <h3 className="truncate font-display font-bold text-[22px] leading-7 tracking-[-0.3px] text-on-surface">
+                    <h3
+                        title={anime.title}
+                        className="line-clamp-2 wrap-anywhere font-display font-bold text-[19px] leading-5.75 tracking-[-0.3px] text-on-surface"
+                    >
                         {anime.title}
                     </h3>
-                    <p className="truncate font-sans font-normal text-[13px] leading-4.5 text-on-surface-variant">
+                    <p
+                        title={episode}
+                        className="line-clamp-2 wrap-anywhere font-sans font-normal text-xs leading-4 text-on-surface-variant"
+                    >
                         {episode}
                     </p>
 
