@@ -31,8 +31,8 @@ const getTitleAndEpisode = (): {
 const getPosterUrl = (): string | null => {
     const poster = [...document.querySelectorAll<HTMLImageElement>("img")].find(
         (image) =>
-            (image.currentSrc || image.src).includes(
-                "/storage/app/thumbnails/public/",
+            /\/storage\/app\/shows\/public\//.test(
+                image.currentSrc || image.src,
             ),
     );
     return poster?.currentSrc || poster?.src || null;
@@ -62,12 +62,11 @@ const animeNexusStrategy: AnimeSite = {
                 page.title ||
                 null,
             episode: `Episode ${episodeNumber}`,
-            coverUrl:
-                getPosterUrl() ||
-                document
-                    .querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                    ?.content?.trim() ||
-                null,
+            // The episode page only renders a seek-preview sprite and an
+            // episode OG still, not a series poster. Leave the cover empty
+            // when no real series poster is present so the background can
+            // resolve it from AniList by title.
+            coverUrl: getPosterUrl(),
         };
     },
 
