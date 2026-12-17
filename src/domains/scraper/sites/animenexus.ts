@@ -1,29 +1,41 @@
 import { getStandardVideoStats } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
-const EPISODE_PATH_REGEX =
-    /^\/watch\/[^/]+\/episode-(\d+(?:\.\d+)?)(?:-[^/]+)?\/?$/;
-const TITLE_PATTERNS = [
-    /^Watch\s+(.+?)\s*\|\s*EP\s+\d+(?:\.\d+)?$/i,
-    /^Stream\s*&\s*Watch\s+(.+?)\s+Episode\s+\d+(?:\.\d+)?\s+Online/i,
+const WATCH_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/?$/;
+const PATH_EPISODE_REGEX = /^episode-(\d+(?:\.\d+)?)(?:-|$)/i;
+const TITLE_EPISODE_PATTERNS = [
+    /^Watch\s+(.+?)\s*\|\s*EP\s+(\d+(?:\.\d+)?)$/i,
+    /^Stream\s*&\s*Watch\s+(.+?)\s+Episode\s+(\d+(?:\.\d+)?)\s+Online/i,
 ];
 
-const getTitle = (): string | null => {
-    const heading = document.querySelector("h1")?.textContent?.trim();
-    if (heading) return heading;
-
+const getTitleAndEpisode = (): {
+    title: string | null;
+    episode: string | null;
+} => {
     for (const source of [
         document.title,
         document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
             ?.content,
     ]) {
         if (!source) continue;
-        for (const pattern of TITLE_PATTERNS) {
+        for (const pattern of TITLE_EPISODE_PATTERNS) {
             const match = source.match(pattern);
-            if (match?.[1]) return match[1].trim() || null;
+            if (match?.[1] && match[2]) {
+                return { title: match[1].trim() || null, episode: match[2] };
+            }
         }
     }
-    return null;
+    return { title: null, episode: null };
+};
+
+const getPosterUrl = (): string | null => {
+    const poster = [...document.querySelectorAll<HTMLImageElement>("img")].find(
+        (image) =>
+            (image.currentSrc || image.src).includes(
+                "/storage/app/thumbnails/public/",
+            ),
+    );
+    return poster?.currentSrc || poster?.src || null;
 };
 
 const animeNexusStrategy: AnimeSite = {
@@ -33,16 +45,29 @@ const animeNexusStrategy: AnimeSite = {
     iframe_src: [],
 
     getAnimeMetadata: () => {
-        const match = window.location.pathname.match(EPISODE_PATH_REGEX);
-        if (!match?.[1]) return { title: null, episode: null, coverUrl: null };
+        if (!WATCH_PATH_REGEX.test(window.location.pathname))
+            return { title: null, episode: null, coverUrl: null };
+
+        const slug =
+            window.location.pathname.split("/").filter(Boolean)[2] ?? "";
+        const pathEpisode = slug.match(PATH_EPISODE_REGEX)?.[1] ?? null;
+        const page = getTitleAndEpisode();
+        const episodeNumber = pathEpisode ?? page.episode;
+        if (!episodeNumber)
+            return { title: null, episode: null, coverUrl: null };
 
         return {
-            title: getTitle(),
-            episode: `Episode ${match[1]}`,
+            title:
+                document.querySelector("h1")?.textContent?.trim() ||
+                page.title ||
+                null,
+            episode: `Episode ${episodeNumber}`,
             coverUrl:
+                getPosterUrl() ||
                 document
                     .querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                    ?.content?.trim() || null,
+                    ?.content?.trim() ||
+                null,
         };
     },
 
