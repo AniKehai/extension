@@ -1,16 +1,26 @@
 import { MonitorPlay } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 
 export function IdlePanel() {
+    const reduce = useReducedMotion();
     return (
         <article className="relative flex h-44.5 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-container px-4">
-            <div className="flex size-12 items-center justify-center rounded-full border border-outline-variant bg-surface-high">
+            <motion.div
+                animate={reduce ? undefined : { y: [0, -2, 0] }}
+                transition={{
+                    duration: 3.6,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                }}
+                className="flex size-12 items-center justify-center rounded-full border border-outline-variant bg-surface-high"
+            >
                 <MonitorPlay
                     size={22}
                     strokeWidth={1.75}
                     className="text-on-surface-variant"
                     aria-hidden="true"
                 />
-            </div>
+            </motion.div>
 
             <div className="flex flex-col items-center gap-1 text-center">
                 <p className="font-display font-semibold text-[15px] leading-5 tracking-[-0.1px] text-on-surface whitespace-nowrap">
