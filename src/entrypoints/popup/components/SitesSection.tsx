@@ -1,5 +1,5 @@
 import { ArrowUpRight, Search } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { strategyByKey } from "@/domains/scraper";
 import { SiteIcon } from "@/shared/ui/components/SiteIcon";
 import { Switch } from "@/shared/ui/components/Switch";
@@ -11,7 +11,10 @@ const sites = Object.entries(strategyByKey).map(([key, site]) => ({
     domains: [...new Set(site.domains)],
 }));
 
-export function SitesSection({ status }: SectionProps) {
+export const SitesSection = memo(function SitesSection({
+    disabledSites,
+    toggleDisabledSite,
+}: Pick<SectionProps["status"], "disabledSites" | "toggleDisabledSite">) {
     const [query, setQuery] = useState("");
     const term = query.trim().toLowerCase();
     const matches = sites.filter(
@@ -42,12 +45,12 @@ export function SitesSection({ status }: SectionProps) {
                 </p>
             )}
             {matches.map(({ key, name, domains }) => {
-                const enabled = !status.disabledSites.includes(key);
+                const enabled = !disabledSites.includes(key);
                 return (
                     <article
                         key={key}
                         aria-label={name}
-                        className="flex flex-col gap-2.5 rounded-xl border border-outline-variant bg-surface-container p-3"
+                        className="[content-visibility:auto] [contain-intrinsic-block-size:auto_64px] flex flex-col gap-2.5 rounded-xl border border-outline-variant bg-surface-container p-3"
                     >
                         <div className="flex items-center gap-2.5">
                             <SiteIcon domain={domains[0]} />
@@ -59,7 +62,7 @@ export function SitesSection({ status }: SectionProps) {
                             </span>
                             <Switch
                                 checked={enabled}
-                                onChange={() => status.toggleDisabledSite(key)}
+                                onChange={() => toggleDisabledSite(key)}
                                 label={`Presence on ${name}`}
                             />
                         </div>
@@ -89,4 +92,4 @@ export function SitesSection({ status }: SectionProps) {
             })}
         </section>
     );
-}
+});

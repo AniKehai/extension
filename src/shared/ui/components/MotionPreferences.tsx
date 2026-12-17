@@ -41,7 +41,8 @@ export function MotionPreferences({ children }: { children: ReactNode }) {
         subscribeToMotion,
         () => systemMotion.matches,
     );
-    const reduced = system || !!enabled;
+    // Start the app immediately, but avoid motion until storage resolves.
+    const reduced = system || (enabled ?? !error);
 
     // Apply before Motion starts animations, including on already mounted controls.
     useInsertionEffect(() => {
@@ -52,8 +53,6 @@ export function MotionPreferences({ children }: { children: ReactNode }) {
             document.documentElement.removeAttribute("data-reduce-motion");
         };
     }, [reduced]);
-
-    if (enabled === undefined && !error) return null;
 
     function update(value: boolean) {
         setError("");

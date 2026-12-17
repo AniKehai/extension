@@ -1,18 +1,24 @@
 import { MonitorPlay } from "lucide-react";
 import { motion } from "motion/react";
 import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
+import { useCardVisible } from "./useCardVisible";
 
-export function IdlePanel() {
+export function IdlePanel({ active }: { active: boolean }) {
+    const visible = useCardVisible(active);
     const reduce = useMotionPreferences().reduced;
     return (
         <article className="relative flex h-44.5 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-container px-4">
             <motion.div
-                animate={reduce ? undefined : { y: [0, -2, 0] }}
-                transition={{
-                    duration: 3.6,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                }}
+                animate={reduce || !visible ? { y: 0 } : { y: [0, -2, 0] }}
+                transition={
+                    reduce || !visible
+                        ? { duration: 0 }
+                        : {
+                              duration: 3.6,
+                              repeat: Infinity,
+                              ease: "easeInOut",
+                          }
+                }
                 className="flex size-12 items-center justify-center rounded-full border border-outline-variant bg-surface-high"
             >
                 <MonitorPlay

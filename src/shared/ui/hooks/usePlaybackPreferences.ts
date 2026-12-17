@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
     browserAllowsAnalytics,
     updateAnalytics,
@@ -100,12 +100,15 @@ export function usePlaybackPreferences(setError: (message: string) => void) {
         [] as string[],
         setError,
     );
-    const toggleDisabledSite = (site: string) =>
-        setDisabledSitesState(
-            disabledSitesState.includes(site)
-                ? disabledSitesState.filter((entry) => entry !== site)
-                : [...disabledSitesState, site],
-        );
+    const toggleDisabledSite = useCallback(
+        (site: string) =>
+            setDisabledSitesState(
+                disabledSitesState.includes(site)
+                    ? disabledSitesState.filter((entry) => entry !== site)
+                    : [...disabledSitesState, site],
+            ),
+        [disabledSitesState, setDisabledSitesState],
+    );
     return {
         activityEnabled: activityEnabledState,
         privacyEnabled: privacyEnabledState,

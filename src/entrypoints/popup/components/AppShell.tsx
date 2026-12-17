@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { Header } from "@/shared/ui/components/Header";
 import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
 import { IdlePanel } from "./IdlePanel";
@@ -12,6 +12,10 @@ import { WatchTimeSummary } from "./WatchTimeSummary";
 interface AppShellProps {
     status: ExtensionStatus;
 }
+
+const StableHeader = memo(Header);
+const StableTabs = memo(ViewTabs);
+const StableWatchTime = memo(WatchTimeSummary);
 
 const slides = {
     enter: (direction: number) => ({ x: `${direction * 100}%` }),
@@ -58,15 +62,18 @@ function ViewPanel({
                                 transition={{ duration: 0.2, ease: "easeOut" }}
                             >
                                 {currentAnime ? (
-                                    <NowPlayingCard anime={currentAnime} />
+                                    <NowPlayingCard
+                                        anime={currentAnime}
+                                        active={present}
+                                    />
                                 ) : (
-                                    <IdlePanel />
+                                    <IdlePanel active={present} />
                                 )}
                             </motion.div>
                         </AnimatePresence>
                     </div>
                     <PrivacyControls status={status} />
-                    <WatchTimeSummary
+                    <StableWatchTime
                         todaySeconds={status.watchSeconds("daily")}
                         weekSeconds={status.watchSeconds("weekly")}
                     />
@@ -80,6 +87,17 @@ function ViewPanel({
 
 export function AppShell({ status }: AppShellProps) {
     const [direction, setDirection] = useState(1);
+    const { view, setView } = status;
+    const changeView = useCallback(
+        (next: ExtensionStatus["view"]) => {
+            if (next === view) return;
+            const index = (name: ExtensionStatus["view"]) =>
+                tabs.findIndex((tab) => tab.view === name);
+            setDirection(Math.sign(index(next) - index(view)));
+            setView(next);
+        },
+        [view, setView],
+    );
     const connectionState = !status.isAuthenticated
         ? "offline"
         : status.isGatewayReady
@@ -89,19 +107,8 @@ export function AppShell({ status }: AppShellProps) {
     return (
         <div className="flex h-full flex-col gap-3 bg-surface px-6 py-4">
             <div className="flex shrink-0 flex-col gap-2 border-b border-outline-variant pb-3">
-                <Header state={connectionState} />
-                <ViewTabs
-                    view={status.view}
-                    onChange={(next) => {
-                        if (next === status.view) return;
-                        const index = (view: ExtensionStatus["view"]) =>
-                            tabs.findIndex((tab) => tab.view === view);
-                        setDirection(
-                            Math.sign(index(next) - index(status.view)),
-                        );
-                        status.setView(next);
-                    }}
-                />
+                <StableHeader state={connectionState} />
+                <StableTabs view={view} onChange={changeView} />
             </div>
             <div className="relative -mx-6 -mb-4 min-h-0 flex-1 overflow-clip">
                 <AnimatePresence initial={false} custom={direction}>

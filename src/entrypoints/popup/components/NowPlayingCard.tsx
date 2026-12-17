@@ -3,9 +3,11 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { AnimeState } from "@/shared/types";
 import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
+import { useCardVisible } from "./useCardVisible";
 
 interface NowPlayingCardProps {
     anime: AnimeState;
+    active: boolean;
 }
 
 function formatSiteName(siteKey?: string | null): string {
@@ -30,18 +32,27 @@ function formatTime(ms: number): string {
     return `${pad(minutes)}:${pad(seconds)}`;
 }
 
-export function NowPlayingCard({ anime }: NowPlayingCardProps) {
+export function NowPlayingCard({ anime, active }: NowPlayingCardProps) {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
-    const reduce = useMotionPreferences().reduced;
+    const visible = useCardVisible(active);
+    const reduced = useMotionPreferences().reduced;
+    const pulse = visible && anime.isPaused && !reduced;
+    const showProgress = anime.showProgress !== false;
+    const ticking =
+        visible &&
+        showProgress &&
+        !anime.isPaused &&
+        !!anime.durationMs &&
+        !!anime.updatedAt;
     const [_tick, setTick] = useState(0);
 
     // Smoothly tick elapsed progress every 1s from the last published state
     // without polling the background service worker.
     useEffect(() => {
-        if (anime.isPaused || !anime.durationMs || !anime.updatedAt) return;
+        if (!ticking) return;
         const id = setInterval(() => setTick((t) => t + 1), 1000);
         return () => clearInterval(id);
-    }, [anime.isPaused, anime.durationMs, anime.updatedAt]);
+    }, [ticking]);
 
     const now = anime.updatedAt ? Math.max(0, Date.now() - anime.updatedAt) : 0;
     const displayCurrentMs = anime.isPaused
@@ -52,8 +63,6 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
         durationMs > 0
             ? Math.min(100, (displayCurrentMs / durationMs) * 100)
             : 0;
-
-    const showProgress = anime.showProgress !== false;
 
     const episode =
         anime.episode + (anime.episodeName ? `: ${anime.episodeName}` : "");
@@ -136,13 +145,9 @@ export function NowPlayingCard({ anime }: NowPlayingCardProps) {
                 <motion.span
                     aria-hidden
                     className="inline-flex items-center"
-                    animate={
-                        anime.isPaused && !reduce
-                            ? { opacity: [1, 0.45, 1] }
-                            : { opacity: 1 }
-                    }
+                    animate={pulse ? { opacity: [1, 0.45, 1] } : { opacity: 1 }}
                     transition={
-                        anime.isPaused && !reduce
+                        pulse
                             ? {
                                   duration: 2.6,
                                   repeat: Infinity,

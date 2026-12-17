@@ -14,7 +14,12 @@ export function SettingsView({ status, section }: SettingsViewProps) {
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
             {section === "presence" && <PresenceSection status={status} />}
-            {section === "sites" && <SitesSection status={status} />}
+            {section === "sites" && (
+                <SitesSection
+                    disabledSites={status.disabledSites}
+                    toggleDisabledSite={status.toggleDisabledSite}
+                />
+            )}
             {section === "account" && <AccountSection status={status} />}
         </div>
     );
