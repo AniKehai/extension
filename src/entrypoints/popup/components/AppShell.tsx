@@ -35,7 +35,7 @@ function ViewPanel({
             animate="visible"
             exit="exit"
             transition={slideTransition}
-            className={`absolute inset-0 overflow-x-hidden overflow-y-auto ${view === "home" ? "mx-6 flex flex-col gap-3 pb-4" : `pr-4 pl-6 ${fade ? "scroll-pb-10 pb-10 mask-[linear-gradient(to_bottom,black_calc(100%-2rem),transparent_calc(100%-0.5rem))]" : "pb-4"}`}`}
+            className={`absolute inset-0 overflow-x-hidden overflow-y-auto ${view === "home" ? "flex flex-col gap-3 px-6 pb-4" : `pr-4 pl-6 ${fade ? "scroll-pb-10 pb-10 mask-[linear-gradient(to_bottom,black_calc(100%-2rem),transparent_calc(100%-0.5rem))]" : "pb-4"}`}`}
         >
             {view === "home" ? (
                 <>
