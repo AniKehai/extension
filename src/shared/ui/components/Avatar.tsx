@@ -61,7 +61,7 @@ export function Avatar({
                 />
             ) : (
                 <span
-                    className={`font-semibold text-primary ${sizeClasses[size]}`}
+                    className={`grid place-items-center font-semibold text-primary ${sizeClasses[size]}`}
                 >
                     {initials || (
                         <User size={iconSizes[size]} strokeWidth={2} />

@@ -1,8 +1,55 @@
+import { Activity, ChevronDown } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { getExtensionVersion } from "@/shared/version";
-import { Group, type SectionProps } from "./SettingsGroup";
+import type { SectionProps } from "./SettingsGroup";
 
 export function Diagnostics({ status }: SectionProps) {
+    const reduceMotion = useReducedMotion();
+    const [expanded, setExpanded] = useState(false);
+    return (
+        <section className="rounded-lg border border-outline-variant bg-surface-container">
+            <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-semibold text-on-surface hover:bg-surface-high"
+            >
+                <Activity
+                    size={15}
+                    aria-hidden
+                    className="text-on-surface-variant"
+                />
+                Diagnostics
+                <ChevronDown
+                    size={16}
+                    aria-hidden
+                    className={`ml-auto text-on-surface-variant motion-safe:transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+                />
+            </button>
+            <div inert={!expanded}>
+                <AnimatePresence initial={false}>
+                    {expanded && (
+                        <motion.div
+                            className="overflow-hidden"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{
+                                duration: reduceMotion ? 0 : 0.2,
+                                ease: "easeInOut",
+                            }}
+                        >
+                            <DiagnosticDetails status={status} />
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
+        </section>
+    );
+}
+
+function DiagnosticDetails({ status }: SectionProps) {
     const [feedback, setFeedback] = useState("");
     const [busy, setBusy] = useState(false);
     const anime = status.currentAnime;
@@ -102,57 +149,55 @@ export function Diagnostics({ status }: SectionProps) {
     const button =
         "rounded-md border border-outline-variant bg-surface-high px-2 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50";
     return (
-        <Group title="Diagnostics">
-            <div className="rounded-lg border border-outline-variant bg-surface-container p-3 text-xs">
-                <dl className="space-y-2">
-                    {Object.entries(checks).map(([key, value]) => (
-                        <div key={key} className="flex justify-between gap-2">
-                            <dt className="text-on-surface-variant">{key}</dt>
-                            <dd className="text-right font-medium tabular-nums">
-                                {value}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-                <p className="my-3 text-on-surface-variant">
-                    {!status.leaderboardOptIn
-                        ? "Enable leaderboard participation to sync watch time."
-                        : !online
-                          ? "Pending time stays on this device until you reconnect."
-                          : sync.warning
-                            ? "Upload failed. Pending time is saved for automatic retry."
-                            : "Watch time uploads about every 15 minutes."}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                    <button
-                        type="button"
-                        className={button}
-                        disabled={busy || !online}
-                        onClick={() => run("RECONNECT_DISCORD")}
-                    >
-                        Reconnect
-                    </button>
-                    <button
-                        type="button"
-                        className={button}
-                        disabled={busy}
-                        onClick={() => run("REINJECT_CONTENT_SCRIPTS")}
-                    >
-                        Rescan tabs
-                    </button>
-                    <button
-                        type="button"
-                        className={button}
-                        disabled={busy}
-                        onClick={() => run("copy")}
-                    >
-                        Copy report
-                    </button>
-                </div>
-                <p role="status" className="mt-2 text-on-surface-variant">
-                    {feedback}
-                </p>
+        <div className="border-t border-outline-variant p-3 text-xs">
+            <dl className="space-y-2">
+                {Object.entries(checks).map(([key, value]) => (
+                    <div key={key} className="flex justify-between gap-2">
+                        <dt className="text-on-surface-variant">{key}</dt>
+                        <dd className="text-right font-medium tabular-nums">
+                            {value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            <p className="my-3 text-on-surface-variant">
+                {!status.leaderboardOptIn
+                    ? "Enable leaderboard participation to sync watch time."
+                    : !online
+                      ? "Pending time stays on this device until you reconnect."
+                      : sync.warning
+                        ? "Upload failed. Pending time is saved for automatic retry."
+                        : "Watch time uploads about every 15 minutes."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    className={button}
+                    disabled={busy || !online}
+                    onClick={() => run("RECONNECT_DISCORD")}
+                >
+                    Reconnect
+                </button>
+                <button
+                    type="button"
+                    className={button}
+                    disabled={busy}
+                    onClick={() => run("REINJECT_CONTENT_SCRIPTS")}
+                >
+                    Rescan tabs
+                </button>
+                <button
+                    type="button"
+                    className={button}
+                    disabled={busy}
+                    onClick={() => run("copy")}
+                >
+                    Copy report
+                </button>
             </div>
-        </Group>
+            <p role="status" className="mt-2 text-on-surface-variant">
+                {feedback}
+            </p>
+        </div>
     );
 }

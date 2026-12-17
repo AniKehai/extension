@@ -67,7 +67,6 @@ function ViewPanel({
                     </div>
                     <PrivacyControls status={status} />
                     <WatchTimeSummary
-                        sync={status.sync}
                         todaySeconds={status.watchSeconds("daily")}
                         weekSeconds={status.watchSeconds("weekly")}
                     />
