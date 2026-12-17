@@ -8,6 +8,22 @@ const DOCUMENT_TITLE_REGEX =
 const PLAYER_TITLE_REGEX = /^Épisode\s+(\d+(?:\.\d+)?)\s*[-–—]\s*(.+)$/i;
 const HEADER_REGEX = /^(.*?)\s*·\s*Saison\s+(\d+)$/i;
 
+const getSeasonPoster = (season: string | null): string | null => {
+    if (!season) return null;
+
+    const scriptText = [...document.querySelectorAll("script")]
+        .map((script) => script.textContent ?? "")
+        .join("");
+    for (const source of [scriptText, document.documentElement.innerHTML]) {
+        const normalized = source.replace(/\\"/g, '"');
+        const match = normalized.match(
+            new RegExp(`"seasonNumber":${season}[^{}]*?"posterPath":"([^"]+)"`),
+        );
+        if (match?.[1]) return match[1];
+    }
+    return null;
+};
+
 const getDestination = (): {
     title: string | null;
     season: string | null;
@@ -62,9 +78,11 @@ const dessinAnimeStrategy: AnimeSite = {
             episode: `Season ${season} · Episode ${episode}`,
             episodeName,
             coverUrl:
+                getSeasonPoster(season) ||
                 document
                     .querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                    ?.content?.trim() || null,
+                    ?.content?.trim() ||
+                null,
         };
     },
 
