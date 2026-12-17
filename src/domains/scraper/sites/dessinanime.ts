@@ -1,0 +1,74 @@
+import { getStandardVideoStats } from "@/domains/scraper/parser";
+import type { AnimeSite } from "@/shared/types";
+
+const WATCH_PATH_REGEX = /^\/tv\/[^/]+/;
+const PATH_SEASON_EPISODE_REGEX = /^\/tv\/[^/]+\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
+const DOCUMENT_TITLE_REGEX =
+    /^(.*?)\s+Saison\s+(\d+)\s+Épisode\s+(\d+(?:\.\d+)?)\s*(?::\s*(.*?))?\s*[–—-]\s*Streaming VF\s*\|\s*DessinAnime$/i;
+const PLAYER_TITLE_REGEX = /^Épisode\s+(\d+(?:\.\d+)?)\s*[-–—]\s*(.+)$/i;
+const HEADER_REGEX = /^(.*?)\s*·\s*Saison\s+(\d+)$/i;
+
+const getDestination = (): {
+    title: string | null;
+    season: string | null;
+    episode: string | null;
+    episodeName: string | null;
+} => {
+    const playerTitle = document.querySelector<HTMLHeadingElement>(
+        'h1[data-slot="player-title"]',
+    );
+    const playerMatch = playerTitle?.textContent
+        ?.trim()
+        .match(PLAYER_TITLE_REGEX);
+    const headerMatch = playerTitle?.previousElementSibling?.textContent
+        ?.trim()
+        .match(HEADER_REGEX);
+    const titleMatch = document.title.match(DOCUMENT_TITLE_REGEX);
+    const pathMatch = window.location.pathname.match(PATH_SEASON_EPISODE_REGEX);
+
+    const title = headerMatch?.[1]?.trim() || titleMatch?.[1]?.trim() || null;
+    const season =
+        pathMatch?.[1] || titleMatch?.[2] || headerMatch?.[2] || null;
+    const episode =
+        pathMatch?.[2] || titleMatch?.[3] || playerMatch?.[1] || null;
+    const rawEpisodeName =
+        playerMatch?.[2]?.trim() || titleMatch?.[4]?.trim() || null;
+    const episodeLabel = episode ? `Episode ${episode}` : null;
+    const episodeName =
+        rawEpisodeName &&
+        rawEpisodeName !== episodeLabel &&
+        rawEpisodeName !== episode
+            ? rawEpisodeName
+            : null;
+
+    return { title, season, episode, episodeName };
+};
+
+const dessinAnimeStrategy: AnimeSite = {
+    displayName: "DessinAnime",
+    domains: ["dessinanime.cc", "www.dessinanime.cc"],
+    iframe_src: ["abysscdn.com", "uqload.vc", "abyss.to"],
+
+    getAnimeMetadata: () => {
+        if (!WATCH_PATH_REGEX.test(window.location.pathname))
+            return { title: null, episode: null, coverUrl: null };
+
+        const { title, season, episode, episodeName } = getDestination();
+        if (!title || !season || !episode)
+            return { title: null, episode: null, coverUrl: null };
+
+        return {
+            title,
+            episode: `Season ${season} · Episode ${episode}`,
+            episodeName,
+            coverUrl:
+                document
+                    .querySelector<HTMLMetaElement>('meta[property="og:image"]')
+                    ?.content?.trim() || null,
+        };
+    },
+
+    getProgressStats: () => getStandardVideoStats(),
+};
+
+export default dessinAnimeStrategy;
