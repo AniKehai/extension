@@ -2,30 +2,43 @@ import { getStandardVideoStats } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const aniwaveStrategy: AnimeSite = {
-    domains: ["aniwaves.ru"],
-    iframe_src: ["play.echovideo.ru", "mfw09.org", "playmogo.com"],
+    domains: ["aniwave.ms"],
+    coverDomains: ["aniwave.ms"],
+    iframe_src: ["zokoanime.video", "megaplay.buzz"],
 
     getAnimeMetadata: () => {
-        const titleElement = document.querySelector("h1.title.d-title");
-        const episodeElement = document.querySelector(".tip b");
-        const episodeNameElement = document.querySelector(
-            ".episodes.name ul.ep-range a.active .d-title",
+        const title = document.querySelector(".anisc-detail .film-name a");
+        const active = document.querySelector(".ss-list .ep-item.active");
+        const number =
+            active?.getAttribute("data-number")?.trim() ||
+            document
+                .querySelector("#ani_detail")
+                ?.getAttribute("data-episode-number")
+                ?.trim();
+        const episode = number
+            ? `Episode ${number}`
+            : document.querySelector(".server-notice b")?.textContent?.trim();
+        const name =
+            active?.querySelector(".ep-name")?.textContent?.trim() ||
+            active?.getAttribute("title")?.trim();
+        const poster = document.querySelector<HTMLImageElement>(
+            ".anisc-poster .film-poster img",
         );
-        const imageElement = document.querySelector(
-            "#w-info .binfo .poster img",
-        ) as HTMLImageElement;
-
-        const title = titleElement?.textContent?.split("Episode")[0]?.trim();
-        const episode = episodeElement?.textContent?.trim();
-        const episodeName = episodeNameElement?.textContent?.trim();
-        const coverUrl = imageElement?.src;
 
         return {
-            title: title ?? null,
-            episode: episode ?? null,
+            title:
+                title?.textContent?.trim() ||
+                title?.getAttribute("data-en")?.trim() ||
+                null,
+            episode: episode || null,
             episodeName:
-                episodeName && episode !== episodeName ? episodeName : null,
-            coverUrl: coverUrl ?? null,
+                name && name !== number && name !== episode ? name : null,
+            coverUrl:
+                poster?.src ||
+                document
+                    .querySelector('meta[property="og:image"]')
+                    ?.getAttribute("content") ||
+                null,
         };
     },
 

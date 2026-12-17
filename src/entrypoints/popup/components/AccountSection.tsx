@@ -1,9 +1,10 @@
 import {
+    ChartNoAxesColumn,
     ExternalLink,
-    Link,
+    Gauge,
     LogOut,
+    MessagesSquare,
     RefreshCw,
-    Trophy,
     Users,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -11,32 +12,13 @@ import { useState } from "react";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import { AlertBanner } from "@/shared/ui/components/AlertBanner";
 import { Avatar } from "@/shared/ui/components/Avatar";
-import { Panel } from "@/shared/ui/components/Panel";
-import { SettingRow } from "@/shared/ui/components/SettingRow";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { getExtensionVersion } from "@/shared/version";
+import { AccountLeaderboard } from "./AccountLeaderboard";
 import { Diagnostics } from "./Diagnostics";
 import type { SectionProps } from "./SettingsGroup";
-import { Group } from "./SettingsGroup";
-
-function formatWatchTime(seconds: number): string {
-    const totalMinutes = Math.floor(Math.max(0, seconds) / 60);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-}
-
-function StatRow({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="flex items-center justify-between text-sm">
-            <span className="text-on-surface-variant">{label}</span>
-            <span className="font-mono font-semibold text-on-surface">
-                {value}
-            </span>
-        </div>
-    );
-}
 
 function MembershipCard({ status }: SectionProps) {
     const [state, setState] = useState<
@@ -113,35 +95,39 @@ function MembershipCard({ status }: SectionProps) {
 }
 
 export function AccountSection({ status }: SectionProps) {
-    const { displayName, user } = useDiscordUser();
+    const { displayName, user, isLoading } = useDiscordUser();
     const username = user?.username ?? "";
+    const motionPrefs = useMotionPreferences();
     const version = getExtensionVersion();
     const userStats = status.userStats;
 
     return (
         <>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-outline-variant bg-surface-container px-3 py-3">
-                <div className="flex min-w-0 items-center gap-3">
-                    <Avatar user={user} size="md" />
-                    <div className="min-w-0">
-                        <p className="truncate font-sans font-semibold text-[13px] leading-4.5 text-on-surface">
-                            {displayName}
-                        </p>
-                        <p className="truncate font-sans text-[12px] leading-4 text-on-surface-variant">
+            <section
+                aria-label="Discord account"
+                className="flex items-center gap-3 rounded-xl border border-outline-variant bg-linear-to-r from-primary/10 to-surface-container p-3.5"
+            >
+                <Avatar user={user} size="lg" className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                    <h2 className="truncate font-display text-base font-bold text-on-surface">
+                        {isLoading && !user ? "Loading profile…" : displayName}
+                    </h2>
+                    {username && (
+                        <p className="truncate text-xs text-on-surface-variant">
                             @{username}
                         </p>
-                    </div>
+                    )}
                 </div>
                 <motion.button
                     type="button"
                     whileTap={{ scale: 0.95 }}
                     onClick={status.logout}
-                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-error/30 bg-error/10 px-3 py-1.5 font-sans font-semibold text-[11px] text-error transition-colors hover:bg-error/20"
+                    className="flex shrink-0 items-center gap-1.5 rounded-lg border border-outline-variant px-2.5 py-2 text-xs font-semibold text-on-surface-variant transition-colors hover:border-error/40 hover:bg-error/10 hover:text-error"
                 >
-                    <LogOut size={12} />
+                    <LogOut size={14} aria-hidden />
                     Log out
                 </motion.button>
-            </div>
+            </section>
 
             {status.error && (
                 <AlertBanner
@@ -156,123 +142,54 @@ export function AccountSection({ status }: SectionProps) {
                 <MembershipCard status={status} />
             )}
 
-            {userStats?.stats && (
-                <Group title="Your Stats">
-                    <Panel variant="default" className="space-y-2">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-                            <Trophy size={15} className="text-amber" />
-                            <span>Leaderboard Rank</span>
-                        </div>
-                        <StatRow
-                            label="Daily Rank"
-                            value={
-                                userStats.stats.daily.rank
-                                    ? `#${userStats.stats.daily.rank}`
-                                    : "—"
-                            }
-                        />
-                        <StatRow
-                            label="Weekly Rank"
-                            value={
-                                userStats.stats.weekly.rank
-                                    ? `#${userStats.stats.weekly.rank}`
-                                    : "—"
-                            }
-                        />
-                        <StatRow
-                            label="Monthly Rank"
-                            value={
-                                userStats.stats.monthly.rank
-                                    ? `#${userStats.stats.monthly.rank}`
-                                    : "—"
-                            }
-                        />
-                        <StatRow
-                            label="All Time Rank"
-                            value={
-                                userStats.stats.allTime.rank
-                                    ? `#${userStats.stats.allTime.rank}`
-                                    : "—"
-                            }
-                        />
-                        <div className="border-t border-outline-variant pt-2" />
-                        <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-                            <span>Watch Time</span>
-                        </div>
-                        <StatRow
-                            label="Today"
-                            value={formatWatchTime(
-                                status.watchSeconds("daily"),
-                            )}
-                        />
-                        <StatRow
-                            label="This Week"
-                            value={formatWatchTime(
-                                status.watchSeconds("weekly"),
-                            )}
-                        />
-                        <StatRow
-                            label="This Month"
-                            value={formatWatchTime(
-                                status.watchSeconds("monthly"),
-                            )}
-                        />
-                        <StatRow
-                            label="All Time"
-                            value={formatWatchTime(
-                                status.watchSeconds("allTime"),
-                            )}
-                        />
-                    </Panel>
-                </Group>
-            )}
+            <AccountLeaderboard status={status} />
 
-            <Group title="Leaderboard">
+            <div className="flex flex-col gap-2">
                 <ToggleSwitch
-                    checked={status.leaderboardOptIn}
-                    onChange={status.toggleLeaderboardOptIn}
-                    label="Weekly Leaderboard"
-                    description="Share anonymized watch time (needs Discord server membership)"
-                />
-            </Group>
-
-            <Diagnostics status={status} />
-            <Group title="Usage statistics">
-                <ToggleSwitch
+                    icon={ChartNoAxesColumn}
                     checked={status.telemetryEnabled}
                     onChange={status.toggleTelemetryEnabled}
-                    label="Daily Usage Statistics"
-                    description="One daily ping with an installation ID, browser, OS and extension version."
+                    label="Daily usage statistics"
+                    description="Send your installation ID, browser, OS and extension version once a day."
                 />
-            </Group>
+                <ToggleSwitch
+                    icon={Gauge}
+                    label="Reduce motion"
+                    description={
+                        motionPrefs.system
+                            ? "Your device already reduces motion."
+                            : "Skip animations and transitions to reduce device load."
+                    }
+                    checked={motionPrefs.enabled}
+                    onChange={motionPrefs.update}
+                />
+                {motionPrefs.error && (
+                    <p role="alert" className="text-xs text-error">
+                        {motionPrefs.error}
+                    </p>
+                )}
+                <Diagnostics status={status} />
+            </div>
 
-            {(!userStats || userStats.isGuildMember) && (
-                <a
-                    href={DISCORD_SERVER_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container px-3 py-2 font-sans font-semibold text-[13px] text-on-surface transition-colors hover:border-primary/40"
-                >
-                    <span className="flex items-center gap-3">
-                        <Link size={15} className="text-discord" />
+            <footer className="flex items-center justify-between gap-2 text-xs text-on-surface-variant">
+                {(!userStats || userStats.isGuildMember) && (
+                    <a
+                        href={DISCORD_SERVER_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 py-1 font-semibold text-primary hover:underline"
+                    >
+                        <MessagesSquare size={15} aria-hidden />
                         {userStats?.isGuildMember
-                            ? "Open Discord Server"
-                            : "Join Our Discord Server"}
-                    </span>
-                    <ExternalLink
-                        size={13}
-                        className="text-on-surface-variant"
-                    />
-                </a>
-            )}
-
-            <Group title="About">
-                <SettingRow label="AniKehai" description="Version">
-                    <span className="rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5 font-mono text-[11px] text-on-surface-variant">
-                        {version ? `v${version}` : "—"}
-                    </span>
-                </SettingRow>
-            </Group>
+                            ? "Open Discord server"
+                            : "Join Discord server"}
+                        <ExternalLink size={12} aria-hidden />
+                    </a>
+                )}
+                <span className="ml-auto">
+                    AniKehai {version && `v${version}`}
+                </span>
+            </footer>
         </>
     );
 }

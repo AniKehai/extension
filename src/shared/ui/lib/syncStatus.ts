@@ -23,10 +23,8 @@ export function syncStatus(
                 : acc.lastSyncAt
                   ? "Synced"
                   : "No uploads yet";
-    const label = enabled && seconds ? `${state} · ${pending}` : state;
     return {
         state,
-        label,
         pending,
         last: acc?.lastSyncAt,
         warning: enabled && (!online || !!acc?.failures),

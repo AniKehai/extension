@@ -7,6 +7,7 @@ function normalizeEpisode(episode: string): string {
 
 const voiranimeStrategy: AnimeSite = {
     domains: ["voiranime.cx"],
+    coverDomains: ["voir-anime.to"],
     iframe_src: ["voembed.net", "mfw09.org", "voe.sx", "streamtape.com"],
 
     getAnimeMetadata: () => {

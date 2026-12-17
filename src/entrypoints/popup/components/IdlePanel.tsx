@@ -1,16 +1,33 @@
 import { MonitorPlay } from "lucide-react";
+import { motion } from "motion/react";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
+import { useCardVisible } from "./useCardVisible";
 
-export function IdlePanel() {
+export function IdlePanel({ active }: { active: boolean }) {
+    const visible = useCardVisible(active);
+    const reduce = useMotionPreferences().reduced;
     return (
         <article className="relative flex h-44.5 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-container px-4">
-            <div className="flex size-12 items-center justify-center rounded-full border border-outline-variant bg-surface-high">
+            <motion.div
+                animate={reduce || !visible ? { y: 0 } : { y: [0, -2, 0] }}
+                transition={
+                    reduce || !visible
+                        ? { duration: 0 }
+                        : {
+                              duration: 3.6,
+                              repeat: Infinity,
+                              ease: "easeInOut",
+                          }
+                }
+                className="flex size-12 items-center justify-center rounded-full border border-outline-variant bg-surface-high"
+            >
                 <MonitorPlay
                     size={22}
                     strokeWidth={1.75}
                     className="text-on-surface-variant"
                     aria-hidden="true"
                 />
-            </div>
+            </motion.div>
 
             <div className="flex flex-col items-center gap-1 text-center">
                 <p className="font-display font-semibold text-[15px] leading-5 tracking-[-0.1px] text-on-surface whitespace-nowrap">
@@ -21,9 +38,9 @@ export function IdlePanel() {
                 </p>
             </div>
 
-            <div className="absolute top-4 right-4 flex items-center gap-1 rounded-full border border-outline-variant bg-surface-high px-2.5 py-0.5">
+            <div className="absolute top-4 right-4 flex h-5 items-center gap-1 rounded-full border border-outline-variant bg-surface-high px-2.5">
                 <span className="size-1.5 shrink-0 rounded-full bg-idle" />
-                <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-on-surface-variant whitespace-nowrap">
+                <span className="font-sans font-semibold text-[11px] leading-none tracking-[0.4px] text-on-surface-variant [text-box:trim-both_cap_alphabetic] whitespace-nowrap">
                     IDLE
                 </span>
             </div>

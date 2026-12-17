@@ -12,7 +12,7 @@ type StatusConfig = { label: string; dot: string };
 const statusConfig: Record<ConnectionState, StatusConfig> = {
     live: { label: "Synced", dot: "bg-success" },
     connecting: { label: "Connecting", dot: "bg-primary" },
-    offline: { label: "Disconnected", dot: "bg-outline" },
+    offline: { label: "Offline", dot: "bg-outline" },
 };
 
 export function Header({ state }: HeaderProps) {
@@ -25,11 +25,11 @@ export function Header({ state }: HeaderProps) {
                 <span className="font-display font-bold text-lg leading-6 tracking-[-0.2px] text-on-surface">
                     AniKehai
                 </span>
-                <div className="flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container px-2 py-0.5">
+                <div className="flex h-5 items-center gap-1 rounded-full border border-outline-variant bg-surface-container px-2">
                     <span
                         className={`size-1.5 shrink-0 rounded-full ${config.dot}`}
                     />
-                    <span className="font-sans font-semibold text-[11px] leading-3.5 tracking-[0.4px] text-on-surface-variant whitespace-nowrap">
+                    <span className="font-sans font-semibold text-[11px] leading-none tracking-[0.4px] text-on-surface-variant whitespace-nowrap">
                         {config.label}
                     </span>
                 </div>

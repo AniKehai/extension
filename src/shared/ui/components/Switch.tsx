@@ -1,3 +1,5 @@
+import { motion } from "motion/react";
+
 interface SwitchProps {
     checked: boolean;
     onChange: (next: boolean) => void;
@@ -6,7 +8,8 @@ interface SwitchProps {
 
 export function Switch({ checked, onChange, label }: SwitchProps) {
     return (
-        <button
+        <motion.button
+            whileTap={{ scale: 0.95 }}
             type="button"
             role="switch"
             aria-checked={checked}
@@ -18,11 +21,14 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
                     : "border-outline-variant bg-surface-high"
             }`}
         >
-            <span
-                className={`absolute top-0.75 size-4 rounded-full transition-all duration-150 ${
-                    checked ? "left-5.5 bg-primary" : "left-1 bg-switch-thumb"
+            <motion.span
+                initial={false}
+                animate={{ x: checked ? 18 : 0 }}
+                transition={{ type: "spring", stiffness: 540, damping: 32 }}
+                className={`absolute top-0.75 left-1 size-4 rounded-full transition-colors duration-150 ${
+                    checked ? "bg-primary" : "bg-switch-thumb"
                 }`}
             />
-        </button>
+        </motion.button>
     );
 }
