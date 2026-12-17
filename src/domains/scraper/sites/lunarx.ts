@@ -3,6 +3,21 @@ import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
 
+const getCoverUrl = (): string | null => {
+    const preload = document
+        .querySelector<HTMLLinkElement>(
+            'link[rel="preload"][as="image"][href*="/anime/anilist/cover/"]',
+        )
+        ?.href?.trim();
+    if (preload) return preload;
+
+    const cover = [...document.querySelectorAll<HTMLImageElement>("img")].find(
+        (image) =>
+            (image.currentSrc || image.src).includes("/anime/anilist/cover/"),
+    );
+    return cover?.currentSrc || cover?.src || null;
+};
+
 const getTitle = (): string | null => {
     const metaTitle = document
         .querySelector<HTMLMetaElement>('meta[name="video:series"]')
@@ -41,10 +56,7 @@ const lunarxStrategy: AnimeSite = {
         return {
             title: getTitle(),
             episode: `Episode ${match[3]}`,
-            coverUrl:
-                document
-                    .querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                    ?.content?.trim() || null,
+            coverUrl: getCoverUrl(),
             anilistId:
                 Number.isSafeInteger(anilistId) && anilistId > 0
                     ? anilistId
