@@ -2,8 +2,10 @@ import { getStandardVideoStats } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
+const ANILIST_COVER_REGEX =
+    /\/anime\/anilist\/cover\/(?:medium|large)\/([^/?#]+)$/;
 
-const getCoverUrl = (): string | null => {
+const getSiteCoverUrl = (): string | null => {
     const preload = document
         .querySelector<HTMLLinkElement>(
             'link[rel="preload"][as="image"][href*="/anime/anilist/cover/"]',
@@ -16,6 +18,17 @@ const getCoverUrl = (): string | null => {
             (image.currentSrc || image.src).includes("/anime/anilist/cover/"),
     );
     return cover?.currentSrc || cover?.src || null;
+};
+
+const getCoverUrl = (): string | null => {
+    const cover = getSiteCoverUrl();
+    const match = cover?.match(ANILIST_COVER_REGEX);
+    if (!match?.[1]) return null;
+
+    // LunarX's cover proxy rejects requests without a site referer, and the
+    // extension renders covers with referrerPolicy="no-referrer". Use the
+    // underlying AniList asset instead.
+    return `https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/${match[1]}`;
 };
 
 const getTitle = (): string | null => {
