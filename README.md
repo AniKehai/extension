@@ -8,7 +8,7 @@ A lightweight, standalone browser extension that shows the anime you are watchin
 
 <div align="center">
 
-[![Website](https://img.shields.io/badge/website-anikehai.vercel.app-7c5cff?style=flat&logo=vercel)](https://anikehai.vercel.app/)
+[![Website](https://img.shields.io/badge/website-anikehai.app-7c5cff?style=flat&logo=vercel)](https://anikehai.app/)
 ![Stars](https://img.shields.io/github/stars/AniKehai/extension?style=flat)
 ![Forks](https://img.shields.io/github/forks/AniKehai/extension?style=flat)
 ![Version](https://img.shields.io/github/v/release/AniKehai/extension?style=flat)
@@ -19,11 +19,13 @@ A lightweight, standalone browser extension that shows the anime you are watchin
 ![Firefox Active Users](https://img.shields.io/badge/firefox_active_users-49-blue?style=flat&labelColor=555555)
 <!-- DOWNLOADS:END -->
 
-[![Discord Server Invite](.github/assets/discord-invite.svg)](https://discord.gg/3MBMWCJs8d)
+<p align=center>
+<a href="https://discord.gg/3MBMWCJs8d"><img src="https://invidget.switchblade.xyz/3MBMWCJs8d"></a>
+</p>
 
 </div>
 
-Website: [anikehai.vercel.app](https://anikehai.vercel.app/) has install guides, the supported-site list and an FAQ.
+Website: [anikehai.app](https://anikehai.app/) has install guides, the supported-site list and an FAQ.
 
 ---
 
@@ -53,7 +55,7 @@ Not in the Chrome Web Store yet, so install it by hand:
 **Then**
 
 1. Open the extension popup and click **Link with Discord**.
-2. Open an episode on a [supported site](https://anikehai.vercel.app/#sites). Your status updates by itself.
+2. Open an episode on a [supported site](https://anikehai.app/#sites). Your status updates by itself.
 
 > Keep Discord open (app or website) with the same account you linked.
 
@@ -68,22 +70,9 @@ Not in the Chrome Web Store yet, so install it by hand:
 
 ## Contributing
 
-Bug reports, new sites, docs and code are all welcome.
+Want to contribute? Ask the developer in the [community Discord server](https://discord.gg/3MBMWCJs8d) before you start. Share what you’d like to fix, add, or improve.
 
-```bash
-git clone https://github.com/AniKehai/extension.git
-cd AniKehai
-bun install
-bun run dev:chrome
-```
-
-| I want to...            | Read                                                 |
-| ----------------------- | ---------------------------------------------------- |
-| Set up and run          | [docs/development.md](./docs/development.md)         |
-| Understand the code     | [docs/how-it-works.md](./docs/how-it-works.md)       |
-| Add a streaming site    | [docs/adding-a-site.md](./docs/adding-a-site.md)     |
-| Fix a problem           | [docs/troubleshooting.md](./docs/troubleshooting.md) |
-| Know the rules for a PR | [.github/CONTRIBUTING.md](./.github/CONTRIBUTING.md) |
+See the [contribution guide](./.github/CONTRIBUTING.md) for setup and pull request instructions. Report security issues privately using the [security policy](./.github/SECURITY.md).
 
 ## License
 

@@ -1,38 +1,111 @@
-import { captureError, setSentryUser } from "@/utils/sentry";
-import {
-    fetchAniListCoverByTitle,
-    fetchAnilistCover,
-} from "../../core/anilist/api";
 import {
     clearCachedDiscordUser,
     fetchDiscordUser,
-    getCachedDiscordUser,
     loginWithDiscord,
-} from "../../core/discord/auth";
+} from "@/domains/discord";
+import {
+    clearPendingWatchTime,
+    flushBeforeLogout,
+    recoverWatchTime,
+} from "@/domains/leaderboard";
+import { getRawState, hasActiveSession } from "@/domains/playback";
+import { apiClient } from "@/shared/api/client";
+import { logger } from "@/shared/logger";
 import {
     activityEnabled,
-    clearAnimeState,
     currentAnimeState,
     privacyEnabled,
-    setActivityEnabledFlag,
-    setPrivacyEnabledFlag,
-} from "../../core/state/playback";
-import { logger } from "../../shared/logger";
-import type { RuntimeMessage } from "../../shared/types";
+} from "@/shared/storage";
+import { backendJwt } from "@/shared/storage/backendJwt";
+import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
+import { leaderboardOptIn } from "@/shared/storage/preferences";
+import type { RuntimeMessage } from "@/shared/types";
+import { reinjectContentScripts } from "./injection";
 import {
-    gateway,
     handleInfoUpdate,
-    publishPresence,
+    handleStopped,
+    handleTimeUpdate,
+} from "./playbackEvents";
+import {
+    authState,
+    clearPlaybackSession,
+    gateway,
     settingsReady,
     settingsState,
-    shouldUpdatePresence,
 } from "./state";
 
-export function setupMessageListener() {
+export function setupMessageListener(): void {
     browser.runtime.onMessage.addListener(
         (message: RuntimeMessage, sender, sendResponse) => {
+            if (
+                !message ||
+                sender.id !== browser.runtime.id ||
+                typeof message.type !== "string"
+            )
+                return false;
+            const fromUI = sender.url?.startsWith(browser.runtime.getURL("/"));
+            if (
+                !fromUI &&
+                ![
+                    "INFO_UPDATE",
+                    "TIME_UPDATE",
+                    "STOPPED",
+                    "NETWORK_RESTORED",
+                    "GET_PLAYBACK_SETTINGS",
+                ].includes(message.type)
+            )
+                return false;
             const handleMessage = async () => {
+                if (message.type === "GET_PLAYBACK_SETTINGS") {
+                    const settings = await browser.storage.local.get({
+                        check_activity_interval: 5,
+                        disabled_sites: [],
+                    });
+                    sendResponse({
+                        interval: settings.check_activity_interval,
+                        disabled: settings.disabled_sites,
+                    });
+                    return;
+                }
                 await settingsReady;
+
+                if (message.type === "INFO_UPDATE") {
+                    await handleInfoUpdate(message, sender);
+                    return;
+                }
+
+                if (message.type === "TIME_UPDATE") {
+                    await handleTimeUpdate(message, sender);
+                    return;
+                }
+
+                if (message.type === "STOPPED") {
+                    await handleStopped(message, sender);
+                    return;
+                }
+
+                if (
+                    message.type === "RECONNECT_DISCORD" ||
+                    message.type === "NETWORK_RESTORED"
+                ) {
+                    if (!authState.isLoggingOut) {
+                        if (message.type === "RECONNECT_DISCORD")
+                            gateway.disconnect();
+                        if (!gateway.isConnected())
+                            void gateway
+                                .connect()
+                                .catch((error) =>
+                                    logger.warn(
+                                        "[gateway] reconnect failed",
+                                        error,
+                                    ),
+                                );
+                        if (message.type === "NETWORK_RESTORED")
+                            await recoverWatchTime();
+                    }
+                    sendResponse({ success: true });
+                    return;
+                }
 
                 if (message.type === "LOGIN_DISCORD") {
                     await browser.storage.local.remove("auth_error");
@@ -41,13 +114,6 @@ export function setupMessageListener() {
                         const result = await loginWithDiscord();
                         if (result.status === "token") {
                             await gateway.connect();
-                            const user = await getCachedDiscordUser();
-                            if (user) {
-                                setSentryUser({
-                                    id: user.id,
-                                    username: user.username,
-                                });
-                            }
                             sendResponse({ status: "token" });
                         } else {
                             sendResponse(result);
@@ -68,40 +134,53 @@ export function setupMessageListener() {
                 }
 
                 if (message.type === "LOGOUT_DISCORD") {
-                    const { authState, activityTimeout } = await import(
-                        "./state"
-                    );
-                    if (authState.isLoggingOut) return;
-
-                    if (currentAnimeState.title !== null) {
-                        try {
-                            await gateway.setActivity({
-                                type: "STOPPED",
-                                ...currentAnimeState,
-                            });
-                        } catch (err) {
-                            logger.error("[setActivity/logout]", err);
-                            captureError(err, {
-                                entrypoint: "background",
-                                action: "set_activity_logout",
-                            });
-                        }
+                    if (authState.isLoggingOut) {
+                        sendResponse({
+                            success: false,
+                            error: "Sign-out is already in progress.",
+                        });
+                        return;
                     }
-
-                    if (activityTimeout) clearTimeout(activityTimeout);
-                    clearAnimeState();
-
-                    gateway.disconnect();
 
                     authState.isLoggingOut = true;
                     try {
+                        if (hasActiveSession()) {
+                            try {
+                                const rawState = getRawState();
+                                await gateway.setActivity({
+                                    type: "STOPPED",
+                                    title: rawState.title ?? "",
+                                    episode: rawState.episode ?? "",
+                                    episodeName: rawState.episodeName,
+                                    coverUrl: rawState.coverUrl ?? "",
+                                    currentMs: rawState.currentMs,
+                                    durationMs: rawState.durationMs,
+                                    isPaused: rawState.isPaused,
+                                });
+                            } catch (err) {
+                                logger.error("[setActivity/logout]", err);
+                            }
+                        }
+
+                        clearPlaybackSession();
+                        gateway.disconnect();
+                        await currentAnimeState.setValue(null);
+                        await flushBeforeLogout();
                         await browser.storage.local.remove([
                             "discord_token",
+                            "watch_owner",
+                            "oauth_verifier",
+                            "oauth_state",
+                            "oauth_expires_at",
                             "discord_refresh_token",
                             "discord_token_expires_at",
                         ]);
                         await clearCachedDiscordUser();
-                        setSentryUser(null);
+                        await backendJwt.setValue(null);
+                        await userStatsStorage.setValue(null);
+                        apiClient.setToken(null);
+                        await leaderboardOptIn.setValue(false);
+                        await clearPendingWatchTime();
                     } finally {
                         authState.isLoggingOut = false;
                     }
@@ -110,45 +189,17 @@ export function setupMessageListener() {
                 }
 
                 if (message.type === "SET_ACTIVITY_ENABLED") {
-                    setActivityEnabledFlag(!!message.enabled);
-                    await browser.storage.local.set({
-                        activity_enabled: activityEnabled,
-                    });
-                    if (!activityEnabled) {
-                        const { activityTimeout } = await import("./state");
-                        if (activityTimeout) clearTimeout(activityTimeout);
-                        if (currentAnimeState.title !== null) {
-                            gateway
-                                .setActivity({
-                                    type: "STOPPED",
-                                    ...currentAnimeState,
-                                })
-                                .catch((err) => {
-                                    logger.error("[setActivity/toggle]", err);
-                                    captureError(err, {
-                                        entrypoint: "background",
-                                        action: "set_activity_toggle",
-                                    });
-                                });
-                        }
-                        clearAnimeState();
-                    }
+                    const enabled = !!message.enabled;
+                    await activityEnabled.setValue(enabled);
                     sendResponse({ success: true });
                     return;
                 }
 
                 if (message.type === "SET_PRIVACY_ENABLED") {
-                    setPrivacyEnabledFlag(!!message.enabled);
-                    await browser.storage.local.set({
-                        privacy_enabled: privacyEnabled,
-                    });
+                    const enabled = !!message.enabled;
+                    await privacyEnabled.setValue(enabled);
 
-                    if (!activityEnabled) {
-                        sendResponse({ success: true });
-                        return;
-                    }
-
-                    publishPresence("setPrivacy/toggle");
+                    // The storage watcher publishes the change once.
                     sendResponse({ success: true });
                     return;
                 }
@@ -179,23 +230,27 @@ export function setupMessageListener() {
                     return;
                 }
 
+                if (message.type === "GET_PRESENCE_STATUS") {
+                    sendResponse({ sent: gateway.hasSentActivity() });
+                    return;
+                }
                 if (message.type === "GET_STATUS") {
                     const storage = await browser.storage.local.get([
                         "discord_token",
                         "auth_error",
                     ]);
+                    const activityEnabledValue =
+                        await activityEnabled.getValue();
+                    const privacyEnabledValue = await privacyEnabled.getValue();
                     sendResponse({
                         hasToken:
                             typeof storage.discord_token === "string" &&
                             !!storage.discord_token,
                         isGatewayReady: gateway.isConnected(),
-                        activityEnabled,
-                        privacyEnabled,
+                        activityEnabled: activityEnabledValue,
+                        privacyEnabled: privacyEnabledValue,
                         authError: storage.auth_error || null,
-                        currentAnime:
-                            currentAnimeState.title !== null
-                                ? currentAnimeState
-                                : null,
+                        currentAnime: hasActiveSession() ? getRawState() : null,
                         resetActivityTimeout:
                             settingsState.resetActivityTimeout,
                         checkActivityInterval:
@@ -204,65 +259,29 @@ export function setupMessageListener() {
                     return;
                 }
 
-                if (!sender.tab?.active) return;
-
-                if (message.type === "STOPPED") {
-                    if (currentAnimeState.title !== null) {
-                        gateway
-                            .setActivity({
-                                type: "STOPPED",
-                                ...currentAnimeState,
-                            })
-                            .catch((err) => {
-                                logger.error("[setActivity/stopped]", err);
-                                captureError(err, {
-                                    entrypoint: "background",
-                                    action: "set_activity_stopped",
-                                });
-                            });
-                    }
-                    const { activityTimeout } = await import("./state");
-                    if (activityTimeout) clearTimeout(activityTimeout);
-                    clearAnimeState();
-                    return;
-                }
-
-                if (message.type === "FETCH_ANILIST") {
-                    const coverUrl = await fetchAnilistCover(message.anilistId);
-                    sendResponse({ coverUrl });
-                    return;
-                }
-
-                if (message.type === "FETCH_ANILIST_BY_TITLE") {
-                    const coverUrl = await fetchAniListCoverByTitle(
-                        message.title,
-                    );
-                    sendResponse({ coverUrl });
-                    return;
-                }
-
-                if (handleInfoUpdate(message)) {
-                    shouldUpdatePresence(message);
+                if (message.type === "REINJECT_CONTENT_SCRIPTS") {
+                    const refreshed = await reinjectContentScripts();
+                    sendResponse({ success: true, refreshed });
                     return;
                 }
             };
 
-            handleMessage();
+            const expectsResponse =
+                message.type !== "INFO_UPDATE" &&
+                message.type !== "TIME_UPDATE" &&
+                message.type !== "STOPPED";
 
-            if (
-                message.type === "LOGIN_DISCORD" ||
-                message.type === "LOGOUT_DISCORD" ||
-                message.type === "SET_ACTIVITY_ENABLED" ||
-                message.type === "SET_PRIVACY_ENABLED" ||
-                message.type === "SET_RESET_ACTIVITY_TIMEOUT" ||
-                message.type === "SET_CHECK_ACTIVITY_INTERVAL" ||
-                message.type === "GET_STATUS" ||
-                message.type === "FETCH_ANILIST" ||
-                message.type === "FETCH_ANILIST_BY_TITLE" ||
-                message.type === "FETCH_DISCORD_USER"
-            ) {
-                return true;
-            }
+            void handleMessage().catch((error: unknown) => {
+                logger.error("[messages] Failed to handle message:", error);
+                if (expectsResponse) {
+                    sendResponse({
+                        success: false,
+                        error: "AniKehai could not complete the request.",
+                    });
+                }
+            });
+
+            return expectsResponse;
         },
     );
 }

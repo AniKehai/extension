@@ -28,3 +28,5 @@ web-ext.config.ts
 
 # test files
 test-web.html
+
+.env.*.local

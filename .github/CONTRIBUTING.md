@@ -1,22 +1,12 @@
 # Contributing to AniKehai
 
-Thanks for helping out! This is the whole rulebook on one page.
+Before starting any contribution, ask the developer in the [community Discord server](https://discord.gg/3MBMWCJs8d) how to get involved. Briefly describe your idea, whether it’s a bug fix, a new site, a feature, or a README edit.
 
-## Ways to help
-
-| You want to...             | Do this                                                                                                         |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Report a bug               | Open a **Bug Report** issue with steps, screenshots and [logs](../docs/troubleshooting.md#how-to-turn-on-logs). |
-| Request a site             | Open a **New Site Request** issue with the URL and the player's iframe domain.                                  |
-| Add a site yourself        | Follow [Adding a site](../docs/adding-a-site.md).                                                               |
-| Fix a bug or add a feature | Follow the workflow below. For big changes, open an issue first.                                                |
-| Improve docs               | Edit `docs/` or `README.md`.                                                                                    |
-
-> **Security problem?** Do not open a public issue. See [SECURITY.md](./SECURITY.md).
+For bug reports and site requests, use the corresponding GitHub issue template. For security concerns, follow the [security policy](./SECURITY.md) privately. Keep sensitive details out of Discord and public issues.
 
 ## Workflow
 
-1. Fork, clone, and set up with [docs/development.md](../docs/development.md).
+1. Fork the repository, clone your fork, and open the cloned directory. Run `bun install` followed by `bun run dev:chrome` to start development.
 2. Branch from `main`: `feat/short-name` or `fix/short-name`.
 3. Make one small, focused change.
 4. Run `bun run validate` (lint + typecheck). Changed the build, manifest or UI flow? Also run `bun run build:chrome`.

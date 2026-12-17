@@ -1,24 +1,51 @@
-import { DiscordGateway } from "../../core/discord/gateway";
+import { DiscordGateway } from "@/domains/discord";
+import { onSessionEnd } from "@/domains/leaderboard";
 import {
-    activityEnabled,
     clearAnimeState,
-    commitBroadcast,
-    currentAnimeState,
-    evaluateDiscordUpdate,
-    privacyEnabled,
-    setActivityEnabledFlag,
-    setPrivacyEnabledFlag,
-} from "../../core/state/playback";
+    getRawState,
+    hasActiveSession,
+} from "@/domains/playback";
 import {
     CHECK_ACTIVITY_INTERVAL,
     RESET_ACTIVITY_TIMEOUT,
-} from "../../shared/constants";
-import { logger } from "../../shared/logger";
-import type { RuntimeMessage } from "../../shared/types";
+} from "@/shared/constants";
+import { logger } from "@/shared/logger";
+import {
+    activityEnabled,
+    currentAnimeState,
+    disabledSites,
+    isGatewayReady,
+    privacyEnabled,
+    showEpisodeTitle,
+    showProgressBar,
+    titleAsActivityName,
+} from "@/shared/storage";
+import { buildResolvedPayload } from "./presencePayload";
 
 export const gateway = new DiscordGateway();
 
+// The gateway serializes sends. Slow metadata lookups must not block newer events.
+let presenceRevision = 0;
+
 export let activityTimeout: ReturnType<typeof setTimeout> | null = null;
+
+// Keep enough metadata to restore presence when the player resumes.
+export let timedOutSession: ReturnType<typeof getRawState> | null = null;
+
+export function isTrackedTab(tabId: number): boolean {
+    return getRawState().tabId === tabId || timedOutSession?.tabId === tabId;
+}
+
+/**
+ * Initializes the Discord gateway with the ready state callback.
+ * Resets isGatewayReady to false and wires up the onReadyChange callback.
+ */
+export async function initGateway(): Promise<void> {
+    await isGatewayReady.setValue(false);
+    gateway.setReadyChangeCallback((ready) => {
+        void isGatewayReady.setValue(ready);
+    });
+}
 
 export const authState = {
     isLoggingOut: false,
@@ -30,19 +57,8 @@ export const settingsState = {
 };
 
 export const settingsReady = browser.storage.local
-    .get([
-        "activity_enabled",
-        "privacy_enabled",
-        "reset_activity_timeout",
-        "check_activity_interval",
-    ])
+    .get(["reset_activity_timeout", "check_activity_interval"])
     .then((storage) => {
-        if (typeof storage.activity_enabled === "boolean") {
-            setActivityEnabledFlag(storage.activity_enabled);
-        }
-        if (typeof storage.privacy_enabled === "boolean") {
-            setPrivacyEnabledFlag(storage.privacy_enabled);
-        }
         if (typeof storage.reset_activity_timeout === "number") {
             settingsState.resetActivityTimeout = storage.reset_activity_timeout;
         }
@@ -52,100 +68,111 @@ export const settingsReady = browser.storage.local
         }
     });
 
-export function publishPresence(context: string) {
-    if (currentAnimeState.title === null) return;
-
-    const type = currentAnimeState.isPaused
-        ? ("PAUSED" as const)
-        : ("WATCHING" as const);
-
-    if (privacyEnabled) {
-        gateway
-            .setActivity({
-                type,
-                title: "Anime",
-                episode: "Private Session",
-                coverUrl: "",
-                currentMs: 0,
-                durationMs: 0,
-                isPaused: currentAnimeState.isPaused,
-            })
-            .catch((err) => logger.error(`[${context}]`, err));
-    } else {
-        gateway
-            .setActivity({
-                type,
-                ...currentAnimeState,
-            })
-            .catch((err) => logger.error(`[${context}]`, err));
-    }
+export function setupCustomizationWatchers(): void {
+    const _watchers = [
+        activityEnabled.watch((enabled) =>
+            enabled
+                ? publishPresence("customization/activityEnabled")
+                : clearPresence("activity_disabled"),
+        ),
+        showEpisodeTitle.watch(() =>
+            publishPresence("customization/showEpisodeTitle"),
+        ),
+        showProgressBar.watch(() =>
+            publishPresence("customization/showProgressBar"),
+        ),
+        titleAsActivityName.watch(() =>
+            publishPresence("customization/titleAsActivityName"),
+        ),
+        privacyEnabled.watch(() =>
+            publishPresence("customization/privacyEnabled"),
+        ),
+        disabledSites.watch(async (newDisabled) => {
+            const disabledSet = new Set(newDisabled ?? []);
+            if (hasActiveSession()) {
+                const rawState = getRawState();
+                if (rawState.siteKey && disabledSet.has(rawState.siteKey)) {
+                    clearActivityTimeout();
+                    await clearPresence("site_disabled");
+                }
+            }
+        }),
+    ];
+}
+export function clearPlaybackSession(): void {
+    presenceRevision++;
+    clearActivityTimeout();
+    timedOutSession = null;
+    clearAnimeState();
 }
 
-export function resetActivityTimeout() {
+export async function clearPresence(
+    context: string,
+    expectedTimeout?: ReturnType<typeof setTimeout>,
+): Promise<void> {
+    if (expectedTimeout !== undefined && activityTimeout !== expectedTimeout)
+        return;
+    const session = getRawState();
+    clearPlaybackSession();
+    const revision = presenceRevision;
+    if (context === "timeout" && session.title) timedOutSession = session;
+    void onSessionEnd(context);
+
+    // STOPPED also invalidates the gateway's offline reconnect cache.
+    try {
+        await gateway.setActivity({
+            type: "STOPPED",
+            title: "",
+            episode: "",
+            coverUrl: "",
+            currentMs: 0,
+            durationMs: 0,
+            isPaused: true,
+        });
+    } catch (err) {
+        logger.error(`[${context}]`, err);
+    }
+    if (revision === presenceRevision) await currentAnimeState.setValue(null);
+}
+
+export async function publishPresence(context: string): Promise<void> {
+    if (!hasActiveSession() || authState.isLoggingOut) return;
+    const revision = ++presenceRevision;
+    const enabled = await activityEnabled.getValue();
+    if (revision !== presenceRevision) return;
+    if (!enabled) return clearPresence("activity_disabled");
+
+    const resolvedPayload = await buildResolvedPayload(getRawState());
+    if (revision !== presenceRevision || authState.isLoggingOut) return;
+    if (!resolvedPayload) return clearPresence("no_resolved_payload");
+
+    try {
+        await gateway.setActivity({
+            type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
+            ...resolvedPayload,
+        });
+    } catch (err) {
+        logger.error(`[${context}]`, err);
+    }
+    if (revision === presenceRevision)
+        await currentAnimeState.setValue(resolvedPayload);
+}
+
+export function resetActivityTimeout(): void {
     if (activityTimeout) clearTimeout(activityTimeout);
-    activityTimeout = setTimeout(() => {
-        if (currentAnimeState.title !== null) {
-            gateway
-                .setActivity({ type: "STOPPED", ...currentAnimeState })
-                .catch((err) => logger.error("[setActivity/timeout]", err));
-        }
-        clearAnimeState();
+    const timeout = setTimeout(() => {
+        void clearPresence("timeout", timeout).catch((error: unknown) => {
+            logger.error("[presence timeout]", error);
+        });
     }, settingsState.resetActivityTimeout * 1000);
+    activityTimeout = timeout;
 }
 
-export async function reinjectContentScripts() {
-    const { content_scripts: contentScripts = [] } =
-        browser.runtime.getManifest();
-
-    for (const cs of contentScripts) {
-        if (!cs.js?.length || !cs.matches?.length) continue;
-
-        const tabs = await browser.tabs.query({ url: cs.matches });
-        for (const tab of tabs) {
-            if (tab.id === undefined) continue;
-
-            browser.scripting
-                .executeScript({
-                    target: {
-                        tabId: tab.id,
-                        allFrames: cs.all_frames ?? false,
-                    },
-                    files: cs.js as never,
-                })
-                .catch((err) => logger.warn("[reinject]", tab.url, err));
-        }
-    }
+export function clearActivityTimeout(): void {
+    if (activityTimeout) clearTimeout(activityTimeout);
+    activityTimeout = null;
 }
 
-export function handleInfoUpdate(message: RuntimeMessage) {
-    if (message.type === "INFO_UPDATE") {
-        currentAnimeState.title = message.title;
-        currentAnimeState.episode = message.episode;
-        currentAnimeState.episodeName = message.episodeName ?? undefined;
-        currentAnimeState.coverUrl = message.coverUrl ?? "";
-    } else if (message.type === "TIME_UPDATE") {
-        currentAnimeState.currentMs = message.currentMs;
-        currentAnimeState.durationMs = message.durationMs;
-        currentAnimeState.isPaused = message.isPaused;
-    } else {
-        return false;
-    }
-    return true;
-}
-
-export function shouldUpdatePresence(message: RuntimeMessage) {
-    if (message.type !== "INFO_UPDATE" && message.type !== "TIME_UPDATE") {
-        return false;
-    }
-    if (!activityEnabled) return false;
-    resetActivityTimeout();
-
-    const { shouldUpdate, newEstimatedStart } = evaluateDiscordUpdate(
-        message.type,
-    );
-    if (!shouldUpdate) return false;
-
-    commitBroadcast(newEstimatedStart);
-    publishPresence("setActivity/update");
-    return true;
+export function forgetTimedOutSession(): void {
+    timedOutSession = null;
 }

@@ -7,8 +7,7 @@ labels: 'enhancement, new-site'
 assignees: ''
 ---
 
-> Want to add it yourself? It is a great first contribution. See
-> https://github.com/AniKehai/extension/blob/main/docs/adding-a-site.md
+> Want to implement support for this site? Ask the developer in the [community Discord server](https://discord.gg/3MBMWCJs8d) before you start.
 
 **Site name**
 What is the name of the streaming site? (e.g., Crunchyroll, Aniwave)

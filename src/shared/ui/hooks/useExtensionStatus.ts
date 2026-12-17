@@ -1,43 +1,77 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchDiscordUser } from "@/core/discord/auth";
-import { captureError, setSentryUser } from "@/utils/sentry";
-import { logger } from "../../../shared/logger";
+import { browser } from "wxt/browser";
+import { fetchDiscordUser } from "@/domains/discord";
+import { fetchUserStats } from "@/domains/leaderboard";
+import {
+    confirmedSeconds,
+    type WatchPeriod,
+} from "@/domains/leaderboard/watchTotals";
+import { logger } from "@/shared/logger";
+import type { WatchTimeAccumulatorData } from "@/shared/storage";
+import {
+    backendJwt,
+    currentAnimeState,
+    isGatewayReady as isGatewayReadyStorage,
+    userStats as userStatsStorage,
+    watchTimeAccumulator,
+} from "@/shared/storage";
+import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
 import type { AnimeState, ViewName } from "../../../shared/types";
 import {
     getStatus,
     loginDiscord,
     logoutDiscord,
-    setActivityEnabled,
-    setCheckActivityInterval,
-    setPrivacyEnabled,
-    setResetActivityTimeout,
 } from "../lib/runtime-messages";
-
-const POLL_INTERVAL_MS = 3000;
+import { syncStatus } from "../lib/syncStatus";
+import { useLeaderboardPreference } from "./useLeaderboardPreference";
+import { usePlaybackPreferences } from "./usePlaybackPreferences";
 
 export function useExtensionStatus() {
+    const [online, setOnline] = useState(() => navigator.onLine);
+    useEffect(() => {
+        const update = () => {
+            setOnline(navigator.onLine);
+            if (navigator.onLine)
+                void browser.runtime
+                    .sendMessage({ type: "NETWORK_RESTORED" })
+                    .catch(() => {});
+        };
+        window.addEventListener("online", update);
+        window.addEventListener("offline", update);
+        return () => {
+            window.removeEventListener("online", update);
+            window.removeEventListener("offline", update);
+        };
+    }, []);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isGatewayReady, setIsGatewayReady] = useState(false);
-    const [activityEnabled, setActivityEnabledState] = useState(true);
-    const [privacyEnabled, setPrivacyEnabledState] = useState(false);
-    const [resetActivityTimeout, setResetActivityTimeoutState] = useState(10);
-    const [checkActivityInterval, setCheckActivityIntervalState] = useState(5);
+
+    const [userStats, setUserStats] = useState<UserStatsStorageData | null>(
+        null,
+    );
     const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
+    const [accumulator, setAccumulator] =
+        useState<WatchTimeAccumulatorData | null>(null);
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const preferences = usePlaybackPreferences(setError);
+    const membership = useLeaderboardPreference(isAuthenticated, setError);
     const [view, setView] = useState<ViewName>("home");
-    const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-    const refresh = useCallback(async () => {
+    const unwatchRefs = useRef<Array<() => void>>([]);
+
+    const statusRevision = useRef(0);
+    const gatewayRevision = useRef(0);
+    const refresh = useCallback(async (forceStatsFetch = false) => {
         try {
+            const revision = ++statusRevision.current;
+            const gatewayAtStart = gatewayRevision.current;
             const res = await getStatus();
+            if (revision !== statusRevision.current) return;
             setIsAuthenticated(res.hasToken);
-            setIsGatewayReady(res.isGatewayReady);
-            setActivityEnabledState(res.activityEnabled ?? true);
-            setPrivacyEnabledState(res.privacyEnabled ?? false);
-            setResetActivityTimeoutState(res.resetActivityTimeout ?? 10);
-            setCheckActivityIntervalState(res.checkActivityInterval ?? 5);
+            if (gatewayAtStart === gatewayRevision.current)
+                setIsGatewayReady(res.isGatewayReady);
 
             if (res.authError) {
                 setError(res.authError);
@@ -46,39 +80,172 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-            }
-
-            const anime = res.currentAnime;
-            if (anime?.title) {
-                setCurrentAnime({
-                    title: anime.title,
-                    episode: anime.episode,
-                    episodeName: anime.episodeName,
-                    coverUrl: anime.coverUrl,
-                    isPaused: !!anime.isPaused,
-                    currentMs: anime.currentMs,
-                    durationMs: anime.durationMs,
-                });
-            } else {
-                setCurrentAnime(null);
+                // Fetch fresh user stats when authenticated, but reuse the cached stats for 30 minutes
+                if (forceStatsFetch) {
+                    void fetchUserStats();
+                } else {
+                    const cached = await userStatsStorage.getValue();
+                    const { api_pause_until } =
+                        await browser.storage.local.get("api_pause_until");
+                    if (
+                        typeof api_pause_until === "number" &&
+                        api_pause_until > Date.now()
+                    )
+                        return;
+                    if (revision !== statusRevision.current) return;
+                    if (
+                        !cached ||
+                        Date.now() - (cached.fetchedAt ?? 0) >= 30 * 60_000
+                    ) {
+                        void fetchUserStats();
+                    }
+                }
             }
         } catch (err) {
             logger.error("[popup] failed to read status", err);
-            captureError(err, {
-                entrypoint: "popup",
-                action: "read_status",
-                site: window.location.hostname,
-            });
-        } finally {
-            setIsBootstrapping(false);
         }
     }, []);
 
     useEffect(() => {
-        refresh();
-        pollRef.current = setInterval(refresh, POLL_INTERVAL_MS);
+        let mounted = true;
+        let receivedStats = false;
+        let receivedAnime = false;
+        const initialGateway = gatewayRevision.current;
+
+        // Read initial values from storage and bootstrap auth status
+        (async () => {
+            try {
+                const [isGatewayReadyValue, userStatsValue] = await Promise.all(
+                    [
+                        isGatewayReadyStorage.getValue(),
+                        userStatsStorage.getValue(),
+                    ],
+                );
+
+                if (!mounted) return;
+
+                if (gatewayRevision.current === initialGateway)
+                    setIsGatewayReady(isGatewayReadyValue);
+                if (!receivedStats) setUserStats(userStatsValue);
+
+                // Bootstrap auth status by calling refresh() before clearing isBootstrapping
+                await refresh();
+                if (mounted) setIsBootstrapping(false);
+            } catch (err) {
+                logger.error("[popup] failed to read initial storage", err);
+                if (mounted) setIsBootstrapping(false);
+            }
+        })();
+
+        const unwatchUserStats = userStatsStorage.watch(
+            (value: UserStatsStorageData | null) => {
+                receivedStats = true;
+                setUserStats(value);
+            },
+        );
+        unwatchRefs.current.push(unwatchUserStats);
+
+        // Watch watchtime accumulator for live pending watchtime display
+        let receivedAccumulator = false;
+        const unwatchWatchTimeAccumulator = watchTimeAccumulator.watch(
+            (value) => {
+                receivedAccumulator = true;
+                setAccumulator(value);
+            },
+        );
+        unwatchRefs.current.push(unwatchWatchTimeAccumulator);
+
+        // Watch backend JWT - fetch user stats when JWT becomes available
+        const unwatchBackendJwt = backendJwt.watch((jwt: string | null) => {
+            if (jwt) {
+                void refresh();
+            }
+        });
+        unwatchRefs.current.push(unwatchBackendJwt);
+
+        const unwatchIsGatewayReady = isGatewayReadyStorage.watch((ready) => {
+            gatewayRevision.current++;
+            setIsGatewayReady(ready);
+            if (ready) {
+                setIsAuthLoading(false);
+            }
+        });
+        unwatchRefs.current.push(unwatchIsGatewayReady);
+
+        // Watch current anime state from background (reactive, no polling)
+        const unwatchCurrentAnime = currentAnimeState.watch((anime) => {
+            receivedAnime = true;
+            setCurrentAnime(anime);
+        });
+        unwatchRefs.current.push(unwatchCurrentAnime);
+
+        // Read initial current anime state
+        currentAnimeState
+            .getValue()
+            .then((value) => {
+                if (mounted && !receivedAnime) setCurrentAnime(value);
+            })
+            .catch((error: unknown) =>
+                logger.warn("[popup] anime read failed", error),
+            );
+
+        // Read initial watchtime accumulator
+        watchTimeAccumulator
+            .getValue()
+            .then((value) => {
+                if (mounted && !receivedAccumulator) {
+                    setAccumulator(value);
+                    if (value.offlinePending && navigator.onLine)
+                        void browser.runtime
+                            .sendMessage({ type: "NETWORK_RESTORED" })
+                            .catch(() => {});
+                }
+            })
+            .catch((error: unknown) =>
+                logger.warn("[popup] watch time read failed", error),
+            );
+
+        // Reactive storage listener for discord_token and auth_error changes
+        const onStorageChanged = (
+            changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
+            areaName: string,
+        ) => {
+            if (areaName !== "local") return;
+
+            if (changes.discord_token) {
+                statusRevision.current++;
+                const nextToken = changes.discord_token.newValue;
+                const hasToken =
+                    typeof nextToken === "string" && nextToken.length > 0;
+                setIsAuthenticated(hasToken);
+                if (!hasToken) {
+                    setIsGatewayReady(false);
+                } else {
+                    // Token added (e.g., OAuth completed in another tab) - refresh full status
+                    void refresh();
+                }
+            }
+
+            if (changes.auth_error) {
+                const nextError = changes.auth_error.newValue;
+                if (typeof nextError === "string" && nextError.length > 0) {
+                    setError(nextError);
+                    setIsAuthLoading(false);
+                    void browser.storage.local.remove("auth_error");
+                }
+            }
+        };
+
+        browser.storage.onChanged.addListener(onStorageChanged);
+
         return () => {
-            if (pollRef.current) clearInterval(pollRef.current);
+            mounted = false;
+            statusRevision.current++;
+            browser.storage.onChanged.removeListener(onStorageChanged);
+            for (const unwatch of unwatchRefs.current) {
+                unwatch();
+            }
+            unwatchRefs.current = [];
         };
     }, [refresh]);
 
@@ -90,12 +257,11 @@ export function useExtensionStatus() {
             if (res?.status === "failed") {
                 setError(res?.error ?? "Login was cancelled or failed.");
                 setIsAuthLoading(false);
+                return;
             }
+            if (res.status === "pending") return;
             await refresh();
-            const user = await fetchDiscordUser();
-            if (user) {
-                setSentryUser({ id: user.id, username: user.username });
-            }
+            await fetchDiscordUser();
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Something went wrong.",
@@ -105,104 +271,38 @@ export function useExtensionStatus() {
     }, [refresh]);
 
     const logout = useCallback(async () => {
-        await logoutDiscord();
-        setSentryUser(null);
-        setIsAuthenticated(false);
-        setIsGatewayReady(false);
-        setCurrentAnime(null);
-        setView("home");
+        try {
+            await logoutDiscord();
+            setIsAuthenticated(false);
+            setIsGatewayReady(false);
+            setCurrentAnime(null);
+            setView("home");
+        } catch (error) {
+            setError(
+                error instanceof Error ? error.message : "Sign-out failed.",
+            );
+        }
     }, []);
 
-    const toggleActivity = useCallback(
-        async (next: boolean) => {
-            const previous = activityEnabled;
-            setActivityEnabledState(next);
-            try {
-                await setActivityEnabled(next);
-            } catch (err) {
-                logger.error("[popup] failed to update activity flag", err);
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "update_activity_flag",
-                    site: window.location.hostname,
-                });
-                setActivityEnabledState(previous);
-            }
-        },
-        [activityEnabled],
-    );
+    const refreshUserStats = useCallback(async () => {
+        if (!isAuthenticated) return null;
+        return fetchUserStats(true);
+    }, [isAuthenticated]);
 
-    const togglePrivacy = useCallback(
-        async (next: boolean) => {
-            const previous = privacyEnabled;
-            setPrivacyEnabledState(next);
-            try {
-                await setPrivacyEnabled(next);
-            } catch (err) {
-                logger.error("[popup] failed to update privacy flag", err);
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "update_privacy_flag",
-                    site: window.location.hostname,
-                });
-                setPrivacyEnabledState(previous);
-            }
-        },
-        [privacyEnabled],
-    );
-
-    const updateResetActivityTimeout = useCallback(
-        async (next: number) => {
-            const previous = resetActivityTimeout;
-            setResetActivityTimeoutState(next);
-            try {
-                await setResetActivityTimeout(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update reset activity timeout",
-                    err,
-                );
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "update_reset_activity_timeout",
-                    site: window.location.hostname,
-                });
-                setResetActivityTimeoutState(previous);
-            }
-        },
-        [resetActivityTimeout],
-    );
-
-    const updateCheckActivityInterval = useCallback(
-        async (next: number) => {
-            const previous = checkActivityInterval;
-            setCheckActivityIntervalState(next);
-            try {
-                await setCheckActivityInterval(next);
-            } catch (err) {
-                logger.error(
-                    "[popup] failed to update check activity interval",
-                    err,
-                );
-                captureError(err, {
-                    entrypoint: "popup",
-                    action: "update_check_activity_interval",
-                    site: window.location.hostname,
-                });
-                setCheckActivityIntervalState(previous);
-            }
-        },
-        [checkActivityInterval],
-    );
-
+    const now = Date.now();
+    const watchSeconds = (period: WatchPeriod) =>
+        confirmedSeconds(period, userStats, accumulator?.confirmed, now) +
+        Math.floor((accumulator?.pendingMs ?? 0) / 1000);
     return {
+        ...preferences,
+        ...membership,
+        online,
+        sync: syncStatus(accumulator, membership.leaderboardOptIn, online),
         isAuthenticated,
         isGatewayReady,
-        activityEnabled,
-        privacyEnabled,
-        resetActivityTimeout,
-        checkActivityInterval,
+        userStats,
         currentAnime,
+        watchSeconds,
         isBootstrapping,
         isAuthLoading,
         error,
@@ -210,10 +310,9 @@ export function useExtensionStatus() {
         setView,
         login,
         logout,
-        toggleActivity,
-        togglePrivacy,
-        updateResetActivityTimeout,
-        updateCheckActivityInterval,
+        refreshUserStats,
+        refresh,
+        setError,
     };
 }
 

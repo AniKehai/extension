@@ -1,3 +1,4 @@
+import { strategies } from "@/domains/scraper";
 import { logger } from "./logger";
 
 export const MAX_TITLE_LENGTH = 128;
@@ -15,14 +16,12 @@ export const ALLOWED_COVER_DOMAINS = [
     "anilist.co",
     "cdn.myanimelist.net",
     "image.tmdb.org",
+    "img.anili.st",
+    "artworks.thetvdb.com",
+    "img.saturncdn.net",
     // Site owned image hosts
     "cdn.anipixcdn.co",
-    "aniwaves.ru",
-    "hianime.fm",
-    "myanimexadmin.online",
-    "aniwatch.cx",
-    "kaa.lt",
-    "voir-anime.to",
+    ...strategies.flatMap((site) => site.coverDomains ?? []),
 ];
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters from scraped metadata is the point of this regex

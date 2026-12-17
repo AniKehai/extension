@@ -1,201 +1,176 @@
-import { captureError, initSentry } from "@/utils/sentry";
-import { extractMatches } from "../scraper/extractor";
-import { strategies } from "../scraper/sites";
-import { CHECK_ACTIVITY_INTERVAL } from "../shared/constants";
-import { logger } from "../shared/logger";
-import {
-    MAX_EPISODE_LENGTH,
-    MAX_EPISODE_NAME_LENGTH,
-    MAX_TITLE_LENGTH,
-    sanitizeCoverUrl,
-    sanitizeString,
-} from "../shared/sanitize";
+import type { ContentScriptContext } from "wxt/utils/content-script-context";
+import { getContentScriptMatches } from "@/domains/scraper";
+import { type PlaybackMessage, pollPage } from "@/domains/scraper/pollPage";
+import { logger } from "@/shared/logger";
 
-const isMatch = (host: string, d: string) => host === d;
-const isSubdomainMatch = (host: string, d: string) =>
-    host === d || host.endsWith(`.${d}`);
+let settingsRevision = 0;
 
-const KAA_EPISODE_PATH_REGEX = /\/ep-(\d+(?:\.\d+)?)/;
+let currentCheckInterval = 5;
+let currentDisabledSites = new Set<string>();
 
-let hasSentValidInfoUpdate = false;
-const GRACE_PERIOD_MS = 30_000;
-const pageLoadTime = Date.now();
+let intervalId: number | null = null;
 
-const coordinationChannel = new BroadcastChannel(
-    "anikehai-presence-coordination",
-);
-let _isTimeAuthority = false;
-let _isMetadataAuthority = false;
+// Context reference for invalidation checks
+let scriptCtx: ContentScriptContext | null = null;
 
-export default defineContentScript({
-    matches: [...extractMatches(strategies)],
-    allFrames: true,
+// Active instance handover: keyed by Symbol to allow cleanup of previous instance
+const CLEANUP_KEY = Symbol.for("anikehai.content.cleanup");
 
-    main(ctx) {
-        initSentry("content");
+function isContextValid(): boolean {
+    return Boolean(
+        scriptCtx &&
+            !scriptCtx.isInvalid &&
+            typeof browser !== "undefined" &&
+            browser.runtime?.id,
+    );
+}
 
-        window.addEventListener("error", (event) => {
-            captureError(
-                event.error ?? new Error(event.message ?? "Unknown error"),
-                {
-                    entrypoint: "content",
-                    action: "uncaught_error",
-                    site: window.location.hostname,
-                },
-            );
+function isContextInvalidatedError(err: unknown): boolean {
+    if (!err) return false;
+    const message = err instanceof Error ? err.message : String(err);
+    return message.includes("Extension context invalidated");
+}
+
+async function sendPlaybackMessage(message: PlaybackMessage): Promise<void> {
+    if (!isContextValid()) return;
+    try {
+        await browser.runtime.sendMessage({
+            ...message,
+            sampledAt: Date.now(),
         });
+    } catch (error) {
+        if (!isContextInvalidatedError(error)) logger.warn(message.type, error);
+    }
+}
 
-        window.addEventListener("unhandledrejection", (event) => {
-            captureError(event.reason, {
-                entrypoint: "content",
-                action: "unhandled_rejection",
-                site: window.location.hostname,
-            });
-        });
+async function scrapeAndSend(): Promise<void> {
+    if (!isContextValid()) return;
 
-        const host = window.location.hostname;
-
-        const metaStrategy = strategies.find((stg) =>
-            stg.domains.some((domain) => isMatch(host, domain)),
-        );
-
-        const iframeStrategy = strategies.find((stg) =>
-            stg.iframe_src.some((src) => isSubdomainMatch(host, src)),
-        );
-
-        if (!metaStrategy && !iframeStrategy) return;
-
-        const isIframe = window !== window.top;
-        const isMainFrame = !isIframe && metaStrategy;
-        const isVideoFrame = isIframe && iframeStrategy;
-
-        if (isVideoFrame) {
-            _isTimeAuthority = true;
-        } else if (isMainFrame) {
-            _isMetadataAuthority = true;
+    try {
+        pollPage(currentDisabledSites, sendPlaybackMessage);
+    } catch (err) {
+        if (!isContextInvalidatedError(err)) {
+            logger.error("scrapeAndSend failed:", err);
         }
+        if (isContextInvalidatedError(err) || !isContextValid()) {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = null;
+        }
+    }
+}
 
-        coordinationChannel.onmessage = (event) => {
-            if (event.data.type === "INFO_UPDATE_SENT") {
-            } else if (event.data.type === "TIME_UPDATE_SENT") {
+function startInterval(): void {
+    if (!isContextValid() || !scriptCtx) return;
+    if (intervalId) clearInterval(intervalId);
+    intervalId = scriptCtx.setInterval(() => {
+        void scrapeAndSend();
+    }, currentCheckInterval * 1000);
+}
+
+// A worker restart can interrupt the reply while the page stays alive.
+const retryDelays = [150, 500, 1500];
+
+async function refreshPlayback(): Promise<void> {
+    if (!isContextValid()) return;
+    const revision = ++settingsRevision;
+    const active = () => revision === settingsRevision && isContextValid();
+
+    // Never poll with stale site permissions while a refresh is pending.
+    if (intervalId !== null) clearInterval(intervalId);
+    intervalId = null;
+    for (let attempt = 0; active(); attempt++) {
+        try {
+            const settings = await browser.runtime.sendMessage({
+                type: "GET_PLAYBACK_SETTINGS",
+            });
+            if (!active()) return;
+            if (
+                !settings ||
+                !Array.isArray(settings.disabled) ||
+                !Number.isFinite(settings.interval)
+            ) {
+                throw new Error("Missing playback settings");
             }
-        };
-
-        if (isVideoFrame && window !== window.top && !metaStrategy) {
-            try {
-                const referrer = document.referrer;
-                if (referrer) {
-                    const parentHost = new URL(referrer).hostname;
-                    const parentMatches = strategies.some((stg) =>
-                        stg.domains.some((domain) =>
-                            isMatch(parentHost, domain),
-                        ),
-                    );
-                    if (!parentMatches) return;
-                }
-            } catch {
+            currentCheckInterval = Math.max(1, settings.interval);
+            currentDisabledSites = new Set(settings.disabled);
+            startInterval();
+            await scrapeAndSend();
+            return;
+        } catch (error) {
+            if (!active() || isContextInvalidatedError(error)) return;
+            const delay = retryDelays[attempt];
+            if (delay === undefined) {
+                logger.warn(
+                    "[content] Playback paused until settings are available",
+                    error,
+                );
                 return;
             }
+            await new Promise<void>((resolve) =>
+                window.setTimeout(resolve, delay),
+            );
+        }
+    }
+}
+
+export default defineContentScript({
+    matches: getContentScriptMatches(),
+    allFrames: true,
+
+    async main(ctx) {
+        // Active instance handover: tear down previous instance if any
+        const windowRecord = window as unknown as Record<symbol, unknown>;
+        const previousCleanup = windowRecord[CLEANUP_KEY];
+        if (typeof previousCleanup === "function") {
+            try {
+                previousCleanup();
+            } catch {
+                // Ignore cleanup errors from previous instance
+            }
         }
 
-        const send = (message: object) => {
-            browser.runtime.sendMessage(message).catch((err) => {
-                logger.warn("sendMessage failed:", err);
+        scriptCtx = ctx;
+
+        if (window === window.top)
+            ctx.addEventListener(window, "online", () => {
+                if (isContextValid())
+                    void browser.runtime
+                        .sendMessage({ type: "NETWORK_RESTORED" })
+                        .catch(() => {});
             });
+        // Cleanup helper to tear down this instance
+        const cleanup = (): void => {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = null;
+            settingsRevision++;
+            scriptCtx = null;
+            if (!ctx.isInvalid)
+                browser.runtime.onMessage.removeListener(onSettings);
+            // Only delete if we're still the registered cleanup
+            if (windowRecord[CLEANUP_KEY] === cleanup) {
+                delete windowRecord[CLEANUP_KEY];
+            }
         };
 
-        const isKaaLtEpisodePage =
-            isMainFrame &&
-            host === "kaa.lt" &&
-            KAA_EPISODE_PATH_REGEX.test(window.location.pathname) &&
-            (document.querySelector(".v-card__title") ||
-                document.querySelector(".v-image__image") ||
-                document.querySelector(".episode-list-item"));
+        // Register this instance's cleanup
+        windowRecord[CLEANUP_KEY] = cleanup;
 
-        ctx.setInterval(() => {
-            try {
-                const now = Date.now();
-                const inGracePeriod =
-                    isKaaLtEpisodePage && now - pageLoadTime < GRACE_PERIOD_MS;
+        ctx.addEventListener(window, "wxt:locationchange", () => {
+            void refreshPlayback();
+        });
 
-                if (iframeStrategy) {
-                    const stats = iframeStrategy.getProgressStats();
+        function onSettings(message: unknown) {
+            if (
+                message &&
+                typeof message === "object" &&
+                "type" in message &&
+                message.type === "PLAYBACK_SETTINGS_CHANGED"
+            )
+                void refreshPlayback();
+        }
+        browser.runtime.onMessage.addListener(onSettings);
 
-                    send({
-                        type: "TIME_UPDATE",
-                        currentMs: stats.currentMs,
-                        durationMs: stats.durationMs,
-                        isPaused: stats.isPaused ?? true,
-                    });
-
-                    coordinationChannel.postMessage({
-                        type: "TIME_UPDATE_SENT",
-                    });
-                    return;
-                }
-
-                if (isMainFrame && metaStrategy) {
-                    const meta = metaStrategy.getAnimeMetadata();
-
-                    const title = sanitizeString(meta.title, MAX_TITLE_LENGTH);
-                    const episode = sanitizeString(
-                        meta.episode,
-                        MAX_EPISODE_LENGTH,
-                    );
-                    const episodeName = sanitizeString(
-                        meta.episodeName,
-                        MAX_EPISODE_NAME_LENGTH,
-                    );
-                    const coverUrl = sanitizeCoverUrl(meta.coverUrl);
-
-                    const hasValidMetadata = title && episode;
-
-                    if (!hasValidMetadata) {
-                        if (inGracePeriod) {
-                            logger.log("[kaa] Grace period: skipping STOPPED");
-                            return;
-                        }
-                        if (hasSentValidInfoUpdate) {
-                            send({ type: "STOPPED" });
-                        }
-                        return;
-                    }
-
-                    hasSentValidInfoUpdate = true;
-
-                    send({
-                        type: "INFO_UPDATE",
-                        title,
-                        episode,
-                        episodeName: episodeName || null,
-                        coverUrl,
-                    });
-
-                    coordinationChannel.postMessage({
-                        type: "INFO_UPDATE_SENT",
-                    });
-
-                    if (metaStrategy.iframe_src.length === 0) {
-                        const stats = metaStrategy.getProgressStats();
-                        send({
-                            type: "TIME_UPDATE",
-                            currentMs: stats.currentMs,
-                            durationMs: stats.durationMs,
-                            isPaused: stats.isPaused ?? true,
-                        });
-                        coordinationChannel.postMessage({
-                            type: "TIME_UPDATE_SENT",
-                        });
-                    }
-                }
-            } catch (err) {
-                logger.error("[content] dom_scrape failed", err);
-                captureError(err, {
-                    entrypoint: "content",
-                    site: window.location.hostname,
-                    action: "dom_scrape",
-                });
-            }
-        }, CHECK_ACTIVITY_INTERVAL * 1000);
+        ctx.onInvalidated(cleanup);
+        await refreshPlayback();
     },
 });

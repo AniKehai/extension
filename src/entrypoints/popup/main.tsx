@@ -1,8 +1,10 @@
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
+import { MotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import App from "./App.tsx";
-import "@/shared/ui/style.css";
-import { captureError, initSentry } from "@/utils/sentry";
+import "@/shared/ui/global.css";
+import { logger } from "@/shared/logger";
+import { ExtensionErrorBoundary } from "@/shared/ui/components/ExtensionErrorBoundary";
 
 const rootElement = document.getElementById("root");
 
@@ -10,24 +12,15 @@ if (!rootElement) {
     throw new Error("Failed to mount popup root element.");
 }
 
-initSentry("popup");
-
-window.addEventListener("error", (event) => {
-    captureError(event.error ?? new Error(event.message ?? "Unknown error"), {
-        entrypoint: "popup",
-        action: "uncaught_error",
-    });
-});
-
-window.addEventListener("unhandledrejection", (event) => {
-    captureError(event.reason, {
-        entrypoint: "popup",
-        action: "unhandled_rejection",
-    });
-});
+// Set logger entrypoint
+logger.setEntrypoint("popup");
 
 ReactDOM.createRoot(rootElement).render(
     <StrictMode>
-        <App />
+        <ExtensionErrorBoundary entrypoint="popup">
+            <MotionPreferences>
+                <App />
+            </MotionPreferences>
+        </ExtensionErrorBoundary>
     </StrictMode>,
 );

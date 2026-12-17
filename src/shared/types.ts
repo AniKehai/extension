@@ -1,3 +1,5 @@
+export type TabId = number & { __brand: "TabId" };
+
 export interface StoppedState {
     type: "STOPPED";
 }
@@ -10,37 +12,13 @@ export interface ActiveState {
     coverUrl: string;
     currentMs: number;
     durationMs: number;
+    activityName?: string;
 }
 
 export type PlaybackState = StoppedState | ActiveState;
 
-export type RuntimeMessage =
-    | { type: "GET_STATUS" }
-    | { type: "LOGIN_DISCORD" }
-    | { type: "LOGOUT_DISCORD" }
-    | { type: "SET_ACTIVITY_ENABLED"; enabled: boolean }
-    | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
-    | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
-    | { type: "SET_CHECK_ACTIVITY_INTERVAL"; value: number }
-    | { type: "STOPPED" }
-    | { type: "FETCH_ANILIST"; anilistId: number }
-    | { type: "FETCH_ANILIST_BY_TITLE"; title: string }
-    | { type: "FETCH_DISCORD_USER" }
-    | {
-          type: "INFO_UPDATE";
-          title: string;
-          episode: string;
-          episodeName?: string | null;
-          coverUrl: string | null;
-      }
-    | {
-          type: "TIME_UPDATE";
-          currentMs: number;
-          durationMs: number;
-          isPaused: boolean;
-      };
-
 export interface AnimeMetadata {
+    anilistId?: number;
     title: string | null | undefined;
     episode: string | null | undefined;
     episodeName?: string | null | undefined;
@@ -56,8 +34,11 @@ export interface ProgressStats {
 export interface AnimeSite {
     domains: string[];
     iframe_src: string[];
+    /** Trusted HTTPS cover hosts, including their subdomains. Does not grant script access. */
+    coverDomains?: readonly string[];
     getAnimeMetadata: () => AnimeMetadata;
     getProgressStats: () => ProgressStats;
+    displayName?: string;
 }
 
 export interface AnimeState {
@@ -68,9 +49,45 @@ export interface AnimeState {
     isPaused: boolean;
     currentMs: number;
     durationMs: number;
+    /** Whether Discord should receive timestamps (progress bar). Defaults to true. */
+    showProgress?: boolean;
+    activityName?: string;
+    siteKey?: string;
+    siteName?: string;
+    pageUrl?: string;
+    updatedAt?: number;
 }
 
-export type ViewName = "home" | "settings";
+export type ViewName = "home" | "presence" | "sites" | "account";
+
+export type RuntimeMessage =
+    | { type: "GET_STATUS" }
+    | { type: "GET_PRESENCE_STATUS" }
+    | { type: "GET_PLAYBACK_SETTINGS" }
+    | { type: "NETWORK_RESTORED" | "RECONNECT_DISCORD" }
+    | { type: "LOGIN_DISCORD" }
+    | { type: "LOGOUT_DISCORD" }
+    | { type: "SET_ACTIVITY_ENABLED"; enabled: boolean }
+    | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
+    | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
+    | { type: "SET_CHECK_ACTIVITY_INTERVAL"; value: number }
+    | { type: "STOPPED"; sampledAt?: number; siteKey?: string }
+    | { type: "FETCH_DISCORD_USER" }
+    | { type: "REINJECT_CONTENT_SCRIPTS" }
+    | {
+          type: "INFO_UPDATE";
+          sampledAt?: number;
+          siteKey: string;
+          metadata: AnimeMetadata;
+          pageUrl: string;
+          isPaused?: boolean;
+      }
+    | {
+          type: "TIME_UPDATE";
+          sampledAt?: number;
+          siteKey: string;
+          progress: ProgressStats;
+      };
 
 export interface StatusResponse {
     hasToken: boolean;
