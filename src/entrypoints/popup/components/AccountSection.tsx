@@ -1,6 +1,7 @@
 import {
     ChartNoAxesColumn,
     ExternalLink,
+    Gauge,
     LogOut,
     MessagesSquare,
     RefreshCw,
@@ -11,6 +12,7 @@ import { useState } from "react";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import { AlertBanner } from "@/shared/ui/components/AlertBanner";
 import { Avatar } from "@/shared/ui/components/Avatar";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { getExtensionVersion } from "@/shared/version";
@@ -95,6 +97,7 @@ function MembershipCard({ status }: SectionProps) {
 export function AccountSection({ status }: SectionProps) {
     const { displayName, user, isLoading } = useDiscordUser();
     const username = user?.username ?? "";
+    const motionPrefs = useMotionPreferences();
     const version = getExtensionVersion();
     const userStats = status.userStats;
 
@@ -149,6 +152,22 @@ export function AccountSection({ status }: SectionProps) {
                     label="Daily usage statistics"
                     description="Send your installation ID, browser, OS and extension version once a day."
                 />
+                <ToggleSwitch
+                    icon={Gauge}
+                    label="Reduce motion"
+                    description={
+                        motionPrefs.system
+                            ? "Your device already reduces motion."
+                            : "Skip animations and transitions to reduce device load."
+                    }
+                    checked={motionPrefs.enabled}
+                    onChange={motionPrefs.update}
+                />
+                {motionPrefs.error && (
+                    <p role="alert" className="text-xs text-error">
+                        {motionPrefs.error}
+                    </p>
+                )}
                 <Diagnostics status={status} />
             </div>
 

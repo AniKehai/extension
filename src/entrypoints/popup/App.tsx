@@ -1,17 +1,19 @@
 import { AnimatePresence, motion } from "motion/react";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
 import { AppShell } from "./components/AppShell";
 import { LoginScreen } from "./components/login/LoginScreen";
 
 export default function App() {
     const status = useExtensionStatus();
+    const { reduced } = useMotionPreferences();
 
     if (status.isBootstrapping) {
         return (
             <div className="flex h-full w-full items-center justify-center bg-surface">
                 <motion.div
                     className="h-8 w-8 rounded-full border-2 border-outline-variant border-t-primary"
-                    animate={{ rotate: 360 }}
+                    animate={reduced ? undefined : { rotate: 360 }}
                     transition={{
                         duration: 0.8,
                         repeat: Infinity,

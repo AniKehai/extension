@@ -1,6 +1,6 @@
-import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
+import { MotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import App from "./App.tsx";
 import "@/shared/ui/global.css";
 import { logger } from "@/shared/logger";
@@ -18,9 +18,9 @@ logger.setEntrypoint("popup");
 ReactDOM.createRoot(rootElement).render(
     <StrictMode>
         <ExtensionErrorBoundary entrypoint="popup">
-            <MotionConfig reducedMotion="user">
+            <MotionPreferences>
                 <App />
-            </MotionConfig>
+            </MotionPreferences>
         </ExtensionErrorBoundary>
     </StrictMode>,
 );

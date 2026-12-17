@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import type { ViewName } from "@/shared/types";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 
 interface TabConfig {
     view: ViewName;
@@ -31,6 +32,7 @@ interface ViewTabsProps {
 }
 
 export function ViewTabs({ view, onChange }: ViewTabsProps) {
+    const { reduced } = useMotionPreferences();
     return (
         <nav aria-label="Extension views">
             <div
@@ -57,7 +59,9 @@ export function ViewTabs({ view, onChange }: ViewTabsProps) {
                             {active && (
                                 <motion.span
                                     aria-hidden
-                                    layoutId="active-tab"
+                                    layoutId={
+                                        reduced ? undefined : "active-tab"
+                                    }
                                     transition={slideTransition}
                                     className="absolute inset-0 -z-10 rounded-full bg-primary-container"
                                 />

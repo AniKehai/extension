@@ -1,8 +1,9 @@
 import { MonitorPlay } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 
 export function IdlePanel() {
-    const reduce = useReducedMotion();
+    const reduce = useMotionPreferences().reduced;
     return (
         <article className="relative flex h-44.5 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-container px-4">
             <motion.div

@@ -1,7 +1,8 @@
 import { Pause, Play } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { AnimeState } from "@/shared/types";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 
 interface NowPlayingCardProps {
     anime: AnimeState;
@@ -31,7 +32,7 @@ function formatTime(ms: number): string {
 
 export function NowPlayingCard({ anime }: NowPlayingCardProps) {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
-    const reduce = useReducedMotion();
+    const reduce = useMotionPreferences().reduced;
     const [_tick, setTick] = useState(0);
 
     // Smoothly tick elapsed progress every 1s from the last published state

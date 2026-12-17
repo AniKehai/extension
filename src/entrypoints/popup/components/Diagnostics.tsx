@@ -1,11 +1,12 @@
 import { Activity, ChevronDown } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import { getExtensionVersion } from "@/shared/version";
 import type { SectionProps } from "./SettingsGroup";
 
 export function Diagnostics({ status }: SectionProps) {
-    const reduceMotion = useReducedMotion();
+    const reduceMotion = useMotionPreferences().reduced;
     const [expanded, setExpanded] = useState(false);
     return (
         <section className="rounded-lg border border-outline-variant bg-surface-container">

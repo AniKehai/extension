@@ -1,0 +1,7 @@
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+}

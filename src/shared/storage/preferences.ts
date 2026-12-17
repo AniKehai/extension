@@ -54,3 +54,7 @@ export const telemetryEnabled = storage.defineItem("local:telemetry_enabled", {
 export const leaderboardOptIn = storage.defineItem("local:leaderboard_opt_in", {
     fallback: false,
 });
+
+export const reduceMotion = storage.defineItem("local:reduce_motion", {
+    fallback: false,
+});
