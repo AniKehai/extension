@@ -6,49 +6,37 @@ const banimeStrategy: AnimeSite = {
     iframe_src: [],
 
     getAnimeMetadata: () => {
-        const titleElement = document.querySelector(
-            "h2.text-base.font-extrabold",
+        const heading = document.querySelector(".ah-watch-heading-copy");
+        const about = document.querySelector(
+            'section[aria-label="About this series"]',
         );
-        const title = titleElement?.textContent?.trim() ?? null;
+        const title =
+            heading?.querySelector("h1")?.textContent?.trim() ||
+            about?.querySelector("h2")?.textContent?.trim();
+        const label = heading?.querySelector("p")?.textContent;
+        const number = label?.match(
+            /\bEp(?:isode)?\.?\s*(\d+(?:\.\d+)?)/i,
+        )?.[1];
 
-        const episodeElement = document.querySelector(
-            "h1 span.text-neutral-500",
-        );
-        let episode: string | null = null;
-
-        if (episodeElement?.textContent) {
-            const match =
-                episodeElement.textContent.match(
-                    /Episode\s*(\d+(?:\.\d+)?)/i,
-                ) || episodeElement.textContent.match(/Ep\s*(\d+(?:\.\d+)?)/i);
-            if (match) {
-                episode = `Episode ${match[1]}`;
-            }
-        }
-
-        let episodeName: string | null = null;
-        const activeSidebarItem = document.querySelector(
-            'button[aria-current="true"] span.truncate.text-sm.font-semibold',
-        );
-        if (activeSidebarItem?.textContent) {
-            const match = activeSidebarItem.textContent.match(
-                /^\d+(?:\.\d+)?\s*·\s*(.+)/,
-            );
-            episodeName = match?.[1]
-                ? match[1].trim()
-                : activeSidebarItem.textContent.trim();
-        }
-
-        const imageElement = document.querySelector(
-            'section[aria-label="About this series"] img',
-        ) as HTMLImageElement | null;
-
+        // The source picker also marks its selected button as current.
+        const row = document
+            .querySelector(
+                '.ah-watch-episodes button[aria-current="true"] span.truncate.text-sm.font-semibold',
+            )
+            ?.textContent?.trim()
+            ?.match(/^(\d+(?:\.\d+)?)\s*·\s*(.+)$/);
+        const episodeNumber = number ?? row?.[1];
+        const episode = episodeNumber ? `Episode ${episodeNumber}` : null;
+        // During navigation the sidebar may still describe the previous episode.
+        const name = row?.[1] === episodeNumber ? row?.[2]?.trim() : null;
         return {
-            title,
+            title: title || null,
             episode,
             episodeName:
-                episodeName && episode !== episodeName ? episodeName : null,
-            coverUrl: imageElement?.src ?? null,
+                name && name !== episode && name !== episodeNumber
+                    ? name
+                    : null,
+            coverUrl: about?.querySelector("img")?.src || null,
         };
     },
 
@@ -56,66 +44,22 @@ const banimeStrategy: AnimeSite = {
         // Prefer the media clock over sliders, which may represent volume.
         const video = getStandardVideoStats();
         if (video.durationMs > 0) return video;
-        const timeContainer = document.querySelector(
-            '.video-shell .font-mono.tabular-nums, .controls-on .font-mono.tabular-nums, [class*="video"] .font-mono.tabular-nums',
-        );
-
-        if (timeContainer?.textContent) {
-            const timeMatch = timeContainer.textContent.match(
-                /([\d:]+)\s*\/\s*([\d:]+)/,
-            );
-
-            if (timeMatch) {
-                const currentMs = parseTimeText(timeMatch[1]);
-                const durationMs = parseTimeText(timeMatch[2]);
-
-                const playButton = document.querySelector(
-                    'button[aria-label="Play"], button[title*="Play" i]',
-                );
-                const pauseButton = document.querySelector(
-                    'button[aria-label="Pause"], button[title*="Pause" i]',
-                );
-                const isPaused = !!playButton && !pauseButton;
-
-                if (durationMs > 0) {
-                    return { currentMs, durationMs, isPaused };
-                }
-            }
-        }
-
-        const seekSlider = document.querySelector(
-            '[role="slider"][aria-valuemax][aria-valuenow]',
-        );
-        if (seekSlider) {
-            const durationSec = parseInt(
-                seekSlider.getAttribute("aria-valuemax") || "0",
-                10,
-            );
-            const currentSec = parseInt(
-                seekSlider.getAttribute("aria-valuenow") || "0",
-                10,
-            );
-            if (
-                durationSec > 0 &&
-                currentSec >= 0 &&
-                currentSec <= durationSec
-            ) {
-                const playButton = document.querySelector(
-                    'button[aria-label="Play"], button[title*="Play" i]',
-                );
-                const pauseButton = document.querySelector(
-                    'button[aria-label="Pause"], button[title*="Pause" i]',
-                );
-                const isPaused = !!playButton && !pauseButton;
-                return {
-                    currentMs: currentSec * 1000,
-                    durationMs: durationSec * 1000,
-                    isPaused,
-                };
-            }
-        }
-
-        return video;
+        const player = document.querySelector(".video-shell");
+        const clock = player?.querySelector(
+            ".font-mono.tabular-nums",
+        )?.textContent;
+        const times = clock?.match(/([\d:]+)\s*\/\s*([\d:]+)/);
+        if (!times) return video;
+        const currentMs = parseTimeText(times[1]);
+        const durationMs = parseTimeText(times[2]);
+        if (!durationMs || currentMs > durationMs) return video;
+        const paused = player?.querySelector('button[aria-label="Play"]');
+        const playing = player?.querySelector('button[aria-label="Pause"]');
+        return {
+            currentMs,
+            durationMs,
+            isPaused: paused ? true : playing ? false : video.isPaused,
+        };
     },
 };
 
