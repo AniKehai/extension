@@ -4,6 +4,108 @@ import type { AnimeSite } from "@/shared/types";
 const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
 const ANILIST_COVER_REGEX =
     /\/anime\/anilist\/cover\/(?:medium|large)\/([^/?#]+)$/;
+const API_BASE_URL = "https://api.lunarx.cz";
+const API_TITLE_CACHE = new Map<string, string | null>();
+const API_TITLE_IN_FLIGHT = new Set<string>();
+
+interface LunarxEpisodeInfo {
+    number?: number;
+    episode?: number;
+    title?: string;
+    episode_title?: string;
+    titles?: Record<string, string | undefined>;
+}
+
+interface LunarxSeasonInfo {
+    anilistId?: number | null;
+    title?: string;
+    titleEnglish?: string;
+}
+
+interface LunarxAnimeInfo {
+    episodes?: LunarxEpisodeInfo[];
+    seasons?: LunarxSeasonInfo[];
+}
+
+const normalizeText = (value: string | null | undefined): string | null => {
+    const text = value?.replace(/\s+/g, " ").trim();
+    return text || null;
+};
+
+const isGenericEpisodeTitle = (title: string): boolean =>
+    /^Episode\s+\d+(?:\.\d+)?$/i.test(title);
+
+const hasSeasonTitle = (
+    season: LunarxSeasonInfo,
+    seasonNumber: number,
+): boolean => {
+    const title = `${season.title ?? ""} ${season.titleEnglish ?? ""}`;
+    return (
+        new RegExp(`\\b${seasonNumber}(?:st|nd|rd|th)\\s+Season\\b`, "i").test(
+            title,
+        ) || new RegExp(`\\bSeason\\s+${seasonNumber}\\b`, "i").test(title)
+    );
+};
+
+const fetchLunarxInfo = async (
+    anilistId: number,
+): Promise<LunarxAnimeInfo | null> => {
+    const response = await fetch(
+        `${API_BASE_URL}/api/anidb/info?anilistId=${anilistId}`,
+        { cache: "no-store" },
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as LunarxAnimeInfo;
+};
+
+const resolveApiEpisodeTitle = async (
+    anilistId: number,
+    seasonNumber: number,
+    episodeNumber: number,
+): Promise<string | null> => {
+    const info = await fetchLunarxInfo(anilistId);
+    if (!info) return null;
+
+    let target = info;
+    if (seasonNumber > 1) {
+        const season = info.seasons?.find(
+            (entry) => entry.anilistId && hasSeasonTitle(entry, seasonNumber),
+        );
+        if (!season?.anilistId) return null;
+        if (season.anilistId !== anilistId) {
+            const seasonInfo = await fetchLunarxInfo(season.anilistId);
+            if (!seasonInfo) return null;
+            target = seasonInfo;
+        }
+    }
+
+    const episode = target.episodes?.find(
+        (entry) => Number(entry.number ?? entry.episode) === episodeNumber,
+    );
+    const title =
+        normalizeText(episode?.titles?.en) ??
+        normalizeText(episode?.title) ??
+        normalizeText(episode?.episode_title);
+    return title && !isGenericEpisodeTitle(title) ? title : null;
+};
+
+const requestApiEpisodeTitle = (
+    anilistId: number,
+    seasonNumber: number,
+    episodeNumber: number,
+): string | null => {
+    const key = `${anilistId}:${seasonNumber}:${episodeNumber}`;
+    if (API_TITLE_CACHE.has(key)) return API_TITLE_CACHE.get(key) ?? null;
+
+    if (!API_TITLE_IN_FLIGHT.has(key)) {
+        API_TITLE_IN_FLIGHT.add(key);
+        void resolveApiEpisodeTitle(anilistId, seasonNumber, episodeNumber)
+            .then((title) => API_TITLE_CACHE.set(key, title))
+            .catch(() => API_TITLE_CACHE.set(key, null))
+            .finally(() => API_TITLE_IN_FLIGHT.delete(key));
+    }
+    return null;
+};
 
 const getSiteCoverUrl = (): string | null => {
     const preload = document
@@ -47,17 +149,34 @@ const getTitle = (): string | null => {
     );
 };
 
-const getEpisodeTitle = (): string | null => {
-    const label = document.querySelector<HTMLSpanElement>(
-        "span.min-w-0.truncate.italic",
-    );
-    const title = label?.textContent?.replace(/\s+/g, " ").trim();
-    if (title) return title;
+const getEpisodeTitle = (
+    anilistId: number,
+    seasonNumber: number,
+    episodeNumber: number,
+): string | null => {
+    const labels = [
+        ...document.querySelectorAll<HTMLSpanElement>(
+            "header span.min-w-0.truncate.italic, span.min-w-0.truncate.italic",
+        ),
+    ];
+    const domTitle =
+        labels
+            .map((label) => normalizeText(label.textContent))
+            .find((title): title is string => Boolean(title)) ??
+        normalizeText(
+            document.querySelector<HTMLHeadingElement>("h2.mt-3.line-clamp-2")
+                ?.textContent,
+        );
 
-    const heading = document.querySelector<HTMLHeadingElement>(
-        "h2.mt-3.line-clamp-2",
-    );
-    return heading?.textContent?.replace(/\s+/g, " ").trim() || null;
+    if (Number.isSafeInteger(anilistId) && anilistId > 0) {
+        const apiTitle = requestApiEpisodeTitle(
+            anilistId,
+            seasonNumber,
+            episodeNumber,
+        );
+        if (apiTitle) return apiTitle;
+    }
+    return domTitle;
 };
 
 const lunarxStrategy: AnimeSite = {
@@ -80,7 +199,13 @@ const lunarxStrategy: AnimeSite = {
             return { title: null, episode: null, coverUrl: null };
 
         const anilistId = Number(match[1]);
-        const episodeName = getEpisodeTitle();
+        const seasonNumber = Number(match[2]);
+        const episodeNumber = Number(match[3]);
+        const episodeName = getEpisodeTitle(
+            anilistId,
+            seasonNumber,
+            episodeNumber,
+        );
         return {
             title: getTitle(),
             episode: `Episode ${match[3]}`,
