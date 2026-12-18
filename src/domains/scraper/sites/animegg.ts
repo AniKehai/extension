@@ -3,7 +3,6 @@ import type { AnimeSite } from "@/shared/types";
 
 const animeggStrategy: AnimeSite = {
     domains: ["animegg.org", "www.animegg.org"],
-    coverDomains: ["vidcache.net"],
     iframe_src: [],
 
     getAnimeMetadata: () => {
@@ -14,18 +13,15 @@ const animeggStrategy: AnimeSite = {
         const episode =
             document.querySelector(".titleep .e4tit")?.textContent?.trim() ||
             null;
-        const frame = document.querySelector<HTMLIFrameElement>("iframe.video");
-        const cover =
-            frame?.contentDocument
-                ?.querySelector<HTMLMetaElement>('meta[property="og:image"]')
-                ?.getAttribute("content")
-                ?.trim() || null;
 
         return {
             title,
             episode,
             episodeName: null,
-            coverUrl: cover,
+            // The embed's og:image is the episode preview, not the series
+            // cover. Leave this empty so the background resolves the
+            // official AniList cover by title.
+            coverUrl: null,
         };
     },
 
