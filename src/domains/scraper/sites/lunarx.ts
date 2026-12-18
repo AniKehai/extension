@@ -47,6 +47,19 @@ const getTitle = (): string | null => {
     );
 };
 
+const getEpisodeTitle = (): string | null => {
+    const label = document.querySelector<HTMLSpanElement>(
+        "span.min-w-0.truncate.italic",
+    );
+    const title = label?.textContent?.replace(/\s+/g, " ").trim();
+    if (title) return title;
+
+    const heading = document.querySelector<HTMLHeadingElement>(
+        "h2.mt-3.line-clamp-2",
+    );
+    return heading?.textContent?.replace(/\s+/g, " ").trim() || null;
+};
+
 const lunarxStrategy: AnimeSite = {
     displayName: "LunarX",
     domains: [
@@ -66,9 +79,14 @@ const lunarxStrategy: AnimeSite = {
             return { title: null, episode: null, coverUrl: null };
 
         const anilistId = Number(match[1]);
+        const episodeName = getEpisodeTitle();
         return {
             title: getTitle(),
             episode: `Episode ${match[3]}`,
+            episodeName:
+                episodeName && episodeName !== `Episode ${match[3]}`
+                    ? episodeName
+                    : null,
             coverUrl: getCoverUrl(),
             anilistId:
                 Number.isSafeInteger(anilistId) && anilistId > 0
