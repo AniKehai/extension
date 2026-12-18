@@ -40,7 +40,7 @@ const getPosterUrl = (): string | null => {
 
 const animeNexusStrategy: AnimeSite = {
     displayName: "Anime Nexus",
-    domains: ["anime.nexus", "www.anime.nexus"],
+    domains: ["anime.nexus"],
     coverDomains: ["anime.nexus"],
     iframe_src: [],
 
