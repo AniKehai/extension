@@ -146,6 +146,11 @@ export async function publishPresence(context: string): Promise<void> {
     if (revision !== presenceRevision || authState.isLoggingOut) return;
     if (!resolvedPayload) return clearPresence("no_resolved_payload");
 
+    // The popup reads the resolved Now Playing state from session storage.
+    // Publish it before waiting on the Discord gateway so slow or throttled
+    // presence updates cannot freeze the card's time and play/pause state.
+    await currentAnimeState.setValue(resolvedPayload);
+
     try {
         await gateway.setActivity({
             type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
@@ -154,8 +159,6 @@ export async function publishPresence(context: string): Promise<void> {
     } catch (err) {
         logger.error(`[${context}]`, err);
     }
-    if (revision === presenceRevision)
-        await currentAnimeState.setValue(resolvedPayload);
 }
 
 export function resetActivityTimeout(): void {
