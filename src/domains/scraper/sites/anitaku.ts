@@ -4,7 +4,7 @@ import type { AnimeSite } from "@/shared/types";
 const anitakuStrategy: AnimeSite = {
     displayName: "Anitaku",
     domains: ["anitaku.io"],
-    iframe_src: ["www.blogger.com"],
+    iframe_src: ["www.blogger.com", "youtube.googleapis.com"],
     coverDomains: ["anitaku.io"],
 
     getAnimeMetadata: () => {
