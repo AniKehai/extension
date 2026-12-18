@@ -107,23 +107,31 @@ const requestApiEpisodeTitle = (
     return null;
 };
 
-const getSiteCoverUrl = (): string | null => {
-    const preload = document
-        .querySelector<HTMLLinkElement>(
-            'link[rel="preload"][as="image"][href*="/anime/anilist/cover/"]',
-        )
-        ?.href?.trim();
-    if (preload) return preload;
-
-    const cover = [...document.querySelectorAll<HTMLImageElement>("img")].find(
-        (image) =>
-            (image.currentSrc || image.src).includes("/anime/anilist/cover/"),
+const getSiteCoverUrl = (anilistId: number): string | null => {
+    // Next.js can keep the previous page's cover <link rel="preload"> tags
+    // during client-side navigation. Only accept a cover whose AniList ID
+    // matches the episode route, and prefer an actual image on the page.
+    const candidates = [
+        ...[...document.querySelectorAll<HTMLImageElement>("img")].map(
+            (image) => image.currentSrc || image.src,
+        ),
+        ...[
+            ...document.querySelectorAll<HTMLLinkElement>(
+                'link[rel="preload"][as="image"][href*="/anime/anilist/cover/"]',
+            ),
+        ].map((link) => link.href),
+    ];
+    const coverId = new RegExp(`^bx${anilistId}(?:[-.]|$)`, "i");
+    return (
+        candidates.find((candidate) => {
+            const match = candidate.match(ANILIST_COVER_REGEX);
+            return Boolean(match?.[1] && coverId.test(match[1]));
+        }) || null
     );
-    return cover?.currentSrc || cover?.src || null;
 };
 
-const getCoverUrl = (): string | null => {
-    const cover = getSiteCoverUrl();
+const getCoverUrl = (anilistId: number): string | null => {
+    const cover = getSiteCoverUrl(anilistId);
     const match = cover?.match(ANILIST_COVER_REGEX);
     if (!match?.[1]) return null;
 
@@ -213,7 +221,7 @@ const lunarxStrategy: AnimeSite = {
                 episodeName && episodeName !== `Episode ${match[3]}`
                     ? episodeName
                     : null,
-            coverUrl: getCoverUrl(),
+            coverUrl: getCoverUrl(anilistId),
             anilistId:
                 Number.isSafeInteger(anilistId) && anilistId > 0
                     ? anilistId
