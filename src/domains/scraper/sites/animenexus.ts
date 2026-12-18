@@ -38,6 +38,16 @@ const getPosterUrl = (): string | null => {
     return poster?.currentSrc || poster?.src || null;
 };
 
+const getEpisodeTitle = (): string | null => {
+    for (const element of document.querySelectorAll<HTMLSpanElement>(
+        "span.text-white.font-medium.truncate",
+    )) {
+        const title = element.textContent?.replace(/\s+/g, " ").trim();
+        if (title && !/^Episode\s+\d+(?:\.\d+)?$/i.test(title)) return title;
+    }
+    return null;
+};
+
 const animeNexusStrategy: AnimeSite = {
     displayName: "Anime Nexus",
     domains: ["anime.nexus"],
@@ -62,6 +72,7 @@ const animeNexusStrategy: AnimeSite = {
                 page.title ||
                 null,
             episode: `Episode ${episodeNumber}`,
+            episodeName: getEpisodeTitle(),
             // The episode page only renders a seek-preview sprite and an
             // episode OG still, not a series poster. Leave the cover empty
             // when no real series poster is present so the background can
