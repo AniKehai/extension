@@ -51,8 +51,22 @@ export function pollPage(
     const isIframe = window !== window.top;
     const isMainFrame: boolean = !isIframe;
     const isVideoFrame: boolean = isIframe;
+    const hasPlayerIframe =
+        isMainFrame &&
+        strategy.iframe_src.some((source) =>
+            [...document.querySelectorAll("iframe")].some((iframe) => {
+                try {
+                    const host = new URL(iframe.src).hostname;
+                    return host === source || host.endsWith(`.${source}`);
+                } catch {
+                    return false;
+                }
+            }),
+        );
     const isDirectVideoMainFrame: boolean =
-        isMainFrame && strategy.iframe_src.length === 0;
+        isMainFrame &&
+        (strategy.iframe_src.length === 0 ||
+            (strategy.directVideo === true && !hasPlayerIframe));
 
     // Only enforce disabled sites check for main frames.
     // Video frames (iframes) may share embed hosts (megaplay.buzz, mfw09.org, etc.)

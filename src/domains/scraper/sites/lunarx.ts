@@ -71,6 +71,7 @@ const lunarxStrategy: AnimeSite = {
         "www.lunarx.lol",
     ],
     coverDomains: ["lunarx.to", "lunarx.cz", "lunarx.lol"],
+    directVideo: true,
     iframe_src: ["flixcloud.cc"],
 
     getAnimeMetadata: () => {
