@@ -7,6 +7,7 @@ const anizoneStrategy: AnimeSite = {
     displayName: "AniZone",
     domains: ["anizone.to", "www.anizone.to"],
     iframe_src: [],
+    coverDomains: ["anizone.to", "www.anizone.to"],
 
     getAnimeMetadata: () => {
         const match = window.location.pathname.match(EPISODE_PATH_REGEX);
