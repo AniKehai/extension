@@ -47,14 +47,14 @@ const getEpisodeNameFromVisibleText = (
     episodeNumber: string,
     episode: string,
 ): string | null => {
-    const header = document.querySelector(".episode-header");
+    const header = document.querySelector<HTMLElement>(".episode-header");
     const container = header ?? document.body;
-    const lines = (container.textContent ?? "")
+    const lines = (container.innerText ?? "")
         .split(/\n+/)
         .map((line) => normalizeText(line))
         .filter((line): line is string => Boolean(line));
     const label = new RegExp(
-        `^Episode\\s+${escapeRegExp(episodeNumber)}$`,
+        `^Episode\\s+${escapeRegExp(episodeNumber)}\\s*:?$`,
         "i",
     );
     const labelIndex = lines.findIndex((line) => label.test(line));
