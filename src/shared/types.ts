@@ -34,6 +34,8 @@ export interface ProgressStats {
 export interface AnimeSite {
     domains: string[];
     iframe_src: string[];
+    /** Also scrape progress from a direct video in the main page. */
+    directVideo?: boolean;
     /** Trusted HTTPS cover hosts, including their subdomains. Does not grant script access. */
     coverDomains?: readonly string[];
     getAnimeMetadata: () => AnimeMetadata;
