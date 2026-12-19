@@ -7,6 +7,8 @@ const ANILIST_COVER_REGEX =
 const API_BASE_URL = "https://api.lunarx.cz";
 const API_TITLE_CACHE = new Map<string, string | null>();
 const API_TITLE_IN_FLIGHT = new Set<string>();
+const API_SEASON_ID_CACHE = new Map<string, number | null>();
+const API_SEASON_ID_IN_FLIGHT = new Set<string>();
 
 interface LunarxEpisodeInfo {
     number?: number;
@@ -107,6 +109,47 @@ const requestApiEpisodeTitle = (
     return null;
 };
 
+const resolveApiSeasonAnilistId = async (
+    anilistId: number,
+    seasonNumber: number,
+): Promise<number | null> => {
+    const info = await fetchLunarxInfo(anilistId);
+    if (!info) return null;
+    const season = info.seasons?.find(
+        (entry) => entry.anilistId && hasSeasonTitle(entry, seasonNumber),
+    );
+    return season?.anilistId ?? null;
+};
+
+const requestApiSeasonAnilistId = (
+    anilistId: number,
+    seasonNumber: number,
+): number | null => {
+    if (
+        !Number.isSafeInteger(anilistId) ||
+        anilistId <= 0 ||
+        !Number.isSafeInteger(seasonNumber) ||
+        seasonNumber <= 0
+    )
+        return null;
+    if (seasonNumber === 1) return anilistId;
+
+    const key = `${anilistId}:${seasonNumber}`;
+    if (API_SEASON_ID_CACHE.has(key))
+        return API_SEASON_ID_CACHE.get(key) ?? null;
+
+    if (!API_SEASON_ID_IN_FLIGHT.has(key)) {
+        API_SEASON_ID_IN_FLIGHT.add(key);
+        void resolveApiSeasonAnilistId(anilistId, seasonNumber)
+            .then((seasonAnilistId) =>
+                API_SEASON_ID_CACHE.set(key, seasonAnilistId),
+            )
+            .catch(() => API_SEASON_ID_CACHE.set(key, null))
+            .finally(() => API_SEASON_ID_IN_FLIGHT.delete(key));
+    }
+    return null;
+};
+
 const getSiteCoverUrl = (anilistId: number): string | null => {
     // Next.js can keep the previous page's cover <link rel="preload"> tags
     // during client-side navigation. Only accept a cover whose AniList ID
@@ -189,15 +232,7 @@ const getEpisodeTitle = (
 
 const lunarxStrategy: AnimeSite = {
     displayName: "LunarX",
-    domains: [
-        "lunarx.to",
-        "www.lunarx.to",
-        "lunarx.cz",
-        "www.lunarx.cz",
-        "lunarx.lol",
-        "www.lunarx.lol",
-    ],
-    coverDomains: ["lunarx.to", "lunarx.cz", "lunarx.lol"],
+    domains: ["lunarx.cz", "lunarx.lol"],
     directVideo: true,
     iframe_src: ["flixcloud.cc"],
 
@@ -209,6 +244,11 @@ const lunarxStrategy: AnimeSite = {
         const anilistId = Number(match[1]);
         const seasonNumber = Number(match[2]);
         const episodeNumber = Number(match[3]);
+        // The route may keep the parent series' AniList ID while selecting a
+        // later season whose cover has its own AniList ID. Resolve that ID so
+        // the cover cannot fall back to the parent/previous season's artwork.
+        const coverAnilistId =
+            requestApiSeasonAnilistId(anilistId, seasonNumber) ?? anilistId;
         const episodeName = getEpisodeTitle(
             anilistId,
             seasonNumber,
@@ -221,10 +261,10 @@ const lunarxStrategy: AnimeSite = {
                 episodeName && episodeName !== `Episode ${match[3]}`
                     ? episodeName
                     : null,
-            coverUrl: getCoverUrl(anilistId),
+            coverUrl: getCoverUrl(coverAnilistId),
             anilistId:
-                Number.isSafeInteger(anilistId) && anilistId > 0
-                    ? anilistId
+                Number.isSafeInteger(coverAnilistId) && coverAnilistId > 0
+                    ? coverAnilistId
                     : undefined,
         };
     },
