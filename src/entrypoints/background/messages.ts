@@ -11,11 +11,7 @@ import {
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
-import {
-    activityEnabled,
-    currentAnimeState,
-    privacyEnabled,
-} from "@/shared/storage";
+import { activityEnabled, privacyEnabled } from "@/shared/storage";
 import { backendJwt } from "@/shared/storage/backendJwt";
 import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import { leaderboardOptIn } from "@/shared/storage/preferences";
@@ -162,9 +158,9 @@ export function setupMessageListener(): void {
                             }
                         }
 
-                        clearPlaybackSession();
+                        const cleared = clearPlaybackSession();
                         gateway.disconnect();
-                        await currentAnimeState.setValue(null);
+                        await cleared;
                         await flushBeforeLogout();
                         await browser.storage.local.remove([
                             "discord_token",
