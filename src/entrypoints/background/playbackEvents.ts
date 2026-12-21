@@ -28,11 +28,21 @@ import {
 let episodeStart = 0;
 let lastProgress = 0;
 let playerFrame: number | undefined;
-let latestMetadata = 0;
-const pendingInfo = new Map<number, symbol>();
+function readSettings() {
+    return Promise.all([activityEnabled.getValue(), disabledSites.getValue()]);
+}
+
+// Each main-frame poll owns its progress until superseded or cancelled.
+// Register the metadata continuation first so progress sees the new episode.
+type Poll = {
+    sampledAt: number;
+    pending?: ReturnType<typeof readSettings>;
+    accepted: boolean;
+};
+const polls = new Map<number, Poll>();
 
 export function cancelPendingInfo(tabId: number): void {
-    pendingInfo.delete(tabId);
+    polls.delete(tabId);
 }
 
 export async function handleInfoUpdate(
@@ -49,20 +59,15 @@ export async function handleInfoUpdate(
 
     const senderTabId = sender.tab.id;
     const sampledAt = message.sampledAt ?? Date.now();
-    if (sampledAt < latestMetadata && isTrackedTab(senderTabId)) return;
-    const poll = Symbol();
-    pendingInfo.set(senderTabId, poll);
+    const previous = polls.get(senderTabId);
+    if (previous && sampledAt < previous.sampledAt) return;
     const { siteKey, metadata, pageUrl, isPaused } = message;
-    const [enabled, disabledSitesValue] = await Promise.all([
-        activityEnabled.getValue(),
-        disabledSites.getValue(),
-    ]).catch((error: unknown) => {
-        if (pendingInfo.get(senderTabId) === poll)
-            pendingInfo.delete(senderTabId);
-        throw error;
-    });
-    if (pendingInfo.get(senderTabId) !== poll) return;
-    pendingInfo.delete(senderTabId);
+    const pending = readSettings();
+    const poll: Poll = { sampledAt, pending, accepted: false };
+    polls.set(senderTabId, poll);
+    const [enabled, disabledSitesValue] = await pending;
+    poll.pending = undefined;
+    if (polls.get(senderTabId) !== poll) return;
     if (!enabled) return;
     if (authState.isLoggingOut || !metadata.title || !metadata.episode) return;
     const disabledSet = new Set(disabledSitesValue ?? []);
@@ -83,8 +88,10 @@ export async function handleInfoUpdate(
         timedOutSession.pageUrl === pageUrl &&
         timedOutSession.title === metadata.title &&
         timedOutSession.episode === metadata.episode
-    )
+    ) {
+        poll.accepted = true;
         return;
+    }
 
     // Only reject inactive tab if there's already an active session from a different tab
     if (
@@ -98,7 +105,7 @@ export async function handleInfoUpdate(
         return;
     }
 
-    latestMetadata = sampledAt;
+    poll.accepted = true;
     const sameEpisode =
         wasActiveSession &&
         rawStateBefore.tabId === senderTabId &&
@@ -185,10 +192,10 @@ export async function handleTimeUpdate(
         return;
 
     const senderTabId = sender.tab.id;
-    const [enabled, disabled] = await Promise.all([
-        activityEnabled.getValue(),
-        disabledSites.getValue(),
-    ]);
+    const poll = polls.get(senderTabId);
+    if (!poll) return;
+    const [enabled, disabled] = await (poll.pending ?? readSettings());
+    if (!poll.accepted || polls.get(senderTabId) !== poll) return;
     if (!enabled || authState.isLoggingOut) return;
     const activeSession = getRawState();
     const suspended =
@@ -279,11 +286,8 @@ export async function handleStopped(
         return;
     }
 
-    if (
-        (_message.sampledAt ?? Date.now()) < latestMetadata &&
-        isTrackedTab(sender.tab.id)
-    )
-        return;
+    const poll = polls.get(sender.tab.id);
+    if (poll && (_message.sampledAt ?? Date.now()) < poll.sampledAt) return;
     cancelPendingInfo(sender.tab.id);
     if (!isTrackedTab(sender.tab.id)) return;
 
