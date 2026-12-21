@@ -124,6 +124,7 @@ const anifyStrategy: AnimeSite = {
         "streamcrypt.net",
         "listeamed.net",
     ],
+    directVideo: true,
     coverDomains: ["anify.to", "www.anify.to"],
 
     getAnimeMetadata: () => {
