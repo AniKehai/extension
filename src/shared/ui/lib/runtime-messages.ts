@@ -1,3 +1,4 @@
+import type { UserStatsResponse } from "@/shared/api";
 import type {
     LoginResponse,
     RuntimeMessage,
@@ -10,6 +11,18 @@ async function request<Response>(message: RuntimeMessage): Promise<Response> {
     if (!response) throw new Error("AniKehai did not respond.");
     if (response.success === false) throw new Error(response.error);
     return response;
+}
+
+export async function fetchUserStats(verifyMembership = false) {
+    const result = await request<{ stats: UserStatsResponse | null }>({
+        type: "GET_USER_STATS",
+        verifyMembership,
+    }).catch(() => null);
+    return result?.stats ?? null;
+}
+
+export function setLeaderboardOptIn(enabled: boolean) {
+    return request<SimpleResponse>({ type: "SET_LEADERBOARD_OPT_IN", enabled });
 }
 
 export function getStatus(): Promise<StatusResponse> {

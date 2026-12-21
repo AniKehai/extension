@@ -5,8 +5,10 @@ import {
 } from "@/domains/discord";
 import {
     clearPendingWatchTime,
+    fetchUserStats,
     flushBeforeLogout,
     recoverWatchTime,
+    updateLeaderboardOptIn,
 } from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { apiClient } from "@/shared/api/client";
@@ -180,6 +182,32 @@ export function setupMessageListener(): void {
                     } finally {
                         authState.isLoggingOut = false;
                     }
+                    sendResponse({ success: true });
+                    return;
+                }
+
+                if (message.type === "GET_USER_STATS") {
+                    const stats = authState.isLoggingOut
+                        ? null
+                        : await fetchUserStats(
+                              message.verifyMembership === true,
+                          );
+                    sendResponse({ success: true, stats });
+                    return;
+                }
+
+                if (message.type === "SET_LEADERBOARD_OPT_IN") {
+                    if (
+                        authState.isLoggingOut ||
+                        typeof message.enabled !== "boolean"
+                    ) {
+                        sendResponse({
+                            success: false,
+                            error: "Cannot update leaderboard participation.",
+                        });
+                        return;
+                    }
+                    await updateLeaderboardOptIn(message.enabled);
                     sendResponse({ success: true });
                     return;
                 }
