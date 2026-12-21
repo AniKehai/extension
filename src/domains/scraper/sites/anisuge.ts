@@ -5,7 +5,7 @@ const EPISODE_PATH_REGEX = /^\/anime\/[^/]+\/ep-([^/]+)\/?$/;
 
 const anisugeStrategy: AnimeSite = {
     displayName: "AnimeSuge",
-    domains: ["anisuge.tv", "www.anisuge.tv", "suge.to", "www.suge.to"],
+    domains: ["anisuge.tv", "suge.to"],
     iframe_src: ["megaplay.buzz"],
 
     getAnimeMetadata: () => {
