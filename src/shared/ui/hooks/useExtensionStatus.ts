@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { fetchDiscordUser } from "@/domains/discord";
-import { fetchUserStats } from "@/domains/leaderboard";
 import {
     confirmedSeconds,
     type WatchPeriod,
@@ -18,6 +17,7 @@ import {
 import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
 import type { AnimeState, ViewName } from "../../../shared/types";
 import {
+    fetchUserStats,
     getStatus,
     loginDiscord,
     logoutDiscord,

@@ -7,7 +7,6 @@ import { exchangeForBackendToken } from "@/domains/discord/tokens";
 import type {
     LeaderboardQueryParams,
     LeaderboardResponse,
-    UserPreferencesResponse,
     UserStatsResponse,
 } from "@/shared/api";
 import { ApiError, apiClient, safeApiCall } from "@/shared/api";
@@ -49,7 +48,14 @@ export async function fetchLeaderboard(
 }
 
 let preferenceRevision = 0;
-let preferenceWrites = 0;
+let preferenceQueue: Promise<void> | undefined;
+// Retain only the last acknowledgement in the current burst. It is the
+// rollback value if a later request fails, even if we skipped its UI write.
+let acknowledged: { owner: string; enabled: boolean } | undefined;
+
+export function isSavingParticipation() {
+    return preferenceQueue !== undefined;
+}
 
 async function authenticated<T>(
     operation: () => Promise<T>,
@@ -93,12 +99,19 @@ let pendingStats:
 export async function fetchUserStats(
     verifyMembership = false,
 ): Promise<UserStatsResponse | null> {
+    // Keep reads behind pending consent changes, including after popup reopen.
+    while (preferenceQueue) await preferenceQueue.catch(() => {});
     const revision = preferenceRevision;
     const owner = await browser.storage.local.get("discord_token");
     const token = owner.discord_token;
     if (typeof token !== "string" || !token) return null;
-    if (pendingStats?.owner === token && pendingStats.revision === revision) {
-        if (!verifyMembership || pendingStats.verifyMembership)
+    if (revision !== preferenceRevision)
+        return fetchUserStats(verifyMembership);
+    if (pendingStats?.owner === token) {
+        if (
+            pendingStats.revision === revision &&
+            (!verifyMembership || pendingStats.verifyMembership)
+        )
             return pendingStats.request;
         // Serialize behind an ordinary read so its stale result cannot win.
         await pendingStats.request;
@@ -107,7 +120,7 @@ export async function fetchUserStats(
             token
         )
             return null;
-        return fetchUserStats(true);
+        return fetchUserStats(verifyMembership);
     }
     const request = safeApiCall(async () => {
         const data = await authenticated(
@@ -117,10 +130,10 @@ export async function fetchUserStats(
         if (!data) return null;
         const current = await browser.storage.local.get("discord_token");
         if (current.discord_token !== owner.discord_token) return null;
-        if (!preferenceWrites && revision === preferenceRevision) {
-            await leaderboardOptIn.setValue(data.leaderboardOptIn);
+        if (preferenceQueue || revision !== preferenceRevision) return data;
+        await leaderboardOptIn.setValue(data.leaderboardOptIn);
+        if (revision === preferenceRevision)
             await userStatsStorage.setValue({ ...data, fetchedAt: Date.now() });
-        }
         return data;
     }).finally(() => {
         if (pendingStats?.request === request) pendingStats = undefined;
@@ -129,26 +142,76 @@ export async function fetchUserStats(
     return request;
 }
 
-export async function updateLeaderboardOptIn(
-    optIn: boolean,
-): Promise<UserPreferencesResponse> {
-    preferenceRevision++;
-    preferenceWrites++;
-    try {
-        const data = await authenticated(() =>
-            apiClient.updatePreferences({ leaderboardOptIn: optIn }),
-        );
-        if (!data) throw new Error("Sign in to Discord first.");
-        await leaderboardOptIn.setValue(data.leaderboardOptIn);
-        const stats = await userStatsStorage.getValue();
-        if (stats)
-            await userStatsStorage.setValue({
-                ...stats,
-                leaderboardOptIn: data.leaderboardOptIn,
-            });
-        return data;
-    } finally {
-        preferenceWrites--;
-        preferenceRevision++;
+async function commitParticipation(
+    token: string,
+    revision: number,
+    enabled: boolean,
+) {
+    const stats = await userStatsStorage.getValue();
+    const current = await browser.storage.local.get([
+        "discord_token",
+        "watch_owner",
+    ]);
+    if (revision !== preferenceRevision) return;
+    if (current.discord_token !== token)
+        throw new Error("Discord session changed.");
+    await leaderboardOptIn.setValue(enabled);
+    if (
+        stats &&
+        stats.user.discordId === current.watch_owner &&
+        revision === preferenceRevision
+    ) {
+        await userStatsStorage.setValue({
+            ...stats,
+            leaderboardOptIn: enabled,
+        });
     }
+}
+
+// Capture the account at enqueue time. Never run two PATCHes concurrently,
+// and skip superseded choices that have not yet reached the server.
+export function updateLeaderboardOptIn(optIn: boolean): Promise<void> {
+    const revision = ++preferenceRevision;
+    const owner = browser.storage.local.get("discord_token").catch(() => null);
+    const previous = preferenceQueue;
+    const request = (async () => {
+        // An earlier failure belongs to its own caller. Still send the latest choice.
+        if (previous) await previous.catch(() => {});
+        const token = (await owner)?.discord_token;
+        if (revision !== preferenceRevision) return;
+        if (typeof token !== "string" || !token)
+            throw new Error("Sign in to Discord first.");
+        const prior =
+            acknowledged?.owner === token ? acknowledged.enabled : undefined;
+        if (prior !== optIn) {
+            try {
+                const data = await authenticated(
+                    () =>
+                        apiClient.updatePreferences({
+                            leaderboardOptIn: optIn,
+                        }),
+                    token,
+                );
+                if (!data) throw new Error("Discord session changed.");
+                acknowledged = { owner: token, enabled: data.leaderboardOptIn };
+            } catch (error) {
+                if (revision === preferenceRevision && prior !== undefined)
+                    await commitParticipation(token, revision, prior);
+                throw error;
+            }
+        }
+        if (revision === preferenceRevision)
+            await commitParticipation(
+                token,
+                revision,
+                acknowledged?.enabled ?? optIn,
+            );
+    })().finally(() => {
+        if (preferenceQueue === request) {
+            preferenceQueue = undefined;
+            acknowledged = undefined;
+        }
+    });
+    preferenceQueue = request;
+    return request;
 }

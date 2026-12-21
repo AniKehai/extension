@@ -12,6 +12,7 @@ import {
     type WatchTimeAccumulatorData,
     watchTimeAccumulator,
 } from "@/shared/storage";
+import { isSavingParticipation } from "./client";
 import { acknowledgeTime } from "./watchTotals";
 
 const ALARM_NAME = "leaderboard_heartbeat";
@@ -150,6 +151,7 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
             activeSession &&
             activity &&
             optedIn &&
+            !isSavingParticipation() &&
             !privacy &&
             token &&
             tick.isActiveTab &&
@@ -207,6 +209,7 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
 async function flushPending(reason: string): Promise<void> {
     const acc = await watchTimeAccumulator.getValue();
     if (
+        isSavingParticipation() ||
         acc.pendingMs < 1000 ||
         Date.now() < earliestUpload(acc) ||
         !(await leaderboardOptIn.getValue())
@@ -237,6 +240,7 @@ async function flushPending(reason: string): Promise<void> {
         sendingBase,
     };
     await watchTimeAccumulator.setValue(frozen);
+    if (isSavingParticipation()) return;
     const deltaSeconds = batchSeconds;
     const send = (jwt: string) => {
         apiClient.setToken(jwt);
@@ -262,6 +266,7 @@ async function flushPending(reason: string): Promise<void> {
                 !refreshed ||
                 refreshed === token ||
                 acc.owner !== (await getOwner()) ||
+                isSavingParticipation() ||
                 !(await leaderboardOptIn.getValue())
             ) {
                 throw error;
