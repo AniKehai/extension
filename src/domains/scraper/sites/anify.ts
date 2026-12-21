@@ -43,6 +43,19 @@ const getSeriesTitleFromDocument = (episodeNumber: string): string | null => {
     return title && title !== "Anify" ? title : null;
 };
 
+const isValidEpisodeName = (
+    candidate: string | null | undefined,
+    episode: string,
+    episodeNumber: string,
+): candidate is string => {
+    if (!candidate) return false;
+    if (candidate === episode || candidate === episodeNumber) return false;
+    if (BOUNDARY_TEXT_REGEX.test(candidate)) return false;
+    if (/^Episode\s+\d+(?:\.\d+)?$/i.test(candidate)) return false;
+    if (candidate.length > 200) return false;
+    return true;
+};
+
 const getEpisodeNameFromVisibleText = (
     episodeNumber: string,
     episode: string,
@@ -53,6 +66,17 @@ const getEpisodeNameFromVisibleText = (
         .split(/\n+/)
         .map((line) => normalizeText(line))
         .filter((line): line is string => Boolean(line));
+    const inlineLabel = new RegExp(
+        `^Episode\\s+${escapeRegExp(episodeNumber)}(?:\\s*[:\\-–—]\\s*|\\s+)(.+)$`,
+        "i",
+    );
+    for (const line of lines) {
+        const match = line.match(inlineLabel);
+        if (!match) continue;
+        const candidate = normalizeText(match[1]);
+        if (isValidEpisodeName(candidate, episode, episodeNumber))
+            return candidate;
+    }
     const label = new RegExp(
         `^Episode\\s+${escapeRegExp(episodeNumber)}\\s*:?$`,
         "i",
@@ -60,14 +84,7 @@ const getEpisodeNameFromVisibleText = (
     const labelIndex = lines.findIndex((line) => label.test(line));
     if (labelIndex >= 0) {
         const candidate = lines[labelIndex + 1];
-        if (
-            candidate &&
-            candidate !== episode &&
-            candidate !== episodeNumber &&
-            !BOUNDARY_TEXT_REGEX.test(candidate) &&
-            !/^Episode\s+\d+(?:\.\d+)?$/i.test(candidate) &&
-            candidate.length <= 200
-        ) {
+        if (isValidEpisodeName(candidate, episode, episodeNumber)) {
             return candidate;
         }
     }
@@ -78,13 +95,35 @@ const getEpisodeNameFromVisibleText = (
             "i",
         ),
     );
-    return normalizeText(titleMatch?.[1]);
+    const titleCandidate = normalizeText(
+        titleMatch?.[1]?.replace(/\s*[-–—|]\s*Anify\s*$/i, ""),
+    );
+    return isValidEpisodeName(titleCandidate, episode, episodeNumber)
+        ? titleCandidate
+        : null;
 };
 
 const anifyStrategy: AnimeSite = {
     displayName: "Anify",
     domains: ["anify.to", "www.anify.to"],
-    iframe_src: ["filemoon.to", "bxpway.org", "streamtape.com"],
+    iframe_src: [
+        "filemoon.to",
+        "filemoon.link",
+        "bxpway.org",
+        "strmup.to",
+        "streamtape.com",
+        "streamtape.net",
+        "streamtape.to",
+        "streamtape.cc",
+        "streamtape.io",
+        "streamtape.co",
+        "streamtape.xyz",
+        "streamtape.site",
+        "streamta.pe",
+        "streamtap.com",
+        "streamcrypt.net",
+        "listeamed.net",
+    ],
     coverDomains: ["anify.to", "www.anify.to"],
 
     getAnimeMetadata: () => {
