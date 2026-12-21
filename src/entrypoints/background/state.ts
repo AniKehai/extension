@@ -20,12 +20,35 @@ import {
     showProgressBar,
     titleAsActivityName,
 } from "@/shared/storage";
+import type { AnimeState } from "@/shared/types";
 import { buildResolvedPayload } from "./presencePayload";
 
 export const gateway = new DiscordGateway();
 
 // The gateway serializes sends. Slow metadata lookups must not block newer events.
 let presenceRevision = 0;
+let snapshotQueue = Promise.resolve();
+
+// Only serialize local writes. STOPPED must reach the gateway immediately,
+// even when an older popup snapshot is still being saved.
+function saveSnapshot(
+    revision: number,
+    snapshot: AnimeState | null,
+): Promise<void> {
+    snapshotQueue = snapshotQueue
+        .then(async () => {
+            if (
+                snapshot &&
+                (revision !== presenceRevision || authState.isLoggingOut)
+            )
+                return;
+            await currentAnimeState.setValue(snapshot);
+        })
+        .catch((error: unknown) => {
+            logger.error("[presence] Failed to save popup state", error);
+        });
+    return snapshotQueue;
+}
 
 export let activityTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -99,11 +122,13 @@ export function setupCustomizationWatchers(): void {
         }),
     ];
 }
-export function clearPlaybackSession(): void {
+
+export function clearPlaybackSession(): Promise<void> {
     presenceRevision++;
     clearActivityTimeout();
     timedOutSession = null;
     clearAnimeState();
+    return saveSnapshot(presenceRevision, null);
 }
 
 export async function clearPresence(
@@ -113,8 +138,7 @@ export async function clearPresence(
     if (expectedTimeout !== undefined && activityTimeout !== expectedTimeout)
         return;
     const session = getRawState();
-    clearPlaybackSession();
-    const revision = presenceRevision;
+    const cleared = clearPlaybackSession();
     if (context === "timeout" && session.title) timedOutSession = session;
     void onSessionEnd(context);
 
@@ -132,7 +156,7 @@ export async function clearPresence(
     } catch (err) {
         logger.error(`[${context}]`, err);
     }
-    if (revision === presenceRevision) await currentAnimeState.setValue(null);
+    await cleared;
 }
 
 export async function publishPresence(context: string): Promise<void> {
@@ -146,6 +170,17 @@ export async function publishPresence(context: string): Promise<void> {
     if (revision !== presenceRevision || authState.isLoggingOut) return;
     if (!resolvedPayload) return clearPresence("no_resolved_payload");
 
+    // The popup reads the resolved Now Playing state from session storage.
+    // Publish it before waiting on the Discord gateway so slow or throttled
+    // presence updates cannot freeze the card's time and play/pause state.
+    await saveSnapshot(revision, resolvedPayload);
+    if (
+        revision !== presenceRevision ||
+        authState.isLoggingOut ||
+        !hasActiveSession()
+    )
+        return;
+
     try {
         await gateway.setActivity({
             type: resolvedPayload.isPaused ? "PAUSED" : "WATCHING",
@@ -154,8 +189,6 @@ export async function publishPresence(context: string): Promise<void> {
     } catch (err) {
         logger.error(`[${context}]`, err);
     }
-    if (revision === presenceRevision)
-        await currentAnimeState.setValue(resolvedPayload);
 }
 
 export function resetActivityTimeout(): void {
