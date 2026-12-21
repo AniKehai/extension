@@ -27,7 +27,12 @@ const justanimeStrategy: AnimeSite = {
         const match = window.location.pathname.match(WATCH_PATH_REGEX);
         if (!match?.[1]) return { title: null, episode: null, coverUrl: null };
 
-        const pathEpisode = decodeURIComponent(match[1]);
+        let pathEpisode: string;
+        try {
+            pathEpisode = decodeURIComponent(match[1]);
+        } catch {
+            return { title: null, episode: null, coverUrl: null };
+        }
         const heading = document.querySelector("h1");
         const cardImage =
             document.querySelector<HTMLImageElement>('img[alt$=" cover"]') ||

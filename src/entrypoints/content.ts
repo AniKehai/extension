@@ -68,9 +68,15 @@ function startInterval(): void {
 }
 
 // A worker restart can interrupt the reply while the page stays alive.
-const retryDelays = [150, 500, 1500];
+const retryDelays = [150, 500, 1500, 5000, 15000];
+let retryTimer: number | undefined;
+function cancelRetry(): void {
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
+}
 
-async function refreshPlayback(): Promise<void> {
+async function refreshPlayback(attempt = 0): Promise<void> {
+    cancelRetry();
     if (!isContextValid()) return;
     const revision = ++settingsRevision;
     const active = () => revision === settingsRevision && isContextValid();
@@ -78,38 +84,34 @@ async function refreshPlayback(): Promise<void> {
     // Never poll with stale site permissions while a refresh is pending.
     if (intervalId !== null) clearInterval(intervalId);
     intervalId = null;
-    for (let attempt = 0; active(); attempt++) {
-        try {
-            const settings = await browser.runtime.sendMessage({
-                type: "GET_PLAYBACK_SETTINGS",
-            });
-            if (!active()) return;
-            if (
-                !settings ||
-                !Array.isArray(settings.disabled) ||
-                !Number.isFinite(settings.interval)
-            ) {
-                throw new Error("Missing playback settings");
-            }
-            currentCheckInterval = Math.max(1, settings.interval);
-            currentDisabledSites = new Set(settings.disabled);
-            startInterval();
-            await scrapeAndSend();
-            return;
-        } catch (error) {
-            if (!active() || isContextInvalidatedError(error)) return;
-            const delay = retryDelays[attempt];
-            if (delay === undefined) {
-                logger.warn(
-                    "[content] Playback paused until settings are available",
-                    error,
-                );
-                return;
-            }
-            await new Promise<void>((resolve) =>
-                window.setTimeout(resolve, delay),
-            );
+
+    try {
+        const settings = await browser.runtime.sendMessage({
+            type: "GET_PLAYBACK_SETTINGS",
+        });
+        if (!active()) return;
+        if (
+            !settings ||
+            !Array.isArray(settings.disabled) ||
+            !Number.isFinite(settings.interval)
+        ) {
+            throw new Error("Missing playback settings");
         }
+        currentCheckInterval = Math.max(1, settings.interval);
+        currentDisabledSites = new Set(settings.disabled);
+        startInterval();
+        await scrapeAndSend();
+        return;
+    } catch (error) {
+        if (!active() || isContextInvalidatedError(error)) return;
+        if (attempt === 3)
+            logger.warn(
+                "[content] Playback paused until settings are available",
+                error,
+            );
+        retryTimer = window.setTimeout(() => {
+            if (active()) void refreshPlayback(attempt + 1);
+        }, retryDelays[attempt] ?? 30000);
     }
 }
 
@@ -142,6 +144,7 @@ export default defineContentScript({
         const cleanup = (): void => {
             if (intervalId) clearInterval(intervalId);
             intervalId = null;
+            cancelRetry();
             settingsRevision++;
             scriptCtx = null;
             if (!ctx.isInvalid)

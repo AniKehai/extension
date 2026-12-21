@@ -14,9 +14,6 @@ import type {
 } from "@/shared/types";
 
 const isMatch = (host: string, d: string) => host === d;
-const isSubdomainMatch = (host: string, d: string) =>
-    host === d || host.endsWith(`.${d}`);
-
 let wasTracking = false;
 function resolveSiteKey(host: string): string | null {
     for (const [key, strategy] of Object.entries(strategyByKey)) {
@@ -25,7 +22,7 @@ function resolveSiteKey(host: string): string | null {
         }
     }
     for (const [key, strategy] of Object.entries(strategyByKey)) {
-        if (strategy.iframe_src?.some((src) => isSubdomainMatch(host, src))) {
+        if (strategy.iframe_src?.some((src) => isMatch(host, src))) {
             return key;
         }
     }
@@ -51,22 +48,11 @@ export function pollPage(
     const isIframe = window !== window.top;
     const isMainFrame: boolean = !isIframe;
     const isVideoFrame: boolean = isIframe;
-    const hasPlayerIframe =
+    // An iframe can be hidden or still loading. Let actual player samples
+    // compete in the background instead of suppressing a usable direct clock.
+    const isDirectVideoMainFrame =
         isMainFrame &&
-        strategy.iframe_src.some((source) =>
-            [...document.querySelectorAll("iframe")].some((iframe) => {
-                try {
-                    const host = new URL(iframe.src).hostname;
-                    return host === source || host.endsWith(`.${source}`);
-                } catch {
-                    return false;
-                }
-            }),
-        );
-    const isDirectVideoMainFrame: boolean =
-        isMainFrame &&
-        (strategy.iframe_src.length === 0 ||
-            (strategy.directVideo === true && !hasPlayerIframe));
+        (strategy.iframe_src.length === 0 || strategy.directVideo === true);
 
     // Only enforce disabled sites check for main frames.
     // Video frames (iframes) may share embed hosts (megaplay.buzz, mfw09.org, etc.)

@@ -5,11 +5,6 @@ const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
 const ANILIST_COVER_REGEX =
     /\/anime\/anilist\/cover\/(?:medium|large)\/([^/?#]+)$/;
 const API_BASE_URL = "https://api.lunarx.cz";
-const API_TITLE_CACHE = new Map<string, string | null>();
-const API_TITLE_IN_FLIGHT = new Set<string>();
-const API_SEASON_ID_CACHE = new Map<string, number | null>();
-const API_SEASON_ID_IN_FLIGHT = new Set<string>();
-
 interface LunarxEpisodeInfo {
     number?: number;
     episode?: number;
@@ -30,7 +25,8 @@ interface LunarxAnimeInfo {
 }
 
 const normalizeText = (value: string | null | undefined): string | null => {
-    const text = value?.replace(/\s+/g, " ").trim();
+    if (typeof value !== "string") return null;
+    const text = value.replace(/\s+/g, " ").trim();
     return text || null;
 };
 
@@ -49,106 +45,65 @@ const hasSeasonTitle = (
     );
 };
 
-const fetchLunarxInfo = async (
-    anilistId: number,
-): Promise<LunarxAnimeInfo | null> => {
-    const response = await fetch(
-        `${API_BASE_URL}/api/anidb/info?anilistId=${anilistId}`,
-        { cache: "no-store" },
-    );
-    if (!response.ok) return null;
-    return (await response.json()) as LunarxAnimeInfo;
-};
+// Polls share a pending entry and reuse the same response across episodes.
+const infoCache = new Map<
+    number,
+    { data: LunarxAnimeInfo | null; expires: number }
+>();
 
-const resolveApiEpisodeTitle = async (
-    anilistId: number,
-    seasonNumber: number,
-    episodeNumber: number,
-): Promise<string | null> => {
-    const info = await fetchLunarxInfo(anilistId);
-    if (!info) return null;
-
-    let target = info;
-    if (seasonNumber > 1) {
-        const season = info.seasons?.find(
-            (entry) => entry.anilistId && hasSeasonTitle(entry, seasonNumber),
-        );
-        if (!season?.anilistId) return null;
-        if (season.anilistId !== anilistId) {
-            const seasonInfo = await fetchLunarxInfo(season.anilistId);
-            if (!seasonInfo) return null;
-            target = seasonInfo;
-        }
+function requestInfo(id: number): LunarxAnimeInfo | null {
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    const cached = infoCache.get(id);
+    if (cached && cached.expires > Date.now()) return cached.data;
+    infoCache.delete(id);
+    if (infoCache.size >= 24) {
+        const oldest = infoCache.keys().next().value;
+        if (oldest !== undefined) infoCache.delete(oldest);
     }
+    const entry: { data: LunarxAnimeInfo | null; expires: number } = {
+        data: null,
+        expires: Infinity,
+    };
+    infoCache.set(id, entry);
+    void fetch(`${API_BASE_URL}/api/anidb/info?anilistId=${id}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+    })
+        .then(async (response) => {
+            if (!response.ok) return;
+            const data: LunarxAnimeInfo = await response.json();
+            if (
+                (!data.episodes && !data.seasons) ||
+                (data.episodes != null && !Array.isArray(data.episodes)) ||
+                (data.seasons != null && !Array.isArray(data.seasons))
+            )
+                return;
+            entry.data = data;
+        })
+        .catch(() => {
+            // Network errors and timeouts retry on a later poll.
+        })
+        .finally(() => {
+            entry.expires = Date.now() + (entry.data ? 600000 : 30000);
+        });
+    return null;
+}
 
+function requestApiEpisodeTitle(
+    anilistId: number,
+    episodeNumber: number,
+): string | null {
+    const target = requestInfo(anilistId);
+    if (!target) return null;
     const episode = target.episodes?.find(
-        (entry) => Number(entry.number ?? entry.episode) === episodeNumber,
+        (entry) => Number(entry?.number ?? entry?.episode) === episodeNumber,
     );
     const title =
         normalizeText(episode?.titles?.en) ??
         normalizeText(episode?.title) ??
         normalizeText(episode?.episode_title);
     return title && !isGenericEpisodeTitle(title) ? title : null;
-};
-
-const requestApiEpisodeTitle = (
-    anilistId: number,
-    seasonNumber: number,
-    episodeNumber: number,
-): string | null => {
-    const key = `${anilistId}:${seasonNumber}:${episodeNumber}`;
-    if (API_TITLE_CACHE.has(key)) return API_TITLE_CACHE.get(key) ?? null;
-
-    if (!API_TITLE_IN_FLIGHT.has(key)) {
-        API_TITLE_IN_FLIGHT.add(key);
-        void resolveApiEpisodeTitle(anilistId, seasonNumber, episodeNumber)
-            .then((title) => API_TITLE_CACHE.set(key, title))
-            .catch(() => API_TITLE_CACHE.set(key, null))
-            .finally(() => API_TITLE_IN_FLIGHT.delete(key));
-    }
-    return null;
-};
-
-const resolveApiSeasonAnilistId = async (
-    anilistId: number,
-    seasonNumber: number,
-): Promise<number | null> => {
-    const info = await fetchLunarxInfo(anilistId);
-    if (!info) return null;
-    const season = info.seasons?.find(
-        (entry) => entry.anilistId && hasSeasonTitle(entry, seasonNumber),
-    );
-    return season?.anilistId ?? null;
-};
-
-const requestApiSeasonAnilistId = (
-    anilistId: number,
-    seasonNumber: number,
-): number | null => {
-    if (
-        !Number.isSafeInteger(anilistId) ||
-        anilistId <= 0 ||
-        !Number.isSafeInteger(seasonNumber) ||
-        seasonNumber <= 0
-    )
-        return null;
-    if (seasonNumber === 1) return anilistId;
-
-    const key = `${anilistId}:${seasonNumber}`;
-    if (API_SEASON_ID_CACHE.has(key))
-        return API_SEASON_ID_CACHE.get(key) ?? null;
-
-    if (!API_SEASON_ID_IN_FLIGHT.has(key)) {
-        API_SEASON_ID_IN_FLIGHT.add(key);
-        void resolveApiSeasonAnilistId(anilistId, seasonNumber)
-            .then((seasonAnilistId) =>
-                API_SEASON_ID_CACHE.set(key, seasonAnilistId),
-            )
-            .catch(() => API_SEASON_ID_CACHE.set(key, null))
-            .finally(() => API_SEASON_ID_IN_FLIGHT.delete(key));
-    }
-    return null;
-};
+}
 
 const getSiteCoverUrl = (anilistId: number): string | null => {
     // Next.js can keep the previous page's cover <link rel="preload"> tags
@@ -201,8 +156,7 @@ const getTitle = (): string | null => {
 };
 
 const getEpisodeTitle = (
-    anilistId: number,
-    seasonNumber: number,
+    anilistId: number | undefined,
     episodeNumber: number,
 ): string | null => {
     const labels = [
@@ -210,24 +164,16 @@ const getEpisodeTitle = (
             "header span.min-w-0.truncate.italic, span.min-w-0.truncate.italic",
         ),
     ];
-    const domTitle =
-        labels
-            .map((label) => normalizeText(label.textContent))
-            .find((title): title is string => Boolean(title)) ??
+    const domTitle = [
+        ...labels.map((label) => normalizeText(label.textContent)),
         normalizeText(
-            document.querySelector<HTMLHeadingElement>("h2.mt-3.line-clamp-2")
-                ?.textContent,
-        );
-
-    if (Number.isSafeInteger(anilistId) && anilistId > 0) {
-        const apiTitle = requestApiEpisodeTitle(
-            anilistId,
-            seasonNumber,
-            episodeNumber,
-        );
-        if (apiTitle) return apiTitle;
-    }
-    return domTitle;
+            document.querySelector("h2.mt-3.line-clamp-2")?.textContent,
+        ),
+    ].find((title) => title && !isGenericEpisodeTitle(title));
+    return (
+        domTitle ??
+        (anilistId ? requestApiEpisodeTitle(anilistId, episodeNumber) : null)
+    );
 };
 
 const lunarxStrategy: AnimeSite = {
@@ -247,11 +193,19 @@ const lunarxStrategy: AnimeSite = {
         // The route may keep the parent series' AniList ID while selecting a
         // later season whose cover has its own AniList ID. Resolve that ID so
         // the cover cannot fall back to the parent/previous season's artwork.
-        const coverAnilistId =
-            requestApiSeasonAnilistId(anilistId, seasonNumber) ?? anilistId;
+        const seasonId =
+            seasonNumber === 1
+                ? anilistId
+                : requestInfo(anilistId)?.seasons?.find(
+                      (entry) =>
+                          entry?.anilistId &&
+                          Number.isSafeInteger(entry.anilistId) &&
+                          entry.anilistId > 0 &&
+                          hasSeasonTitle(entry, seasonNumber),
+                  )?.anilistId;
+        const coverAnilistId = seasonId ?? anilistId;
         const episodeName = getEpisodeTitle(
-            anilistId,
-            seasonNumber,
+            seasonId ?? undefined,
             episodeNumber,
         );
         return {
