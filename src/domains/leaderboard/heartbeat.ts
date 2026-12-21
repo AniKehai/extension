@@ -13,6 +13,7 @@ import {
     watchTimeAccumulator,
 } from "@/shared/storage";
 import { isSavingParticipation } from "./client";
+import { enqueue, getOwner, resetBaseline } from "./watchTimeQueue";
 import { acknowledgeTime } from "./watchTotals";
 
 const ALARM_NAME = "leaderboard_heartbeat";
@@ -29,43 +30,6 @@ type Tick = {
     isActiveTab: boolean;
     siteKey: string;
 };
-
-let queue = Promise.resolve();
-
-function enqueue(operation: () => Promise<void>): Promise<void> {
-    queue = queue.then(operation).catch((error: unknown) => {
-        logger.error("[watch-time]", error);
-    });
-    return queue;
-}
-
-async function getOwner(): Promise<string | undefined> {
-    const { watch_owner, discord_user_data } = await browser.storage.local.get([
-        "watch_owner",
-        "discord_user_data",
-    ]);
-    if (typeof watch_owner === "string") return watch_owner;
-    if (
-        discord_user_data &&
-        typeof discord_user_data === "object" &&
-        "id" in discord_user_data &&
-        typeof discord_user_data.id === "string"
-    )
-        return discord_user_data.id;
-    return (await userStats.getValue())?.user.discordId;
-}
-
-function resetBaseline(
-    acc: WatchTimeAccumulatorData,
-): WatchTimeAccumulatorData {
-    return {
-        ...acc,
-        siteKey: null,
-        lastTickAt: null,
-        lastVideoMs: null,
-        wasPaused: true,
-    };
-}
 
 function batchSize(acc: WatchTimeAccumulatorData): number {
     return (
@@ -96,7 +60,7 @@ function deadline(acc: WatchTimeAccumulatorData, now: number): number {
 async function updateFlushAlarm(): Promise<void> {
     let acc = await watchTimeAccumulator.getValue();
     const existing = await browser.alarms.get(ALARM_NAME);
-    if (acc.pendingMs < 1000) {
+    if (acc.optOutPending || acc.pendingMs < 1000) {
         if (existing) await browser.alarms.clear(ALARM_NAME);
         return;
     }
@@ -112,7 +76,7 @@ async function updateFlushAlarm(): Promise<void> {
         await browser.alarms.create(ALARM_NAME, { when: now + SYNC_MS });
         await flushPending("deadline");
         acc = await watchTimeAccumulator.getValue();
-        if (acc.pendingMs < 1000) {
+        if (acc.optOutPending || acc.pendingMs < 1000) {
             await browser.alarms.clear(ALARM_NAME);
             return;
         }
@@ -147,6 +111,14 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
                 backendJwt.getValue(),
                 disabledSites.getValue(),
             ]);
+        if (acc.optOutPending) {
+            const owner = await getOwner();
+            if (owner && acc.owner && acc.owner !== owner) {
+                await watchTimeAccumulator.removeValue();
+                await updateFlushAlarm();
+            }
+            return;
+        }
         const eligible =
             activeSession &&
             activity &&
@@ -209,6 +181,7 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
 async function flushPending(reason: string): Promise<void> {
     const acc = await watchTimeAccumulator.getValue();
     if (
+        acc.optOutPending ||
         isSavingParticipation() ||
         acc.pendingMs < 1000 ||
         Date.now() < earliestUpload(acc) ||
@@ -361,6 +334,7 @@ export function recoverWatchTime() {
     return enqueue(async () => {
         const acc = await watchTimeAccumulator.getValue();
         if (
+            acc.optOutPending ||
             !acc.offlinePending ||
             Date.now() < (acc.serverRetryAt ?? 0) ||
             Date.now() - lastRecovery < 60000
@@ -386,6 +360,14 @@ export function initHeartbeat(): Promise<void> {
         if (!enabled) void clearPendingWatchTime();
     });
     return enqueue(async () => {
+        // A worker can stop after persisting confirmed consent but before
+        // its storage watcher has finished clearing the old balance.
+        if (
+            (await watchTimeAccumulator.getValue()).optOutPending &&
+            !(await leaderboardOptIn.getValue())
+        ) {
+            await watchTimeAccumulator.removeValue();
+        }
         // Import the previous session-only balance once on upgrade.
         const old = await browser.storage.session?.get("watchtime_accumulator");
         const legacy = old?.watchtime_accumulator as

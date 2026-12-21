@@ -296,6 +296,7 @@ export function useExtensionStatus() {
     return {
         ...preferences,
         ...membership,
+        optOutPending: !!accumulator?.optOutPending,
         online,
         sync: syncStatus(accumulator, membership.leaderboardOptIn, online),
         isAuthenticated,

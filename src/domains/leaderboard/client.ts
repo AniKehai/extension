@@ -16,6 +16,7 @@ import {
     leaderboard as leaderboardStorage,
     userStats as userStatsStorage,
 } from "@/shared/storage";
+import { setOptOutPending } from "./watchTimeQueue";
 
 /**
  * Fetch public leaderboard for a given period
@@ -183,6 +184,10 @@ export function updateLeaderboardOptIn(optIn: boolean): Promise<void> {
             throw new Error("Sign in to Discord first.");
         const prior =
             acknowledged?.owner === token ? acknowledged.enabled : undefined;
+        if (!optIn) {
+            await setOptOutPending(true, token);
+            if (revision !== preferenceRevision) return;
+        }
         if (prior !== optIn) {
             try {
                 const data = await authenticated(
@@ -192,7 +197,8 @@ export function updateLeaderboardOptIn(optIn: boolean): Promise<void> {
                         }),
                     token,
                 );
-                if (!data) throw new Error("Discord session changed.");
+                if (!data || data.leaderboardOptIn !== optIn)
+                    throw new Error("Leaderboard change was not confirmed.");
                 acknowledged = { owner: token, enabled: data.leaderboardOptIn };
             } catch (error) {
                 if (revision === preferenceRevision && prior !== undefined)
@@ -200,12 +206,10 @@ export function updateLeaderboardOptIn(optIn: boolean): Promise<void> {
                 throw error;
             }
         }
-        if (revision === preferenceRevision)
-            await commitParticipation(
-                token,
-                revision,
-                acknowledged?.enabled ?? optIn,
-            );
+        if (revision !== preferenceRevision) return;
+        await commitParticipation(token, revision, optIn);
+        if (optIn && revision === preferenceRevision)
+            await setOptOutPending(false, token);
     })().finally(() => {
         if (preferenceQueue === request) {
             preferenceQueue = undefined;
