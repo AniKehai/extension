@@ -1,6 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { getContentScriptMatches } from "./src/domains/scraper/config";
+import { browserVersion } from "./src/shared/browserVersion";
+import { getExtensionVersion } from "./src/shared/version";
 
 export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
     const matches = await getContentScriptMatches();
@@ -49,6 +51,10 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
         }),
         hooks: {
             "build:manifestGenerated": (wxt, manifest) => {
+                const version = getExtensionVersion();
+                manifest.version = browserVersion(version);
+                if (wxt.config.browser !== "firefox")
+                    manifest.version_name = version;
                 if (wxt.config.command !== "build") return;
                 const playback = manifest.content_scripts?.find((script) =>
                     script.js?.includes("content-scripts/content.js"),
