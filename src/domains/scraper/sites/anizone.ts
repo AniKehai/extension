@@ -5,9 +5,8 @@ const EPISODE_PATH_REGEX = /^\/anime\/[^/]+\/([^/]+)\/?$/;
 
 const anizoneStrategy: AnimeSite = {
     displayName: "AniZone",
-    domains: ["anizone.to", "www.anizone.to"],
+    domains: ["anizone.to"],
     iframe_src: [],
-    coverDomains: ["anizone.to", "www.anizone.to"],
 
     getAnimeMetadata: () => {
         const match = window.location.pathname.match(EPISODE_PATH_REGEX);
@@ -34,23 +33,14 @@ const anizoneStrategy: AnimeSite = {
                     candidate !== episodeNumber,
             ) ?? null;
 
-        const images = [
-            ...document.querySelectorAll<HTMLImageElement>(
-                'img[src*="/images/anime/"]',
-            ),
-        ];
-        const cover =
-            images.find(
-                (image) => image.alt.trim() && !image.src.includes("/snapshot"),
-            )?.src ??
-            images.find((image) => !image.src.includes("/snapshot"))?.src ??
-            null;
-
         return {
             title,
             episode,
             episodeName,
-            coverUrl: cover,
+            // The page's /images/anime/ images include snapshot/preview art
+            // and are not a reliable series poster. Leave the cover empty so
+            // the background resolves the official AniList cover by title.
+            coverUrl: null,
         };
     },
 
