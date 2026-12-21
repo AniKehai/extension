@@ -12,6 +12,7 @@ const periods = [
 
 export function AccountLeaderboard({ status }: SectionProps) {
     const stats = status.userStats?.stats;
+    const paused = status.optOutPending && !status.savingParticipation;
     return (
         <section
             aria-label="Leaderboard"
@@ -81,12 +82,22 @@ export function AccountLeaderboard({ status }: SectionProps) {
                         Weekly leaderboard
                     </p>
                     <p className="text-xs leading-4 text-on-surface-variant">
-                        Share anonymized watch time. Requires Discord server
-                        membership.
+                        {paused
+                            ? "Sharing is paused. Retry to discard unsynced time, or switch on to resume sharing."
+                            : "Share anonymized watch time as a Discord server member. Opting out discards unsynced time."}
                     </p>
+                    {paused && (
+                        <button
+                            type="button"
+                            className="mt-1 text-xs font-semibold text-primary hover:underline"
+                            onClick={() => status.toggleLeaderboardOptIn(false)}
+                        >
+                            Retry opt-out
+                        </button>
+                    )}
                 </div>
                 <Switch
-                    checked={status.leaderboardOptIn}
+                    checked={!paused && status.leaderboardOptIn}
                     onChange={status.toggleLeaderboardOptIn}
                     label="Weekly leaderboard participation"
                 />

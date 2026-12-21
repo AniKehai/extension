@@ -162,13 +162,15 @@ function DiagnosticDetails({ status }: SectionProps) {
                 ))}
             </dl>
             <p className="my-3 text-on-surface-variant">
-                {!status.leaderboardOptIn
-                    ? "Enable leaderboard participation to sync watch time."
-                    : !online
-                      ? "Pending time stays on this device until you reconnect."
-                      : sync.warning
-                        ? "Upload failed. Pending time is saved for automatic retry."
-                        : "Watch time uploads about every 15 minutes."}
+                {status.optOutPending
+                    ? "Watch time is saved locally. Resolve your leaderboard choice to continue."
+                    : !status.leaderboardOptIn
+                      ? "Enable leaderboard participation to sync watch time."
+                      : !online
+                        ? "Pending time stays on this device until you reconnect."
+                        : sync.warning
+                          ? "Upload failed. Pending time is saved for automatic retry."
+                          : "Watch time uploads about every 15 minutes."}
             </p>
             <div className="flex flex-wrap gap-2">
                 <button

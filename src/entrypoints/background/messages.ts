@@ -7,6 +7,7 @@ import {
     clearPendingWatchTime,
     fetchUserStats,
     flushBeforeLogout,
+    onHeartbeatAlarm,
     recoverWatchTime,
     updateLeaderboardOptIn,
 } from "@/domains/leaderboard";
@@ -208,6 +209,9 @@ export function setupMessageListener(): void {
                         return;
                     }
                     await updateLeaderboardOptIn(message.enabled);
+                    // A paused balance may have reached its deadline while
+                    // awaiting a decision. Restore the alarm after resuming.
+                    if (message.enabled) void onHeartbeatAlarm();
                     sendResponse({ success: true });
                     return;
                 }

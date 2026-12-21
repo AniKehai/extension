@@ -3,6 +3,8 @@ import type { ConfirmedWatchTime } from "@/domains/leaderboard/watchTotals";
 
 export interface WatchTimeAccumulatorData {
     owner?: string;
+    /** Keep the balance frozen across worker restarts until consent is resolved. */
+    optOutPending?: boolean;
     streamId?: string;
     sequence?: number;
     sendingSeconds?: number;

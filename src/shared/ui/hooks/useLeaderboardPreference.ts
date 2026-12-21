@@ -38,5 +38,9 @@ export function useLeaderboardPreference(
         [isAuthenticated, setError],
     );
 
-    return { leaderboardOptIn: pending ?? saved, toggleLeaderboardOptIn };
+    return {
+        leaderboardOptIn: pending ?? saved,
+        savingParticipation: pending !== null,
+        toggleLeaderboardOptIn,
+    };
 }
