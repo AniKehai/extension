@@ -1,5 +1,6 @@
 import { storage } from "wxt/utils/storage";
 import type { ConfirmedWatchTime } from "@/domains/leaderboard/watchTotals";
+import type { TierProgress } from "@/shared/api/types";
 
 export interface WatchTimeAccumulatorData {
     owner?: string;
@@ -13,6 +14,7 @@ export interface WatchTimeAccumulatorData {
     offlinePending?: boolean;
     serverRetryAt?: number;
     confirmed?: ConfirmedWatchTime;
+    tierProgress?: TierProgress;
     retryAfter?: number;
     nextSyncAt?: number;
     pendingMs: number;
