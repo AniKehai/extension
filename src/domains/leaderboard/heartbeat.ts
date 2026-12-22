@@ -31,6 +31,21 @@ type Tick = {
     siteKey: string;
 };
 
+// At accelerated playback the full balance may exceed the server allowance.
+// Schedule against the exact threshold so the deadline stops moving.
+function tierBatch(acc: WatchTimeAccumulatorData): number | undefined {
+    const tier = acc.tierProgress;
+    if (!tier?.nextTierSeconds || acc.sendingSeconds !== undefined) return;
+    const remaining = tier.nextTierSeconds - tier.totalSeconds;
+    if (
+        Number.isSafeInteger(remaining) &&
+        remaining > 0 &&
+        remaining <= MAX_DELTA_SECONDS &&
+        acc.pendingMs >= remaining * 1000
+    )
+        return remaining;
+}
+
 function batchSize(acc: WatchTimeAccumulatorData): number {
     return (
         acc.sendingSeconds ??
@@ -43,14 +58,15 @@ function earliestUpload(acc: WatchTimeAccumulatorData): number {
         acc.lastSyncAt === undefined
             ? 0
             : acc.lastSyncAt +
-              (batchSize(acc) - SERVER_SYNC_GRACE_SECONDS) * 1000;
+              ((tierBatch(acc) ?? batchSize(acc)) - SERVER_SYNC_GRACE_SECONDS) *
+                  1000;
     return Math.max(allowedAt, acc.retryAfter ?? 0, acc.serverRetryAt ?? 0);
 }
 
 // Elapsed wall time and accumulated playback are two ways to reach the
 // same deadline. Never restart the countdown after a pause or worker restart.
 function deadline(acc: WatchTimeAccumulatorData, now: number): number {
-    const remaining = Math.max(0, SYNC_MS - acc.pendingMs);
+    const remaining = tierBatch(acc) ? 0 : Math.max(0, SYNC_MS - acc.pendingMs);
     return Math.max(
         earliestUpload(acc),
         Math.min(acc.nextSyncAt ?? Infinity, now + remaining),
@@ -63,6 +79,20 @@ async function updateFlushAlarm(): Promise<void> {
     if (acc.optOutPending || acc.pendingMs < 1000) {
         if (existing) await browser.alarms.clear(ALARM_NAME);
         return;
+    }
+    // Seed the first batch from the existing account cache. Ignore older
+    // snapshots and never mix accounts or change a frozen request.
+    const cached = await userStats.getValue();
+    const tier = cached?.tierProgress;
+    if (
+        tier &&
+        cached.user.discordId === acc.owner &&
+        acc.sendingSeconds === undefined &&
+        tier.totalSeconds >= (acc.confirmed?.seconds.allTime ?? 0) &&
+        tier.totalSeconds > (acc.tierProgress?.totalSeconds ?? -1)
+    ) {
+        acc = { ...acc, tierProgress: tier };
+        await watchTimeAccumulator.setValue(acc);
     }
     const now = Date.now();
     // Preserve an earlier scheduled alarm when upgrading from periodic sync.
@@ -194,7 +224,15 @@ async function flushPending(reason: string): Promise<void> {
     }
     const token = await backendJwt.getValue();
     if (!token || !acc.owner || acc.owner !== (await getOwner())) return;
-    const batchSeconds = batchSize(acc);
+    // Include any overshoot when allowed, including on logout.
+    const fullBatch = batchSize(acc);
+    const allowed =
+        acc.lastSyncAt === undefined
+            ? Infinity
+            : Math.floor((Date.now() - acc.lastSyncAt) / 1000) +
+              SERVER_SYNC_GRACE_SECONDS;
+    const batchSeconds =
+        fullBatch > allowed ? (tierBatch(acc) ?? fullBatch) : fullBatch;
 
     // Freeze the amount before sending. A lost response must retry the same
     // sequence and amount even if more playback arrives before the next alarm.
@@ -296,6 +334,7 @@ async function flushPending(reason: string): Promise<void> {
         await watchTimeAccumulator.setValue({
             ...frozen,
             sequence: sequence + 1,
+            tierProgress: result.tierProgress,
             nextSyncAt: undefined,
             sendingSeconds: undefined,
             sendingBase: undefined,
@@ -348,6 +387,15 @@ export function recoverWatchTime() {
 }
 
 export function initHeartbeat(): Promise<void> {
+    userStats.watch((stats, previous) => {
+        if (
+            stats?.tierProgress &&
+            (stats.user.discordId !== previous?.user.discordId ||
+                stats.tierProgress.totalSeconds !==
+                    previous?.tierProgress?.totalSeconds)
+        )
+            void enqueue(updateFlushAlarm);
+    });
     // A brief privacy toggle may happen entirely between two player polls.
     privacyEnabled.watch((enabled) => {
         if (enabled)

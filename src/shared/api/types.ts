@@ -28,7 +28,13 @@ export interface WatchTimeSyncRequest {
     site: string;
 }
 
+export interface TierProgress {
+    totalSeconds: number;
+    nextTierSeconds: number | null;
+}
+
 export interface WatchTimeSyncResponse {
+    tierProgress?: TierProgress;
     accepted: boolean;
     addedSeconds: number;
     reason?: "opted_out" | "wait";
@@ -77,6 +83,7 @@ export interface UserPeriodStat {
 }
 
 export interface UserStatsResponse {
+    tierProgress?: TierProgress;
     isGuildMember: boolean;
     leaderboardOptIn: boolean;
     inviteUrl: string | null;
