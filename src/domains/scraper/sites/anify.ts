@@ -62,7 +62,7 @@ const getEpisodeNameFromVisibleText = (
 ): string | null => {
     const header = document.querySelector<HTMLElement>(".episode-header");
     const container = header ?? document.body;
-    const lines = (container.innerText ?? "")
+    const lines = (container.textContent ?? "")
         .split(/\n+/)
         .map((line) => normalizeText(line))
         .filter((line): line is string => Boolean(line));
