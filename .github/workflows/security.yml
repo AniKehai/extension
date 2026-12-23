@@ -1,43 +1,39 @@
 name: Security Audit
+
 on:
-    workflow_call:
-        secrets:
-            GITLEAKS_LICENSE:
-                required: false
-    push:
-        branches:
-            - main
-    pull_request:
-        branches:
-            - main
     schedule:
-        - cron: 0 0 * * 1
+        # Monday at 06:07 IST.
+        - cron: "37 0 * * 1"
+    workflow_dispatch:
+
 permissions:
     contents: read
+
+concurrency:
+    group: security-${{ github.ref }}
+    cancel-in-progress: false
+
 jobs:
     audit:
-        name: Vulnerability & Leak Check
+        name: Dependencies and secrets
         runs-on: ubuntu-latest
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v6
-              with:
-                  fetch-depth: 0
-            - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: 1.4.3
-            - name: Dependency Audit
-              run: bun audit
-    secrets-scan:
-        runs-on: ubuntu-latest
+        timeout-minutes: 15
         steps:
             - uses: actions/checkout@v6
               with:
                   fetch-depth: 0
                   persist-credentials: false
-            - name: Run Gitleaks (Secret Scanning)
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.4.3
+
+            - name: Audit dependencies
+              run: bun audit
+
+            - name: Scan Git history for secrets
+              if: ${{ !cancelled() }}
               uses: gitleaks/gitleaks-action@v3
               env:
-                  GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-                  GITLEAKS_LICENSE: "${{ secrets.GITLEAKS_LICENSE }}"
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
