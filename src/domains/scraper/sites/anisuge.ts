@@ -34,7 +34,7 @@ const anisugeStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default anisugeStrategy;

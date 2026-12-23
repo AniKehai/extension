@@ -59,10 +59,6 @@ export function isTrackedTab(tabId: number): boolean {
     return getRawState().tabId === tabId || timedOutSession?.tabId === tabId;
 }
 
-/**
- * Initializes the Discord gateway with the ready state callback.
- * Resets isGatewayReady to false and wires up the onReadyChange callback.
- */
 export async function initGateway(): Promise<void> {
     await isGatewayReady.setValue(false);
     gateway.setReadyChangeCallback((ready) => {
@@ -92,38 +88,34 @@ export const settingsReady = browser.storage.local
     });
 
 export function setupCustomizationWatchers(): void {
-    const _watchers = [
-        activityEnabled.watch((enabled) =>
-            enabled
-                ? publishPresence("customization/activityEnabled")
-                : clearPresence("activity_disabled"),
-        ),
-        showEpisodeTitle.watch(() =>
-            publishPresence("customization/showEpisodeTitle"),
-        ),
-        showProgressBar.watch(() =>
-            publishPresence("customization/showProgressBar"),
-        ),
-        titleAsActivityName.watch(() =>
-            publishPresence("customization/titleAsActivityName"),
-        ),
-        privacyEnabled.watch(() =>
-            publishPresence("customization/privacyEnabled"),
-        ),
-        disabledSites.watch(async (newDisabled) => {
-            const disabledSet = new Set(newDisabled ?? []);
-            if (hasActiveSession()) {
-                const rawState = getRawState();
-                if (rawState.siteKey && disabledSet.has(rawState.siteKey)) {
-                    clearActivityTimeout();
-                    await clearPresence("site_disabled");
-                }
+    activityEnabled.watch((enabled) =>
+        enabled
+            ? publishPresence("customization/activityEnabled")
+            : clearPresence("activity_disabled"),
+    );
+    showEpisodeTitle.watch(() =>
+        publishPresence("customization/showEpisodeTitle"),
+    );
+    showProgressBar.watch(() =>
+        publishPresence("customization/showProgressBar"),
+    );
+    titleAsActivityName.watch(() =>
+        publishPresence("customization/titleAsActivityName"),
+    );
+    privacyEnabled.watch(() => publishPresence("customization/privacyEnabled"));
+    disabledSites.watch(async (newDisabled) => {
+        const disabledSet = new Set(newDisabled ?? []);
+        if (hasActiveSession()) {
+            const rawState = getRawState();
+            if (rawState.siteKey && disabledSet.has(rawState.siteKey)) {
+                clearActivityTimeout();
+                await clearPresence("site_disabled");
             }
-        }),
-    ];
+        }
+    });
 }
 
-export function clearPlaybackSession(): Promise<void> {
+function clearPlaybackSession(): Promise<void> {
     presenceRevision++;
     clearActivityTimeout();
     timedOutSession = null;
@@ -170,9 +162,7 @@ export async function publishPresence(context: string): Promise<void> {
     if (revision !== presenceRevision || authState.isLoggingOut) return;
     if (!resolvedPayload) return clearPresence("no_resolved_payload");
 
-    // The popup reads the resolved Now Playing state from session storage.
-    // Publish it before waiting on the Discord gateway so slow or throttled
-    // presence updates cannot freeze the card's time and play/pause state.
+    // Publish the popup snapshot before waiting on Discord.
     await saveSnapshot(revision, resolvedPayload);
     if (
         revision !== presenceRevision ||

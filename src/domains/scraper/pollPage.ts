@@ -1,5 +1,5 @@
-import { strategyByKey } from "@/domains/scraper";
-import { logger } from "@/shared/logger";
+import { strategies } from "@/domains/scraper";
+
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,
@@ -13,20 +13,16 @@ import type {
     RuntimeMessage,
 } from "@/shared/types";
 
-const isMatch = (host: string, d: string) => host === d;
-let wasTracking = false;
-function resolveSiteKey(host: string): string | null {
-    for (const [key, strategy] of Object.entries(strategyByKey)) {
-        if (strategy.domains.some((domain) => isMatch(host, domain))) {
-            return key;
-        }
-    }
-    for (const [key, strategy] of Object.entries(strategyByKey)) {
-        if (strategy.iframe_src?.some((src) => isMatch(host, src))) {
-            return key;
-        }
-    }
-    return null;
+let stoppedUrl: string | undefined;
+
+export function resetIdleState() {
+    stoppedUrl = undefined;
+}
+
+function resolveSite(host: string, main: boolean) {
+    const site = strategies.find((site) => site.domains.includes(host));
+    if (site || main) return site;
+    return strategies.find((site) => site.iframe_src.includes(host));
 }
 
 export type PlaybackMessage = Extract<
@@ -37,41 +33,27 @@ export function pollPage(
     currentDisabledSites: ReadonlySet<string>,
     sendPlaybackMessage: (message: PlaybackMessage) => void,
 ): void {
-    const host = window.location.hostname;
-
-    const siteKey = resolveSiteKey(host);
-    if (!siteKey) return;
-
-    const strategy = strategyByKey[siteKey];
+    const isMainFrame = window === window.top;
+    const strategy = resolveSite(window.location.hostname, isMainFrame);
     if (!strategy) return;
+    const siteKey = strategy.key;
 
-    const isIframe = window !== window.top;
-    const isMainFrame: boolean = !isIframe;
-    const isVideoFrame: boolean = isIframe;
-    // An iframe can be hidden or still loading. Let actual player samples
-    // compete in the background instead of suppressing a usable direct clock.
-    const isDirectVideoMainFrame =
-        isMainFrame &&
-        (strategy.iframe_src.length === 0 || strategy.directVideo === true);
+    function stopOnce() {
+        if (stoppedUrl === window.location.href) return;
+        stoppedUrl = window.location.href;
+        sendPlaybackMessage({ type: "STOPPED", siteKey });
+    }
 
-    // Only enforce disabled sites check for main frames.
-    // Video frames (iframes) may share embed hosts (megaplay.buzz, mfw09.org, etc.)
-    // across multiple sites, so disabling one site should not stop TIME_UPDATE
-    // scraping on other enabled sites using the same embed host.
-    const siteDisabled = isMainFrame && currentDisabledSites.has(siteKey);
-
-    if (siteDisabled) {
-        if (isMainFrame && wasTracking) {
-            logger.log(`[content] Site disabled, sending STOPPED: ${siteKey}`);
-            sendPlaybackMessage({ type: "STOPPED", siteKey });
-            wasTracking = false;
-        }
+    // Shared embed hosts report progress for whichever main site owns the tab.
+    if (isMainFrame && currentDisabledSites.has(siteKey)) {
+        stopOnce();
         return;
     }
 
     if (isMainFrame) {
         const meta = strategy.getAnimeMetadata();
         const metadata: AnimeMetadata = {
+            episodeKey: meta.episodeKey,
             anilistId: meta.anilistId,
             title: sanitizeString(meta.title, MAX_TITLE_LENGTH),
             episode: sanitizeString(meta.episode, MAX_EPISODE_LENGTH),
@@ -82,15 +64,11 @@ export function pollPage(
             coverUrl: sanitizeCoverUrl(meta.coverUrl),
         };
 
-        const hasValidMetadata = metadata.title && metadata.episode;
-
-        if (!hasValidMetadata) {
-            sendPlaybackMessage({ type: "STOPPED", siteKey });
-            wasTracking = false;
+        if (!metadata.title || !metadata.episode) {
+            stopOnce();
             return;
         }
-
-        // Capture isPaused from video player for main frame
+        resetIdleState();
         const isPaused = document.querySelector("video")?.paused ?? true;
         sendPlaybackMessage({
             type: "INFO_UPDATE",
@@ -99,10 +77,9 @@ export function pollPage(
             pageUrl: window.location.href,
             isPaused,
         });
-        wasTracking = true;
     }
 
-    if (isVideoFrame || isDirectVideoMainFrame) {
+    if (!isMainFrame || !strategy.iframe_src.length || strategy.directVideo) {
         const stats = strategy.getProgressStats();
         const progress: ProgressStats = {
             currentMs: stats.currentMs ?? 0,

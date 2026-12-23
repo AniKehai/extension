@@ -4,7 +4,6 @@ import type { TierProgress } from "@/shared/api/types";
 
 export interface WatchTimeAccumulatorData {
     owner?: string;
-    /** Keep the balance frozen across worker restarts until consent is resolved. */
     optOutPending?: boolean;
     streamId?: string;
     sequence?: number;

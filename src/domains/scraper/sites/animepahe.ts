@@ -23,7 +23,7 @@ const animepaheStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default animepaheStrategy;

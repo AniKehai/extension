@@ -12,7 +12,6 @@ if (!rootElement) {
     throw new Error("Failed to mount welcome root element.");
 }
 
-// Set logger entrypoint
 logger.setEntrypoint("welcome");
 
 ReactDOM.createRoot(rootElement).render(

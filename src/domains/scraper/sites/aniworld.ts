@@ -48,6 +48,7 @@ const aniworldStrategy: AnimeSite = {
 
         return {
             title,
+            episodeKey: match[0].replace(/\/$/, ""),
             episode,
             episodeName:
                 episodeName && episodeName !== episode ? episodeName : null,
@@ -55,7 +56,7 @@ const aniworldStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default aniworldStrategy;

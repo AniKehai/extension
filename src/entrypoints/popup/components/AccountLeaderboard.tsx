@@ -47,7 +47,7 @@ export function AccountLeaderboard({ status }: SectionProps) {
                     </thead>
                     <tbody className="divide-y divide-outline-variant/50">
                         {periods.map(([period, label]) => {
-                            const rank = stats[period].rank;
+                            const rank = status.watchRank(period);
                             return (
                                 <tr key={period}>
                                     <th
@@ -57,7 +57,9 @@ export function AccountLeaderboard({ status }: SectionProps) {
                                         {label}
                                     </th>
                                     <td className="font-semibold text-primary">
-                                        {rank ? (
+                                        {rank === undefined ? (
+                                            "—"
+                                        ) : rank ? (
                                             `#${rank}`
                                         ) : (
                                             <span className="text-on-surface-variant">
@@ -65,7 +67,15 @@ export function AccountLeaderboard({ status }: SectionProps) {
                                             </span>
                                         )}
                                     </td>
-                                    <td className="pr-3.5 font-semibold">
+                                    <td
+                                        className="pr-3.5 font-semibold"
+                                        title={
+                                            status.hasEstimates
+                                                ? "Estimated until upload. Time counts toward the UTC period when uploaded."
+                                                : undefined
+                                        }
+                                    >
+                                        {status.hasEstimates && "≈ "}
                                         {formatWatchTime(
                                             status.watchSeconds(period),
                                         )}

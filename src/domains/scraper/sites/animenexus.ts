@@ -81,7 +81,7 @@ const animeNexusStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default animeNexusStrategy;

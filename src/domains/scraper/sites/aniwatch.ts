@@ -41,7 +41,7 @@ const aniwatchStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default aniwatchStrategy;

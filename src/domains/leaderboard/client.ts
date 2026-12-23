@@ -1,52 +1,12 @@
-/**
- * Leaderboard API Client
- * Handles leaderboard data fetching and user preferences
- */
-
 import { exchangeForBackendToken } from "@/domains/discord/tokens";
-import type {
-    LeaderboardQueryParams,
-    LeaderboardResponse,
-    UserStatsResponse,
-} from "@/shared/api";
+import type { UserStatsResponse } from "@/shared/api";
 import { ApiError, apiClient, safeApiCall } from "@/shared/api";
 import {
     backendJwt,
     leaderboardOptIn,
-    leaderboard as leaderboardStorage,
     userStats as userStatsStorage,
 } from "@/shared/storage";
 import { setOptOutPending } from "./watchTimeQueue";
-
-/**
- * Fetch public leaderboard for a given period
- */
-export async function fetchLeaderboard(
-    params: LeaderboardQueryParams = {},
-): Promise<LeaderboardResponse | null> {
-    return safeApiCall(async () => {
-        const cached = await leaderboardStorage.getValue();
-        if (
-            cached?.period === (params.period ?? "weekly") &&
-            !params.periodKey &&
-            cached.limit === params.limit &&
-            cached.periodKey &&
-            Date.now() - cached.fetchedAt < 300000
-        ) {
-            return { ...cached, periodKey: cached.periodKey };
-        }
-        const data = await apiClient.getLeaderboard(params);
-        if (!params.periodKey)
-            await leaderboardStorage.setValue({
-                limit: params.limit,
-                periodKey: data.periodKey,
-                period: params.period ?? "weekly",
-                entries: data.entries,
-                fetchedAt: Date.now(),
-            });
-        return data;
-    });
-}
 
 let preferenceRevision = 0;
 let preferenceQueue: Promise<void> | undefined;

@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
-import { fetchDiscordUser } from "@/domains/discord";
+
 import {
     confirmedSeconds,
+    periodStart,
     type WatchPeriod,
 } from "@/domains/leaderboard/watchTotals";
 import { logger } from "@/shared/logger";
-import type { WatchTimeAccumulatorData } from "@/shared/storage";
 import {
     backendJwt,
-    currentAnimeState,
     isGatewayReady as isGatewayReadyStorage,
     userStats as userStatsStorage,
-    watchTimeAccumulator,
 } from "@/shared/storage";
 import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
-import type { AnimeState, ViewName } from "../../../shared/types";
+import type { ViewName } from "../../../shared/types";
 import {
     fetchUserStats,
     getStatus,
@@ -25,41 +23,25 @@ import {
 import { syncStatus } from "../lib/syncStatus";
 import { useLeaderboardPreference } from "./useLeaderboardPreference";
 import { usePlaybackPreferences } from "./usePlaybackPreferences";
+import { usePlaybackSnapshot } from "./usePlaybackSnapshot";
+import { useUtcDay } from "./useUtcDay";
 
 export function useExtensionStatus() {
-    const [online, setOnline] = useState(() => navigator.onLine);
-    useEffect(() => {
-        const update = () => {
-            setOnline(navigator.onLine);
-            if (navigator.onLine)
-                void browser.runtime
-                    .sendMessage({ type: "NETWORK_RESTORED" })
-                    .catch(() => {});
-        };
-        window.addEventListener("online", update);
-        window.addEventListener("offline", update);
-        return () => {
-            window.removeEventListener("online", update);
-            window.removeEventListener("offline", update);
-        };
-    }, []);
+    const { online, currentAnime, setCurrentAnime, accumulator } =
+        usePlaybackSnapshot();
+    const utcDay = useUtcDay();
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isGatewayReady, setIsGatewayReady] = useState(false);
 
     const [userStats, setUserStats] = useState<UserStatsStorageData | null>(
         null,
     );
-    const [currentAnime, setCurrentAnime] = useState<AnimeState | null>(null);
-    const [accumulator, setAccumulator] =
-        useState<WatchTimeAccumulatorData | null>(null);
     const [isBootstrapping, setIsBootstrapping] = useState(true);
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const preferences = usePlaybackPreferences(setError);
     const membership = useLeaderboardPreference(isAuthenticated, setError);
     const [view, setView] = useState<ViewName>("home");
-
-    const unwatchRefs = useRef<Array<() => void>>([]);
 
     const statusRevision = useRef(0);
     const gatewayRevision = useRef(0);
@@ -80,7 +62,6 @@ export function useExtensionStatus() {
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-                // Fetch fresh user stats when authenticated, but reuse the cached stats for 30 minutes
                 if (forceStatsFetch) {
                     void fetchUserStats();
                 } else {
@@ -95,6 +76,7 @@ export function useExtensionStatus() {
                     if (revision !== statusRevision.current) return;
                     if (
                         !cached ||
+                        cached.fetchedAt < periodStart("daily", Date.now()) ||
                         Date.now() - (cached.fetchedAt ?? 0) >= 30 * 60_000
                     ) {
                         void fetchUserStats();
@@ -109,10 +91,9 @@ export function useExtensionStatus() {
     useEffect(() => {
         let mounted = true;
         let receivedStats = false;
-        let receivedAnime = false;
+
         const initialGateway = gatewayRevision.current;
 
-        // Read initial values from storage and bootstrap auth status
         (async () => {
             try {
                 const [isGatewayReadyValue, userStatsValue] = await Promise.all(
@@ -128,7 +109,6 @@ export function useExtensionStatus() {
                     setIsGatewayReady(isGatewayReadyValue);
                 if (!receivedStats) setUserStats(userStatsValue);
 
-                // Bootstrap auth status by calling refresh() before clearing isBootstrapping
                 await refresh();
                 if (mounted) setIsBootstrapping(false);
             } catch (err) {
@@ -143,25 +123,12 @@ export function useExtensionStatus() {
                 setUserStats(value);
             },
         );
-        unwatchRefs.current.push(unwatchUserStats);
 
-        // Watch watchtime accumulator for live pending watchtime display
-        let receivedAccumulator = false;
-        const unwatchWatchTimeAccumulator = watchTimeAccumulator.watch(
-            (value) => {
-                receivedAccumulator = true;
-                setAccumulator(value);
-            },
-        );
-        unwatchRefs.current.push(unwatchWatchTimeAccumulator);
-
-        // Watch backend JWT - fetch user stats when JWT becomes available
         const unwatchBackendJwt = backendJwt.watch((jwt: string | null) => {
             if (jwt) {
                 void refresh();
             }
         });
-        unwatchRefs.current.push(unwatchBackendJwt);
 
         const unwatchIsGatewayReady = isGatewayReadyStorage.watch((ready) => {
             gatewayRevision.current++;
@@ -170,42 +137,7 @@ export function useExtensionStatus() {
                 setIsAuthLoading(false);
             }
         });
-        unwatchRefs.current.push(unwatchIsGatewayReady);
 
-        // Watch current anime state from background (reactive, no polling)
-        const unwatchCurrentAnime = currentAnimeState.watch((anime) => {
-            receivedAnime = true;
-            setCurrentAnime(anime);
-        });
-        unwatchRefs.current.push(unwatchCurrentAnime);
-
-        // Read initial current anime state
-        currentAnimeState
-            .getValue()
-            .then((value) => {
-                if (mounted && !receivedAnime) setCurrentAnime(value);
-            })
-            .catch((error: unknown) =>
-                logger.warn("[popup] anime read failed", error),
-            );
-
-        // Read initial watchtime accumulator
-        watchTimeAccumulator
-            .getValue()
-            .then((value) => {
-                if (mounted && !receivedAccumulator) {
-                    setAccumulator(value);
-                    if (value.offlinePending && navigator.onLine)
-                        void browser.runtime
-                            .sendMessage({ type: "NETWORK_RESTORED" })
-                            .catch(() => {});
-                }
-            })
-            .catch((error: unknown) =>
-                logger.warn("[popup] watch time read failed", error),
-            );
-
-        // Reactive storage listener for discord_token and auth_error changes
         const onStorageChanged = (
             changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
             areaName: string,
@@ -221,7 +153,6 @@ export function useExtensionStatus() {
                 if (!hasToken) {
                     setIsGatewayReady(false);
                 } else {
-                    // Token added (e.g., OAuth completed in another tab) - refresh full status
                     void refresh();
                 }
             }
@@ -242,12 +173,18 @@ export function useExtensionStatus() {
             mounted = false;
             statusRevision.current++;
             browser.storage.onChanged.removeListener(onStorageChanged);
-            for (const unwatch of unwatchRefs.current) {
-                unwatch();
-            }
-            unwatchRefs.current = [];
+            unwatchUserStats();
+            unwatchIsGatewayReady();
+            unwatchBackendJwt();
         };
     }, [refresh]);
+
+    const previousDay = useRef(utcDay);
+    useEffect(() => {
+        if (previousDay.current === utcDay) return;
+        previousDay.current = utcDay;
+        if (isAuthenticated) void refresh();
+    }, [utcDay, refresh, isAuthenticated]);
 
     const login = useCallback(async () => {
         setIsAuthLoading(true);
@@ -261,7 +198,6 @@ export function useExtensionStatus() {
             }
             if (res.status === "pending") return;
             await refresh();
-            await fetchDiscordUser();
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : "Something went wrong.",
@@ -282,28 +218,42 @@ export function useExtensionStatus() {
                 error instanceof Error ? error.message : "Sign-out failed.",
             );
         }
-    }, []);
+    }, [setCurrentAnime]);
 
     const refreshUserStats = useCallback(async () => {
         if (!isAuthenticated) return null;
         return fetchUserStats(true);
     }, [isAuthenticated]);
 
+    const balance =
+        accumulator?.owner &&
+        userStats &&
+        accumulator.owner !== userStats.user.discordId
+            ? null
+            : accumulator;
     const now = Date.now();
+    const watchRank = (period: WatchPeriod) =>
+        userStats && userStats.fetchedAt >= periodStart(period, now)
+            ? userStats.stats?.[period]?.rank
+            : undefined;
+    const estimatedSeconds = Math.floor((balance?.pendingMs ?? 0) / 1000);
+
     const watchSeconds = (period: WatchPeriod) =>
-        confirmedSeconds(period, userStats, accumulator?.confirmed, now) +
-        Math.floor((accumulator?.pendingMs ?? 0) / 1000);
+        confirmedSeconds(period, userStats, balance?.confirmed, now) +
+        estimatedSeconds;
     return {
         ...preferences,
         ...membership,
-        optOutPending: !!accumulator?.optOutPending,
+        optOutPending: !!balance?.optOutPending,
         online,
-        sync: syncStatus(accumulator, membership.leaderboardOptIn, online),
+        sync: syncStatus(balance, membership.leaderboardOptIn, online),
         isAuthenticated,
         isGatewayReady,
         userStats,
         currentAnime,
         watchSeconds,
+        watchRank,
+        hasEstimates: estimatedSeconds > 0,
         isBootstrapping,
         isAuthLoading,
         error,

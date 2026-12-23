@@ -80,6 +80,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
         zip: {
             includeSources: [
                 "public/**",
+                "patches/**",
                 "src/**",
                 "package.json",
                 "bun.lock*",

@@ -1,9 +1,3 @@
-/**
- * API Request/Response Types
- * Matches the Cloudflare Workers API at https://api.anikehai.workers.dev
- */
-
-// Auth
 export interface AuthDiscordRequest {
     accessToken: string;
 }
@@ -20,7 +14,6 @@ export interface AuthDiscordResponse {
     };
 }
 
-// Watch Time
 export interface WatchTimeSyncRequest {
     deltaSeconds: number; // 1-900
     streamId: string;
@@ -42,7 +35,6 @@ export interface WatchTimeSyncResponse {
     replayed?: boolean;
 }
 
-// Leaderboard
 export type LeaderboardPeriod = "daily" | "weekly" | "monthly" | "all_time";
 
 export interface LeaderboardQueryParams {
@@ -66,7 +58,6 @@ export interface LeaderboardResponse {
     entries: LeaderboardEntry[];
 }
 
-// User Preferences
 export interface UserPreferencesRequest {
     leaderboardOptIn: boolean;
 }
@@ -75,7 +66,6 @@ export interface UserPreferencesResponse {
     leaderboardOptIn: boolean;
 }
 
-// User Stats
 export interface UserPeriodStat {
     periodKey: string;
     watchSeconds: number;
@@ -101,7 +91,6 @@ export interface UserStatsResponse {
     };
 }
 
-// Analytics / Telemetry
 export interface AnalyticsPingRequest {
     installId: string; // UUID
     browser?: string;
@@ -110,7 +99,6 @@ export interface AnalyticsPingRequest {
     site?: string;
 }
 
-// Changelogs
 export interface ChangelogEntry {
     id: number;
     version: string;
@@ -127,13 +115,11 @@ export interface ChangelogsQueryParams {
     limit?: number; // 1-50
 }
 
-// Public Stats
 export interface PublicStatsResponse {
     dailyActiveUsers: number;
     weeklyActiveUsers: number;
 }
 
-// Error Response
 export interface ApiErrorResponse {
     error: {
         code: string;

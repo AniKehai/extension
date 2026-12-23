@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 interface SectionHeaderProps {
     eyebrow: string;
     title: string;
-    /** Optional trailing element, usually a <Pill />. */
     badge?: ReactNode;
 }
 

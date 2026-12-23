@@ -1,6 +1,5 @@
 import type { ApiErrorResponse } from "./types";
 
-// Base URL from build-time env var with fallback
 const DEFAULT_API_BASE = "https://api.anikehai.app";
 const API_BASE =
     (import.meta.env.WXT_API_BASE_URL as string | undefined) ??
@@ -164,7 +163,6 @@ export class ApiTransport {
                 throw failure;
             }
 
-            // Handle 204 No Content
             if (res.status === 204) {
                 return undefined as T;
             }

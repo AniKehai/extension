@@ -12,14 +12,12 @@ export const MAX_STATE_LENGTH = 128;
 export const MAX_COVER_URL_LENGTH = 2048;
 
 export const ALLOWED_COVER_DOMAINS = [
-    // media CDN
     "anilist.co",
     "cdn.myanimelist.net",
     "image.tmdb.org",
     "img.anili.st",
     "artworks.thetvdb.com",
     "img.saturncdn.net",
-    // Site owned image hosts
     "cdn.anipixcdn.co",
     ...strategies.flatMap((site) => site.coverDomains ?? []),
 ];

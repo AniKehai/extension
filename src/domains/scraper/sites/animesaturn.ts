@@ -28,7 +28,7 @@ const animeSaturnStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default animeSaturnStrategy;

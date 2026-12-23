@@ -8,10 +8,8 @@ import { Pill } from "./Pill";
 type PageName = "welcome" | "changelog";
 
 interface PageShellProps {
-    /** Which page is currently shown (drives nav highlight + footer link). */
     active: PageName;
     children: ReactNode;
-    /** Vertical padding of <main>. Welcome uses py-10, changelog py-12. */
     mainClassName?: string;
 }
 

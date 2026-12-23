@@ -1,10 +1,9 @@
-import { getStandardVideoStats, parseTimeText } from "@/domains/scraper/parser";
+import {
+    getStandardVideoStats,
+    normalizeText,
+    parseTimeText,
+} from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
-
-const normalizeText = (value: string | null | undefined): string | null => {
-    const text = value?.replace(/\s+/g, " ").trim();
-    return text || null;
-};
 
 const escapeRegExp = (value: string): string =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

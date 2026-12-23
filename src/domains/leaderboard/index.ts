@@ -1,5 +1,4 @@
 export {
-    fetchLeaderboard,
     fetchUserStats,
     updateLeaderboardOptIn,
 } from "./client";
@@ -13,3 +12,4 @@ export {
     recordPlaybackTick,
     recoverWatchTime,
 } from "./heartbeat";
+export { fetchLeaderboard } from "./standings";

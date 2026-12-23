@@ -1,4 +1,4 @@
-import { getStandardVideoStats } from "@/domains/scraper/parser";
+import { getStandardVideoStats, normalizeText } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const WATCH_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/?$/;
@@ -6,7 +6,7 @@ const WATCH_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/?$/;
 const parseWatchTitle = (
     value: string | null | undefined,
 ): { episode: string | null; episodeName: string | null } => {
-    const text = value?.replace(/\s+/g, " ").trim();
+    const text = normalizeText(value);
     if (!text) return { episode: null, episodeName: null };
 
     const named = text.match(
@@ -80,7 +80,7 @@ const uniquestreamStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default uniquestreamStrategy;

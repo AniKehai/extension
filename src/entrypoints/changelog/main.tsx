@@ -12,7 +12,6 @@ if (!rootElement) {
     throw new Error("Failed to mount changelog root element.");
 }
 
-// Set logger entrypoint
 logger.setEntrypoint("changelog");
 
 ReactDOM.createRoot(rootElement).render(

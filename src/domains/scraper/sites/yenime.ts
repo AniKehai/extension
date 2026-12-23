@@ -49,7 +49,7 @@ const yenimeStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default yenimeStrategy;

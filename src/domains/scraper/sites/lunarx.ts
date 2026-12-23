@@ -1,4 +1,4 @@
-import { getStandardVideoStats } from "@/domains/scraper/parser";
+import { getStandardVideoStats, normalizeText } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
@@ -23,12 +23,6 @@ interface LunarxAnimeInfo {
     episodes?: LunarxEpisodeInfo[];
     seasons?: LunarxSeasonInfo[];
 }
-
-const normalizeText = (value: string | null | undefined): string | null => {
-    if (typeof value !== "string") return null;
-    const text = value.replace(/\s+/g, " ").trim();
-    return text || null;
-};
 
 const isGenericEpisodeTitle = (title: string): boolean =>
     /^Episode\s+\d+(?:\.\d+)?$/i.test(title);
@@ -161,7 +155,7 @@ const getEpisodeTitle = (
 ): string | null => {
     const labels = [
         ...document.querySelectorAll<HTMLSpanElement>(
-            "header span.min-w-0.truncate.italic, span.min-w-0.truncate.italic",
+            "span.min-w-0.truncate.italic",
         ),
     ];
     const domTitle = [
@@ -210,6 +204,7 @@ const lunarxStrategy: AnimeSite = {
         );
         return {
             title: getTitle(),
+            episodeKey: match[0].replace(/\/$/, ""),
             episode: `Episode ${match[3]}`,
             episodeName:
                 episodeName && episodeName !== `Episode ${match[3]}`
@@ -223,7 +218,7 @@ const lunarxStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default lunarxStrategy;

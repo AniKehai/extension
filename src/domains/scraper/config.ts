@@ -1,16 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contentScriptMatches, type SiteHosts } from "./matches";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITES_DIR = join(__dirname, "sites");
 
-interface SiteStrategy {
-    domains: string[];
-    iframe_src?: string[];
-}
-
-function parseSiteStrategy(fileContent: string): SiteStrategy | null {
+function parseSiteStrategy(fileContent: string): SiteHosts | null {
     const domainsMatch = fileContent.match(/domains:\s*\[([^\]]+)\]/);
     const iframeMatch = fileContent.match(/iframe_src:\s*\[([^\]]+)\]/);
 
@@ -33,32 +29,20 @@ function parseSiteStrategy(fileContent: string): SiteStrategy | null {
 }
 
 export function getContentScriptMatches(): string[] {
-    const matches = new Set<string>();
-
-    const files = readdirSync(SITES_DIR).filter(
-        (f) => f.endsWith(".ts") && f !== "index.ts" && !f.endsWith(".test.ts"),
-    );
-
-    for (const file of files) {
-        const filePath = join(SITES_DIR, file);
-        const content = readFileSync(filePath, "utf-8");
-        const strategy = parseSiteStrategy(content);
-
-        if (!strategy) {
-            console.warn(`[scraper] Could not parse ${file}, skipping`);
-            continue;
-        }
-
-        for (const domain of strategy.domains) {
-            matches.add(`*://${domain}/*`);
-        }
-
-        if (strategy.iframe_src) {
-            for (const src of strategy.iframe_src) {
-                matches.add(`*://${src}/*`);
-            }
-        }
-    }
-
-    return Array.from(matches);
+    // WXT reads manifest hosts in Node before Vite expands the runtime glob.
+    const sites = readdirSync(SITES_DIR)
+        .filter(
+            (file) =>
+                file.endsWith(".ts") &&
+                file !== "index.ts" &&
+                !/\.(test|spec)\.ts$/.test(file),
+        )
+        .map((file) => {
+            const site = parseSiteStrategy(
+                readFileSync(join(SITES_DIR, file), "utf-8"),
+            );
+            if (!site) throw new Error(`Missing domains in ${file}`);
+            return site;
+        });
+    return contentScriptMatches(sites);
 }

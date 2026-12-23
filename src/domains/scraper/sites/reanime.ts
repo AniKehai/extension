@@ -42,7 +42,7 @@ const reanimeStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default reanimeStrategy;

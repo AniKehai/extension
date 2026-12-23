@@ -24,7 +24,7 @@ async function registerExternalAsset(url: string): Promise<string | null> {
     );
 
     if (!res.ok) {
-        logger.error("[ExternalAssets] failed:", res.status, await res.text());
+        logger.error("[ExternalAssets] failed:", res.status);
         return null;
     }
 
@@ -53,6 +53,10 @@ export async function getLargeImageKey(
     );
     if (key) {
         retryAt.delete(coverUrl);
+        if (assetCache.size >= 128) {
+            const oldest = assetCache.keys().next().value;
+            if (oldest) assetCache.delete(oldest);
+        }
         assetCache.set(coverUrl, key);
         return key;
     }
@@ -77,11 +81,7 @@ export async function getAppAssetId(name: string): Promise<string | undefined> {
                 { signal: AbortSignal.timeout(5000) },
             );
             if (!res.ok) {
-                logger.error(
-                    "[Assets] list failed:",
-                    res.status,
-                    await res.text(),
-                );
+                logger.error("[Assets] list failed:", res.status);
                 return undefined;
             }
             const list: { id: string; name: string }[] = await res.json();

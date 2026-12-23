@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
 import { useDiscordUser } from "../hooks/useDiscordUser";
 import { Avatar } from "./Avatar";
-import type { ConnectionState } from "./StatusBadge";
+
+type ConnectionState = "live" | "connecting" | "offline";
 
 interface HeaderProps {
     state: ConnectionState;

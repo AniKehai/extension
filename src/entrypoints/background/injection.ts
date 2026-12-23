@@ -1,6 +1,15 @@
 import { logger } from "@/shared/logger";
 
-export async function reinjectContentScripts() {
+let pending: Promise<number> | undefined;
+
+export function reinjectContentScripts() {
+    pending ??= inject().finally(() => {
+        pending = undefined;
+    });
+    return pending;
+}
+
+async function inject() {
     let refreshed = 0;
     const { content_scripts: contentScripts = [] } =
         browser.runtime.getManifest();
@@ -10,13 +19,11 @@ export async function reinjectContentScripts() {
 
         const tabs = await browser.tabs.query({ url: cs.matches });
 
-        // Filter tabs first to ensure index alignment with Promise.allSettled results
         const injectableTabs = tabs.filter(
             (tab): tab is typeof tab & { id: number } =>
                 typeof tab.id === "number" && !tab.discarded,
         );
 
-        // Use Promise.allSettled to continue even if individual injections fail
         const results = await Promise.allSettled(
             injectableTabs.map((tab) =>
                 browser.scripting.executeScript({
@@ -35,7 +42,7 @@ export async function reinjectContentScripts() {
             if (result.status === "rejected") {
                 logger.warn(
                     "[reinject] Failed for tab:",
-                    tab?.url,
+                    tab?.id,
                     result.reason,
                 );
             }

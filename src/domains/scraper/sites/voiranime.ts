@@ -34,7 +34,7 @@ const voiranimeStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default voiranimeStrategy;

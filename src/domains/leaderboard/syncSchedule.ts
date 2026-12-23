@@ -1,0 +1,47 @@
+import type { WatchTimeAccumulatorData } from "@/shared/storage";
+
+const MAX_DELTA_SECONDS = 900;
+export const SYNC_MS = MAX_DELTA_SECONDS * 1000;
+export const SERVER_SYNC_GRACE_SECONDS = 5;
+
+// At accelerated playback the full balance may exceed the server allowance.
+// Schedule against the exact threshold so the deadline stops moving.
+export function tierBatch(acc: WatchTimeAccumulatorData): number | undefined {
+    const tier = acc.tierProgress;
+    if (!tier?.nextTierSeconds || acc.sendingSeconds !== undefined) return;
+    const remaining = tier.nextTierSeconds - tier.totalSeconds;
+    if (
+        Number.isSafeInteger(remaining) &&
+        remaining > 0 &&
+        remaining <= MAX_DELTA_SECONDS &&
+        acc.pendingMs >= remaining * 1000
+    )
+        return remaining;
+}
+
+export function batchSize(acc: WatchTimeAccumulatorData): number {
+    return (
+        acc.sendingSeconds ??
+        Math.min(Math.floor(acc.pendingMs / 1000), MAX_DELTA_SECONDS)
+    );
+}
+
+export function earliestUpload(acc: WatchTimeAccumulatorData): number {
+    const allowedAt =
+        acc.lastSyncAt === undefined
+            ? 0
+            : acc.lastSyncAt +
+              ((tierBatch(acc) ?? batchSize(acc)) - SERVER_SYNC_GRACE_SECONDS) *
+                  1000;
+    return Math.max(allowedAt, acc.retryAfter ?? 0, acc.serverRetryAt ?? 0);
+}
+
+// Elapsed wall time and accumulated playback are two ways to reach the
+// same deadline. Never restart the countdown after a pause or worker restart.
+export function deadline(acc: WatchTimeAccumulatorData, now: number): number {
+    const remaining = tierBatch(acc) ? 0 : Math.max(0, SYNC_MS - acc.pendingMs);
+    return Math.max(
+        earliestUpload(acc),
+        Math.min(acc.nextSyncAt ?? Infinity, now + remaining),
+    );
+}
