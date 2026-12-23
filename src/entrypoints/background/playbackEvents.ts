@@ -24,7 +24,10 @@ import {
     timedOutSession,
 } from "./state";
 
-// A stop or a newer page poll can arrive while the previous poll reads storage.
+type PlaybackSender = {
+    frameId?: number;
+    tab?: { id?: number; active?: boolean; windowId?: number };
+};
 let episodeStart = 0;
 let lastProgress = 0;
 let playerFrame: number | undefined;
@@ -41,16 +44,24 @@ type Poll = {
 };
 const polls = new Map<number, Poll>();
 
+async function broadcast(type: "INFO_UPDATE" | "TIME_UPDATE") {
+    const { shouldUpdate, newEstimatedStart } = evaluateDiscordUpdate(type);
+    if (!shouldUpdate) return;
+    const { isPaused, currentMs, durationMs } = getRawState();
+    commitBroadcast(
+        newEstimatedStart,
+        !isPaused && currentMs > 0 && durationMs > 0,
+    );
+    await publishPresence(`setActivity/${type.toLowerCase()}`);
+}
+
 export function cancelPendingInfo(tabId: number): void {
     polls.delete(tabId);
 }
 
 export async function handleInfoUpdate(
     message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
-    sender: {
-        frameId?: number;
-        tab?: { id?: number; active?: boolean; windowId?: number };
-    },
+    sender: PlaybackSender,
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleInfoUpdate] Ignoring update from tab without id");
@@ -93,7 +104,6 @@ export async function handleInfoUpdate(
         return;
     }
 
-    // Only reject inactive tab if there's already an active session from a different tab
     if (
         wasActiveSession &&
         rawStateBefore.tabId !== senderTabId &&
@@ -111,7 +121,8 @@ export async function handleInfoUpdate(
         rawStateBefore.tabId === senderTabId &&
         rawStateBefore.siteKey === siteKey &&
         rawStateBefore.title === metadata.title &&
-        rawStateBefore.episode === metadata.episode;
+        rawStateBefore.episode === metadata.episode &&
+        rawStateBefore.episodeKey === metadata.episodeKey;
 
     if (sameEpisode) {
         if (
@@ -140,6 +151,7 @@ export async function handleInfoUpdate(
 
     updateAnimeMetadata({
         title: metadata.title ?? null,
+        episodeKey: metadata.episodeKey,
         episode: metadata.episode ?? null,
         episodeName: metadata.episodeName ?? null,
         anilistId: metadata.anilistId,
@@ -150,27 +162,12 @@ export async function handleInfoUpdate(
         pageUrl,
     });
 
-    const { shouldUpdate, newEstimatedStart } =
-        evaluateDiscordUpdate("INFO_UPDATE");
-    if (!shouldUpdate) return;
-
-    // Determine if timestamps will be sent (matching gateway logic)
-    const rawStateAfter = getRawState();
-    const hasTimestamps =
-        !rawStateAfter.isPaused &&
-        rawStateAfter.currentMs > 0 &&
-        rawStateAfter.durationMs > 0;
-
-    commitBroadcast(newEstimatedStart, hasTimestamps);
-    await publishPresence("setActivity/info_update");
+    await broadcast("INFO_UPDATE");
 }
 
 export async function handleTimeUpdate(
     message: Extract<RuntimeMessage, { type: "TIME_UPDATE" }>,
-    sender: {
-        frameId?: number;
-        tab?: { id?: number; active?: boolean; windowId?: number };
-    },
+    sender: PlaybackSender,
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleTimeUpdate] Ignoring update from tab without id");
@@ -225,6 +222,7 @@ export async function handleTimeUpdate(
         updateAnimeMetadata({
             title: session.title,
             anilistId: session.anilistId,
+            episodeKey: session.episodeKey,
             episode: session.episode,
             episodeName: session.episodeName,
             coverUrl: session.coverUrl,
@@ -240,8 +238,7 @@ export async function handleTimeUpdate(
     lastProgress = sampledAt;
     const isActiveTab = sender.tab.active === true;
 
-    // Record playback tick for watchtime tracking - MUST be called before any early returns
-    // to ensure we capture all playback time, regardless of Discord presence throttle
+    // Watch time must advance even when Discord updates are throttled.
     void recordPlaybackTick({
         currentMs,
         isPaused,
@@ -259,27 +256,12 @@ export async function handleTimeUpdate(
     // active tab keeps its presence and progress without earning watch time.
     if (isActiveTab) clearActivityTimeout();
 
-    const { shouldUpdate, newEstimatedStart } =
-        evaluateDiscordUpdate("TIME_UPDATE");
-    if (!shouldUpdate) return;
-
-    // Determine if timestamps will be sent (matching gateway logic)
-    const rawStateAfter = getRawState();
-    const hasTimestamps =
-        !rawStateAfter.isPaused &&
-        rawStateAfter.currentMs > 0 &&
-        rawStateAfter.durationMs > 0;
-
-    commitBroadcast(newEstimatedStart, hasTimestamps);
-    await publishPresence("setActivity/time_update");
+    await broadcast("TIME_UPDATE");
 }
 
 export async function handleStopped(
     _message: Extract<RuntimeMessage, { type: "STOPPED" }>,
-    sender: {
-        frameId?: number;
-        tab?: { id?: number; active?: boolean; windowId?: number };
-    },
+    sender: PlaybackSender,
 ): Promise<void> {
     if (sender.tab?.id === undefined) {
         logger.log("[handleStopped] Ignoring STOPPED from tab without id");

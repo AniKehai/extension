@@ -12,7 +12,6 @@ if (!rootElement) {
     throw new Error("Failed to mount popup root element.");
 }
 
-// Set logger entrypoint
 logger.setEntrypoint("popup");
 
 ReactDOM.createRoot(rootElement).render(

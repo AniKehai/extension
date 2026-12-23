@@ -1,4 +1,4 @@
-import { getStandardVideoStats } from "@/domains/scraper/parser";
+import { getStandardVideoStats, normalizeText } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const WATCH_PATH_REGEX = /^\/anime\/watch\/[^/]+\/?$/;
@@ -7,11 +7,6 @@ const TITLE_EPISODE_PATTERNS = [
     /^(.*?)\s+-\s+Watch on Anikage$/i,
 ];
 const GENERIC_EPISODE_TITLE_REGEX = /^Episode\s+\d+(?:\.\d+)?$/i;
-
-const normalizeText = (value: string | null | undefined): string | null => {
-    const text = value?.replace(/\s+/g, " ").trim();
-    return text || null;
-};
 
 const getTitleAndEpisode = (): {
     title: string | null;
@@ -71,7 +66,7 @@ const anikageStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default anikageStrategy;

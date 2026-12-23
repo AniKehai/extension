@@ -26,7 +26,6 @@ interface ChangeItem {
     text: string;
 }
 
-/** API groups -> design tags: added = Feat, fixed = Fixes, improved = Chore. */
 function flattenChanges(changes: ChangelogEntry["changes"]): ChangeItem[] {
     return [
         ...(changes.added ?? []).map((text) => ({

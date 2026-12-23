@@ -66,7 +66,7 @@ const animexStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default animexStrategy;

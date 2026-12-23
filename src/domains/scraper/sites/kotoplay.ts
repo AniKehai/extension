@@ -47,7 +47,7 @@ function getEpisodeTitle(slug: string, episode: number): string | null {
         cache.pending = true;
         const url = new URL("/data/anime", window.location.origin);
         url.searchParams.set("slug", slug);
-        void fetch(url)
+        void fetch(url, { signal: AbortSignal.timeout(8000) })
             .then(async (response) => {
                 if (!response.ok)
                     throw new Error(
@@ -70,6 +70,7 @@ function getEpisodeTitle(slug: string, episode: number): string | null {
                 );
                 if (!show) throw new Error("Episode list not found");
                 const titles = new Map<number, string>();
+                const parser = new DOMParser();
                 for (const chapter of show.chapters) {
                     if (
                         !chapter ||
@@ -79,9 +80,16 @@ function getEpisodeTitle(slug: string, episode: number): string | null {
                     )
                         continue;
                     const number = Number(chapter.chapter_number);
-                    const decoder = document.createElement("textarea");
-                    decoder.innerHTML = chapter.title;
-                    const title = decoder.value.trim();
+                    const text = chapter.title.trim();
+                    // Decode named entities without interpreting API text as tags.
+                    const title = text.includes("&")
+                        ? parser
+                              .parseFromString(
+                                  `<body>${text.replaceAll("<", "&lt;")}`,
+                                  "text/html",
+                              )
+                              .body.textContent.trim()
+                        : text;
                     if (title && !/^Episode\s+\d+(?:\.\d+)?$/i.test(title))
                         titles.set(number, title);
                 }
@@ -153,7 +161,7 @@ const kotoplayStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default kotoplayStrategy;

@@ -34,7 +34,6 @@ export default function App() {
     useEffect(() => {
         let alive = true;
 
-        // Cached data first, then refresh.
         getCachedChangelogs()
             .then((cached) => {
                 if (alive && cached.length > 0) {

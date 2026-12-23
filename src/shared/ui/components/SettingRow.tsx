@@ -4,11 +4,8 @@ import type { ReactNode } from "react";
 interface SettingRowProps {
     label: string;
     description?: string;
-    /** Optional leading Lucide icon. */
     icon?: LucideIcon;
-    /** `text-*` token class that colours the leading icon. */
     iconClassName?: string;
-    /** Trailing control, e.g. a switch or a select. */
     children: ReactNode;
 }
 

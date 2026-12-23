@@ -5,7 +5,6 @@ interface PillProps {
     className?: string;
 }
 
-/** Small rounded meta badge (version, period, counts). */
 export function Pill({ children, className = "" }: PillProps) {
     return (
         <span

@@ -1,50 +1,49 @@
 import { useEffect, useState } from "react";
 import { fetchLeaderboard } from "@/domains/leaderboard";
+import { periodStart } from "@/domains/leaderboard/watchTotals";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/shared/api";
-import { leaderboard as leaderboardStorage } from "@/shared/storage";
 import { Pill } from "@/shared/ui/components/Pill";
 import { SectionHeader } from "@/shared/ui/components/SectionHeader";
+import { useUtcDay } from "@/shared/ui/hooks/useUtcDay";
 import { LeaderboardRow } from "./LeaderboardRow";
 
 const LEADERBOARD_SIZE = 10;
 const PERIODS: LeaderboardPeriod[] = ["daily", "weekly", "monthly", "all_time"];
 
 function useLeaderboard(period: LeaderboardPeriod) {
-    const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-    const [loading, setLoading] = useState(true);
-
+    const day = useUtcDay();
+    const start = periodStart(period === "all_time" ? "allTime" : period, day);
+    const [result, setResult] = useState<{
+        period: LeaderboardPeriod;
+        start: number;
+        entries: LeaderboardEntry[] | null;
+    }>();
     useEffect(() => {
         let alive = true;
-
-        // Show cached data immediately, then refresh.
-        leaderboardStorage
-            .getValue()
-            .then((cached) => {
-                if (alive && cached?.period === period && cached.entries) {
-                    setEntries(cached.entries.slice(0, LEADERBOARD_SIZE));
-                    setLoading(false);
-                }
-            })
-            .catch(() => {});
-
-        fetchLeaderboard({ period, limit: LEADERBOARD_SIZE })
-            .then((res) => {
-                if (!alive) return;
-                if (res) setEntries(res.entries.slice(0, LEADERBOARD_SIZE));
-                setLoading(false);
-            })
-            .catch(() => alive && setLoading(false));
-
+        void fetchLeaderboard({ period, limit: LEADERBOARD_SIZE }).then(
+            (data) => {
+                if (alive)
+                    setResult({
+                        period,
+                        start,
+                        entries:
+                            data?.entries.slice(0, LEADERBOARD_SIZE) ?? null,
+                    });
+            },
+        );
         return () => {
             alive = false;
         };
-    }, [period]);
-
-    return { entries, loading };
+    }, [period, start]);
+    return result?.period === period && result.start === start
+        ? result.entries
+        : undefined;
 }
+
 export function Leaderboard() {
     const [period, setPeriod] = useState<LeaderboardPeriod>("weekly");
-    const { entries, loading } = useLeaderboard(period);
+    const data = useLeaderboard(period);
+    const entries = data ?? [];
     const sorted = [...entries].sort((a, b) => a.rank - b.rank);
 
     const periodLabels: Record<LeaderboardPeriod, string> = {
@@ -97,9 +96,11 @@ export function Leaderboard() {
                     </ol>
                 ) : (
                     <p className="px-4 py-8 text-center font-sans text-[13px] leading-4.5 text-on-surface-variant">
-                        {loading
+                        {data === undefined
                             ? "Loading leaderboard…"
-                            : "No leaderboard data yet. Check back soon."}
+                            : data === null
+                              ? "Leaderboard unavailable. Try again later."
+                              : "No leaderboard data yet. Check back soon."}
                     </p>
                 )}
             </div>

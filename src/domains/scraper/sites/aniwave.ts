@@ -42,7 +42,7 @@ const aniwaveStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default aniwaveStrategy;

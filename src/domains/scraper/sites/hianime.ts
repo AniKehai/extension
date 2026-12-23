@@ -32,7 +32,7 @@ const hianimeStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default hianimeStrategy;

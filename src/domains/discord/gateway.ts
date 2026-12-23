@@ -1,28 +1,19 @@
-import { apiClient } from "@/shared/api/client";
 import { logger } from "@/shared/logger";
-import { backendJwt } from "@/shared/storage/backendJwt";
-import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
-import { leaderboardOptIn } from "@/shared/storage/preferences";
-import { type ActivityPayload, buildActivity } from "./activity";
-import { refreshDiscordToken } from "./tokens";
+import type { ActivityPayload } from "./activity";
+import { PresenceQueue } from "./presenceQueue";
+import { clearDiscordSession, refreshDiscordToken } from "./tokens";
 
 type ReadyChangeCallback = (ready: boolean) => void;
 
 export class DiscordGateway {
     private ws: WebSocket | null = null;
-    private token: string | null = null;
     private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
     private isReady = false;
-    private isManualDisconnect = false;
     private reconnectAttempts = 0;
     private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
-    private sentActivity = false;
-    private lastSentPresenceJson: string | null = null;
-    private presenceQueue: Promise<void> = Promise.resolve();
+    private readonly presence = new PresenceQueue();
     private seq: number | null = null;
-    private cachedActivity: ActivityPayload | null = null;
     private onReadyChange: ReadyChangeCallback | null = null;
-    private hadTimestamps = false;
 
     private connecting: Promise<void> | null = null;
     private connectionGeneration = 0;
@@ -47,12 +38,9 @@ export class DiscordGateway {
             return;
         }
 
-        this.isManualDisconnect = false;
-        this.sentActivity = false;
-        this.lastSentPresenceJson = null;
-        this.presenceQueue = Promise.resolve();
         this.seq = null;
-        this.hadTimestamps = false;
+        if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout);
+        this.reconnectTimeout = null;
 
         const storage = await browser.storage.local.get([
             "discord_token",
@@ -74,11 +62,7 @@ export class DiscordGateway {
         }
 
         if (generation !== this.connectionGeneration) return;
-        this.token = token;
-
-        if (!this.token) {
-            return;
-        }
+        if (!token) return;
 
         const currentWs = new WebSocket(
             "wss://gateway.discord.gg/?v=10&encoding=json",
@@ -114,9 +98,17 @@ export class DiscordGateway {
             }
 
             if (op === 10) {
-                const interval = (d?.heartbeat_interval ?? 0) as number;
+                const interval = d?.heartbeat_interval;
+                if (
+                    typeof interval !== "number" ||
+                    !Number.isFinite(interval) ||
+                    interval < 1000
+                ) {
+                    currentWs.close();
+                    return;
+                }
                 this.startHeartbeat(interval);
-                this.identify();
+                this.identify(token);
             }
 
             if (op === 11) {
@@ -136,21 +128,15 @@ export class DiscordGateway {
                 logger.log("[Gateway] Ready and authenticated!");
                 this.onReadyChange?.(true);
 
-                if (this.cachedActivity) {
-                    this.setActivity(this.cachedActivity);
-                }
+                this.presence.attach(currentWs);
             }
 
             if (op === 9) {
                 logger.log(
                     "[Gateway] Session Invalidated. Clearing token and backend auth.",
                 );
-                this.disconnect();
-                await backendJwt.setValue(null);
-                await userStatsStorage.setValue(null);
-                apiClient.setToken(null);
-                await leaderboardOptIn.setValue(false);
-                await browser.storage.local.remove("discord_token");
+                this.disconnect(true);
+                await clearDiscordSession(["discord_token"]);
             }
         };
 
@@ -159,6 +145,7 @@ export class DiscordGateway {
             const wasReady = this.isReady;
             this.isReady = false;
             this.stopHeartbeat();
+            this.presence.detach();
             if (wasReady) {
                 this.onReadyChange?.(false);
             }
@@ -168,33 +155,36 @@ export class DiscordGateway {
                     "[Gateway] Token expired (4004). Attempting refresh.",
                 );
                 const newToken = await refreshDiscordToken();
+                if (
+                    this.ws !== currentWs ||
+                    generation !== this.connectionGeneration
+                )
+                    return;
                 if (newToken) {
-                    this.connect();
-                } else {
-                    logger.log(
-                        "[Gateway] Refresh failed. Clearing access token and backend auth.",
-                    );
-                    await backendJwt.setValue(null);
-                    await userStatsStorage.setValue(null);
-                    apiClient.setToken(null);
-                    await leaderboardOptIn.setValue(false);
-                    await browser.storage.local.remove("discord_token");
+                    await this.connect();
+                    return;
                 }
-                return;
+                const current = await browser.storage.local.get([
+                    "discord_token",
+                    "discord_refresh_token",
+                ]);
+                if (
+                    this.ws !== currentWs ||
+                    generation !== this.connectionGeneration
+                )
+                    return;
+                if (!current.discord_token || !current.discord_refresh_token) {
+                    this.disconnect(true);
+                    if (current.discord_token === token)
+                        await clearDiscordSession(["discord_token"]);
+                    return;
+                }
             }
 
-            if (!this.isManualDisconnect) {
-                const backoff = Math.min(
-                    1000 * 2 ** this.reconnectAttempts,
-                    30000,
-                );
-                this.reconnectAttempts++;
-                logger.warn(`[Gateway] Reconnecting in ${backoff / 1000}s...`);
-                this.reconnectTimeout = setTimeout(
-                    () => this.connect(),
-                    backoff,
-                );
-            }
+            const backoff = Math.min(1000 * 2 ** this.reconnectAttempts, 30000);
+            this.reconnectAttempts++;
+            logger.warn(`[Gateway] Reconnecting in ${backoff / 1000}s...`);
+            this.reconnectTimeout = setTimeout(() => this.connect(), backoff);
         };
     }
 
@@ -214,7 +204,7 @@ export class DiscordGateway {
         }
     }
 
-    private identify() {
+    private identify(token: string) {
         const userAgent = navigator.userAgent.toLowerCase();
         let currentOs = "windows";
         if (userAgent.includes("android")) currentOs = "android";
@@ -227,7 +217,7 @@ export class DiscordGateway {
             JSON.stringify({
                 op: 2,
                 d: {
-                    token: `Bearer ${this.token}`,
+                    token: `Bearer ${token}`,
                     properties: {
                         $os: currentOs,
                         $browser: import.meta.env.BROWSER || "chrome",
@@ -238,85 +228,14 @@ export class DiscordGateway {
         );
     }
 
-    public setActivity(state: ActivityPayload): Promise<void> {
-        // Clear cached activity on STOPPED so reconnecting after an offline stop
-        // does not rebroadcast stale "WATCHING" presence.
-        if (state.type === "STOPPED") {
-            this.cachedActivity = null;
-        } else {
-            this.cachedActivity = state;
-        }
-        const next = this.presenceQueue.then(() =>
-            this.processSetActivity(state),
-        );
-        this.presenceQueue = next.catch(() => {});
-        return next;
+    public setActivity(state: ActivityPayload) {
+        return this.presence.setActivity(state);
     }
 
-    private async processSetActivity(state: ActivityPayload) {
-        if (!this.isReady || !this.ws) return;
-
-        const socket = this.ws;
-        const expected = state.type === "STOPPED" ? null : state;
-        if (this.cachedActivity !== expected) return;
-        const { payload, timestamps, isStopped } = await buildActivity(state);
-        if (
-            !this.isReady ||
-            this.ws !== socket ||
-            this.cachedActivity !== expected
-        )
-            return;
-        const serializedPayload = JSON.stringify(payload);
-        if (this.lastSentPresenceJson === serializedPayload) {
-            logger.log(
-                "[Gateway] Detected duplicate payload! Skipping update.",
-            );
-            return;
-        }
-
-        // Clear the old timer when progress is disabled during playback.
-        // A pause replaces the activity directly so Discord keeps it visible.
-        if (
-            !isStopped &&
-            !state.isPaused &&
-            this.hadTimestamps &&
-            timestamps === undefined &&
-            this.ws.readyState === WebSocket.OPEN
-        ) {
-            const clearPayload = {
-                op: 3,
-                d: {
-                    since: null,
-                    activities: [],
-                    status: "online",
-                    afk: false,
-                },
-            };
-            this.ws.send(JSON.stringify(clearPayload));
-            logger.log("[Gateway] Sent clear payload to remove timestamps");
-        }
-
-        logger.log("[Gateway] Sending presence payload:", () =>
-            JSON.stringify(payload, null, 2),
-        );
-        if (
-            !this.isReady ||
-            !this.ws ||
-            this.ws.readyState !== WebSocket.OPEN
-        ) {
-            logger.warn("[Gateway] WebSocket not ready, skipping send");
-            return;
-        }
-        this.ws.send(serializedPayload);
-        this.sentActivity = !isStopped;
-        this.lastSentPresenceJson = serializedPayload;
-        this.hadTimestamps = !isStopped && timestamps !== undefined;
-    }
-
-    public disconnect() {
+    public disconnect(forgetActivity = false) {
         this.connectionGeneration++;
         this.connecting = null;
-        this.isManualDisconnect = true;
+
         const wasReady = this.isReady;
         this.isReady = false;
         this.stopHeartbeat();
@@ -324,10 +243,7 @@ export class DiscordGateway {
             clearTimeout(this.reconnectTimeout);
             this.reconnectTimeout = null;
         }
-        this.sentActivity = false;
-        this.lastSentPresenceJson = null;
-        this.presenceQueue = Promise.resolve();
-        this.hadTimestamps = false;
+        this.presence.detach(forgetActivity);
         this.ws?.close();
         this.ws = null;
         if (wasReady) {
@@ -336,7 +252,7 @@ export class DiscordGateway {
     }
 
     public hasSentActivity(): boolean {
-        return this.isReady && this.sentActivity;
+        return this.isReady && this.presence.hasSentActivity();
     }
 
     public isConnected(): boolean {

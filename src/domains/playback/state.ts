@@ -1,6 +1,7 @@
-import type { AnimeMetadata, AnimeState, ProgressStats } from "@/shared/types";
+import type { AnimeMetadata, ProgressStats } from "@/shared/types";
 
 interface InternalAnimeState {
+    episodeKey?: string;
     anilistId?: number;
     title: string | null;
     episode: string | null;
@@ -46,7 +47,7 @@ interface BroadcastState {
     hasTimestamps: boolean;
 }
 
-let lastBroadcast: BroadcastState = {
+const emptyBroadcast: BroadcastState = {
     title: null,
     episode: null,
     coverUrl: "",
@@ -57,22 +58,14 @@ let lastBroadcast: BroadcastState = {
     hasTimestamps: false,
 };
 
+let lastBroadcast = emptyBroadcast;
 let lastValidMetadataTime = 0;
 const METADATA_TTL = 30_000;
 
 export function clearAnimeState(): void {
     currentAnimeState = { ...initialInternalState };
 
-    lastBroadcast = {
-        title: null,
-        episode: null,
-        coverUrl: "",
-        episodeName: undefined,
-        isPaused: false,
-        estimatedStart: 0,
-        durationMs: 0,
-        hasTimestamps: false,
-    };
+    lastBroadcast = emptyBroadcast;
     lastValidMetadataTime = 0;
 }
 
@@ -84,6 +77,8 @@ export function updateAnimeMetadata(
         pageUrl?: string;
     },
 ): void {
+    if ("episodeKey" in metadata)
+        currentAnimeState.episodeKey = metadata.episodeKey;
     if ("anilistId" in metadata)
         currentAnimeState.anilistId = metadata.anilistId;
     if (metadata.title !== undefined) currentAnimeState.title = metadata.title;
@@ -198,23 +193,6 @@ export function commitBroadcast(
         estimatedStart: newEstimatedStart,
         durationMs: currentAnimeState.durationMs,
         hasTimestamps,
-    };
-}
-
-export function getCurrentState(): AnimeState | null {
-    if (currentAnimeState.title === null) return null;
-
-    return {
-        title: currentAnimeState.title ?? "",
-        episode: currentAnimeState.episode ?? "",
-        episodeName: currentAnimeState.episodeName,
-        coverUrl: currentAnimeState.coverUrl ?? "",
-        isPaused: currentAnimeState.isPaused,
-        currentMs: currentAnimeState.currentMs,
-        durationMs: currentAnimeState.durationMs,
-        siteKey: currentAnimeState.siteKey ?? undefined,
-        pageUrl: currentAnimeState.pageUrl ?? undefined,
-        updatedAt: currentAnimeState.updatedAt,
     };
 }
 

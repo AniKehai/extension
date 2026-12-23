@@ -41,7 +41,7 @@ const mkissaStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default mkissaStrategy;

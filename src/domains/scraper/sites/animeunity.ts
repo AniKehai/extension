@@ -57,7 +57,7 @@ const animeunityStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default animeunityStrategy;

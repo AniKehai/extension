@@ -1,12 +1,11 @@
-import { getStandardVideoStats } from "@/domains/scraper/parser";
+import {
+    decodeEpisode,
+    getStandardVideoStats,
+    normalizeText,
+} from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const WATCH_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/episode\/([^/]+)\/?$/;
-
-const normalizeText = (value: string | null | undefined): string | null => {
-    const text = value?.replace(/\s+/g, " ").trim();
-    return text || null;
-};
 
 const getVisibleText = (element: Element | null): string | null => {
     if (!element) return null;
@@ -21,18 +20,14 @@ const justanimeStrategy: AnimeSite = {
     displayName: "JustAnime",
     domains: ["justanime.to", "www.justanime.to"],
     iframe_src: [],
-    coverDomains: ["justanime.to", "www.justanime.to"],
+    coverDomains: ["justanime.to"],
 
     getAnimeMetadata: () => {
         const match = window.location.pathname.match(WATCH_PATH_REGEX);
         if (!match?.[1]) return { title: null, episode: null, coverUrl: null };
 
-        let pathEpisode: string;
-        try {
-            pathEpisode = decodeURIComponent(match[1]);
-        } catch {
-            return { title: null, episode: null, coverUrl: null };
-        }
+        const pathEpisode = decodeEpisode(match[1]);
+        if (!pathEpisode) return { title: null, episode: null, coverUrl: null };
         const heading = document.querySelector("h1");
         const cardImage =
             document.querySelector<HTMLImageElement>('img[alt$=" cover"]') ||
@@ -93,7 +88,7 @@ const justanimeStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default justanimeStrategy;

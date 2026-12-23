@@ -1,5 +1,3 @@
-export type TabId = number & { __brand: "TabId" };
-
 export interface StoppedState {
     type: "STOPPED";
 }
@@ -18,6 +16,7 @@ export interface ActiveState {
 export type PlaybackState = StoppedState | ActiveState;
 
 export interface AnimeMetadata {
+    episodeKey?: string;
     anilistId?: number;
     title: string | null | undefined;
     episode: string | null | undefined;
@@ -34,9 +33,8 @@ export interface ProgressStats {
 export interface AnimeSite {
     domains: string[];
     iframe_src: string[];
-    /** Also scrape progress from a direct video in the main page. */
     directVideo?: boolean;
-    /** Trusted HTTPS cover hosts, including their subdomains. Does not grant script access. */
+    // Cover hosts include subdomains and do not grant script access.
     coverDomains?: readonly string[];
     getAnimeMetadata: () => AnimeMetadata;
     getProgressStats: () => ProgressStats;
@@ -51,7 +49,6 @@ export interface AnimeState {
     isPaused: boolean;
     currentMs: number;
     durationMs: number;
-    /** Whether Discord should receive timestamps (progress bar). Defaults to true. */
     showProgress?: boolean;
     activityName?: string;
     siteKey?: string;
@@ -96,12 +93,7 @@ export type RuntimeMessage =
 export interface StatusResponse {
     hasToken: boolean;
     isGatewayReady: boolean;
-    activityEnabled?: boolean;
-    privacyEnabled?: boolean;
     authError?: string | null;
-    currentAnime: AnimeState | null;
-    resetActivityTimeout?: number;
-    checkActivityInterval?: number;
 }
 
 export interface LoginResponse {

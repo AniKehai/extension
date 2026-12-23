@@ -1,5 +1,6 @@
 import type { UserStatsResponse } from "@/shared/api";
 import type {
+    DiscordUser,
     LoginResponse,
     RuntimeMessage,
     SimpleResponse,
@@ -11,6 +12,13 @@ async function request<Response>(message: RuntimeMessage): Promise<Response> {
     if (!response) throw new Error("AniKehai did not respond.");
     if (response.success === false) throw new Error(response.error);
     return response;
+}
+
+export async function getDiscordUser() {
+    const result = await request<{ user: DiscordUser | null }>({
+        type: "FETCH_DISCORD_USER",
+    });
+    return result.user;
 }
 
 export async function fetchUserStats(verifyMembership = false) {

@@ -1,4 +1,4 @@
-import { getStandardVideoStats } from "@/domains/scraper/parser";
+import { decodeEpisode, getStandardVideoStats } from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_PATH_REGEX = /^\/anime\/[^/]+\/([^/]+)\/?$/;
@@ -14,7 +14,9 @@ const anizoneStrategy: AnimeSite = {
 
         const title =
             document.querySelector("h1 > a")?.textContent?.trim() || null;
-        const episodeNumber = decodeURIComponent(match[1]);
+        const episodeNumber = decodeEpisode(match[1]);
+        if (!episodeNumber)
+            return { title: null, episode: null, coverUrl: null };
         const episode = `Episode ${episodeNumber}`;
 
         const episodeTitleCandidates = [
@@ -44,7 +46,7 @@ const anizoneStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default anizoneStrategy;

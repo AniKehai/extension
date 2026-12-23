@@ -1,16 +1,8 @@
-/**
- * Changelog API Client
- * Fetches and caches changelog entries from backend
- */
-
 import type { ChangelogEntry, ChangelogsQueryParams } from "@/shared/api";
 import { apiClient, safeApiCall } from "@/shared/api";
 import { changelogs as changelogsStorage } from "@/shared/storage";
 import { getExtensionVersion } from "@/shared/version";
 
-/**
- * Fetch changelogs from backend and update storage
- */
 export async function fetchChangelogs(
     params: ChangelogsQueryParams = {},
 ): Promise<ChangelogEntry[] | null> {
@@ -39,16 +31,10 @@ export async function fetchChangelogs(
     });
 }
 
-/**
- * Get cached changelogs from storage
- */
 export async function getCachedChangelogs(): Promise<ChangelogEntry[]> {
     return changelogsStorage.getValue();
 }
 
-/**
- * Subscribe to changelog changes
- */
 export function watchChangelogs(
     callback: (entries: ChangelogEntry[]) => void,
 ): () => void {

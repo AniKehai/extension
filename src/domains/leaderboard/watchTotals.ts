@@ -8,7 +8,7 @@ export interface ConfirmedWatchTime {
     seconds: Record<WatchPeriod, number>;
 }
 
-function periodStart(period: WatchPeriod, timestamp: number): number {
+export function periodStart(period: WatchPeriod, timestamp: number): number {
     const date = new Date(timestamp);
     date.setUTCHours(0, 0, 0, 0);
     switch (period) {

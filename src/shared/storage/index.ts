@@ -1,6 +1,5 @@
 export { backendJwt } from "./backendJwt";
 export { changelogs } from "./changelogs";
-export { contentScriptsInjected } from "./contentScriptsInjected";
 export { currentAnimeState } from "./currentAnime";
 export { installId } from "./installId";
 export { isGatewayReady } from "./isGatewayReady";

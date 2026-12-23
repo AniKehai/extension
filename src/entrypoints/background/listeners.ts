@@ -37,7 +37,6 @@ export function setupTabListeners(): void {
         if (hasActiveSession()) {
             if (rawState.tabId !== activeInfo.tabId) {
                 if (activityTimeout !== null) return;
-                // Switched away from the tracked tab — flush watchtime and start the reset timeout
                 logger.log(
                     "[listeners] Switched away from tracked tab, flushing watchtime",
                 );

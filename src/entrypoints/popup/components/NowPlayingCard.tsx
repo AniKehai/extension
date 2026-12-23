@@ -46,8 +46,6 @@ export function NowPlayingCard({ anime, active }: NowPlayingCardProps) {
         !!anime.updatedAt;
     const [_tick, setTick] = useState(0);
 
-    // Smoothly tick elapsed progress every 1s from the last published state
-    // without polling the background service worker.
     useEffect(() => {
         if (!ticking) return;
         const id = setInterval(() => setTick((t) => t + 1), 1000);

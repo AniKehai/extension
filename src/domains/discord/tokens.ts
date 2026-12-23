@@ -5,15 +5,43 @@ import { backendJwt } from "@/shared/storage/backendJwt";
 import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import { leaderboardOptIn } from "@/shared/storage/preferences";
 
-const TOKEN_KEYS = [
+export const TOKEN_KEYS = [
     "discord_token",
     "discord_refresh_token",
     "discord_token_expires_at",
 ];
 
-/**
- * Exchange Discord access token for backend JWT
- */
+export const OAUTH_KEYS = ["oauth_verifier", "oauth_state", "oauth_expires_at"];
+
+export async function clearDiscordSession(keys: string[] = TOKEN_KEYS) {
+    apiClient.setToken(null);
+    await Promise.all([
+        browser.storage.local.remove([...keys, "discord_user_data"]),
+        backendJwt.setValue(null),
+        userStatsStorage.setValue(null),
+        leaderboardOptIn.setValue(false),
+    ]);
+}
+
+export async function storeDiscordToken(
+    data: { access_token: string; refresh_token?: string; expires_in: number },
+    fallback?: string,
+) {
+    if (
+        typeof data.access_token !== "string" ||
+        !data.access_token ||
+        !(data.expires_in > 0) ||
+        !Number.isFinite(data.expires_in)
+    )
+        throw new Error("Discord returned an invalid token response.");
+    await browser.storage.local.set({
+        discord_token: data.access_token,
+        discord_refresh_token: data.refresh_token ?? fallback ?? null,
+        discord_token_expires_at: Date.now() + data.expires_in * 1000,
+    });
+    await exchangeForBackendToken(data.access_token);
+}
+
 let pendingExchange:
     | { accessToken: string; request: Promise<void> }
     | undefined;
@@ -28,7 +56,6 @@ export function exchangeForBackendToken(accessToken: string): Promise<void> {
 }
 
 async function exchange(accessToken: string): Promise<void> {
-    // Guard: only exchange if both accessToken and stored discord_token exist
     const storage = await browser.storage.local.get("discord_token");
     const storedToken = storage.discord_token;
     if (!accessToken || accessToken !== storedToken) {
@@ -44,7 +71,6 @@ async function exchange(accessToken: string): Promise<void> {
         });
         await backendJwt.setValue(response.token);
         apiClient.setToken(response.token);
-        // Sync leaderboard opt-in from server
         await leaderboardOptIn.setValue(response.user.leaderboardOptIn);
         logger.log(
             "[auth] Backend JWT obtained, guild member:",
@@ -80,6 +106,7 @@ async function performRefresh(): Promise<string | null> {
     try {
         const res = await fetch("https://discord.com/api/oauth2/token", {
             method: "POST",
+            signal: AbortSignal.timeout(15000),
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: body.toString(),
         });
@@ -90,15 +117,8 @@ async function performRefresh(): Promise<string | null> {
             "discord_refresh_token",
         );
         if (current.discord_refresh_token !== refreshToken) return null;
-        if (data.access_token) {
-            const expiresAt = Date.now() + data.expires_in * 1000;
-            await browser.storage.local.set({
-                discord_token: data.access_token,
-                discord_refresh_token: data.refresh_token ?? refreshToken,
-                discord_token_expires_at: expiresAt,
-            });
-            // Exchange the new Discord access token for a backend JWT
-            await exchangeForBackendToken(data.access_token);
+        if (res.ok && data.access_token) {
+            await storeDiscordToken(data, refreshToken);
             return data.access_token;
         }
 
@@ -106,17 +126,9 @@ async function performRefresh(): Promise<string | null> {
             logger.log(
                 "Token Refresh: refresh token rejected. Clearing tokens and backend auth.",
             );
-            await browser.storage.local.remove(TOKEN_KEYS);
-            await backendJwt.setValue(null);
-            await userStatsStorage.setValue(null);
-            apiClient.setToken(null);
-            await leaderboardOptIn.setValue(false);
+            await clearDiscordSession();
         } else {
-            logger.error(
-                "Token Refresh failed (tokens kept):",
-                res.status,
-                data,
-            );
+            logger.error("Token Refresh failed (tokens kept):", res.status);
         }
         return null;
     } catch (error) {

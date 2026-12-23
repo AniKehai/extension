@@ -1,3 +1,17 @@
+export function normalizeText(value: unknown): string | null {
+    return typeof value === "string"
+        ? value.replace(/\s+/g, " ").trim() || null
+        : null;
+}
+
+export function decodeEpisode(segment: string): string | null {
+    try {
+        return normalizeText(decodeURIComponent(segment));
+    } catch {
+        return null;
+    }
+}
+
 function parseClock(timeStr: string | null | undefined): number | null {
     if (!timeStr) return null;
 

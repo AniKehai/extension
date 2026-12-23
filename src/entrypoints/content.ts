@@ -1,16 +1,20 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { getContentScriptMatches } from "@/domains/scraper";
-import { type PlaybackMessage, pollPage } from "@/domains/scraper/pollPage";
+import {
+    type PlaybackMessage,
+    pollPage,
+    resetIdleState,
+} from "@/domains/scraper/pollPage";
+import { CHECK_ACTIVITY_INTERVAL } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 
 let settingsRevision = 0;
 
-let currentCheckInterval = 5;
+let currentCheckInterval = CHECK_ACTIVITY_INTERVAL;
 let currentDisabledSites = new Set<string>();
 
 let intervalId: number | null = null;
 
-// Context reference for invalidation checks
 let scriptCtx: ContentScriptContext | null = null;
 
 // Active instance handover: keyed by Symbol to allow cleanup of previous instance
@@ -34,11 +38,13 @@ function isContextInvalidatedError(err: unknown): boolean {
 async function sendPlaybackMessage(message: PlaybackMessage): Promise<void> {
     if (!isContextValid()) return;
     try {
-        await browser.runtime.sendMessage({
+        const result = await browser.runtime.sendMessage({
             ...message,
             sampledAt: Date.now(),
         });
+        if (message.type === "STOPPED" && !result?.success) resetIdleState();
     } catch (error) {
+        if (message.type === "STOPPED") resetIdleState();
         if (!isContextInvalidatedError(error)) logger.warn(message.type, error);
     }
 }
@@ -99,6 +105,7 @@ async function refreshPlayback(attempt = 0): Promise<void> {
         }
         currentCheckInterval = Math.max(1, settings.interval);
         currentDisabledSites = new Set(settings.disabled);
+        resetIdleState();
         startInterval();
         await scrapeAndSend();
         return;
@@ -120,15 +127,12 @@ export default defineContentScript({
     allFrames: true,
 
     async main(ctx) {
-        // Active instance handover: tear down previous instance if any
         const windowRecord = window as unknown as Record<symbol, unknown>;
         const previousCleanup = windowRecord[CLEANUP_KEY];
         if (typeof previousCleanup === "function") {
             try {
                 previousCleanup();
-            } catch {
-                // Ignore cleanup errors from previous instance
-            }
+            } catch {}
         }
 
         scriptCtx = ctx;
@@ -140,7 +144,6 @@ export default defineContentScript({
                         .sendMessage({ type: "NETWORK_RESTORED" })
                         .catch(() => {});
             });
-        // Cleanup helper to tear down this instance
         const cleanup = (): void => {
             if (intervalId) clearInterval(intervalId);
             intervalId = null;
@@ -149,13 +152,11 @@ export default defineContentScript({
             scriptCtx = null;
             if (!ctx.isInvalid)
                 browser.runtime.onMessage.removeListener(onSettings);
-            // Only delete if we're still the registered cleanup
             if (windowRecord[CLEANUP_KEY] === cleanup) {
                 delete windowRecord[CLEANUP_KEY];
             }
         };
 
-        // Register this instance's cleanup
         windowRecord[CLEANUP_KEY] = cleanup;
 
         ctx.addEventListener(window, "wxt:locationchange", () => {

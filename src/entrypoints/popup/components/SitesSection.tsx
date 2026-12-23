@@ -1,13 +1,13 @@
 import { ArrowUpRight, Search } from "lucide-react";
 import { memo, useState } from "react";
-import { strategyByKey } from "@/domains/scraper";
+import { strategies } from "@/domains/scraper";
 import { SiteIcon } from "@/shared/ui/components/SiteIcon";
 import { Switch } from "@/shared/ui/components/Switch";
 import type { SectionProps } from "./SettingsGroup";
 
-const sites = Object.entries(strategyByKey).map(([key, site]) => ({
-    key,
-    name: site.displayName ?? key,
+const sites = strategies.map((site) => ({
+    key: site.key,
+    name: site.displayName,
     domains: [...new Set(site.domains)],
 }));
 

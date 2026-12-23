@@ -1,15 +1,14 @@
-import { getStandardVideoStats } from "@/domains/scraper/parser";
+import {
+    decodeEpisode,
+    getStandardVideoStats,
+    normalizeText,
+} from "@/domains/scraper/parser";
 import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/([^/]+)\/?$/;
 
 const BOUNDARY_TEXT_REGEX =
     /^(?:Stream|FileMoon|Streamtape|SUB|DUB|Select Video Server|Servers?|Report|Share|Anify)$/i;
-
-const normalizeText = (value: string | null | undefined): string | null => {
-    const text = value?.replace(/\s+/g, " ").trim();
-    return text || null;
-};
 
 const escapeRegExp = (value: string): string =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -125,13 +124,15 @@ const anifyStrategy: AnimeSite = {
         "listeamed.net",
     ],
     directVideo: true,
-    coverDomains: ["anify.to", "www.anify.to"],
+    coverDomains: ["anify.to"],
 
     getAnimeMetadata: () => {
         const match = window.location.pathname.match(EPISODE_PATH_REGEX);
         if (!match?.[1]) return { title: null, episode: null, coverUrl: null };
 
-        const episodeNumber = decodeURIComponent(match[1]);
+        const episodeNumber = decodeEpisode(match[1]);
+        if (!episodeNumber)
+            return { title: null, episode: null, coverUrl: null };
         const episode = `Episode ${episodeNumber}`;
         const title =
             normalizeText(
@@ -171,7 +172,7 @@ const anifyStrategy: AnimeSite = {
         };
     },
 
-    getProgressStats: () => getStandardVideoStats(),
+    getProgressStats: getStandardVideoStats,
 };
 
 export default anifyStrategy;

@@ -2,12 +2,6 @@ import { ApiError, ApiTransport } from "./transport";
 
 export { ApiError } from "./transport";
 
-/**
- * Typed API Client for AniKehai Backend
- * Target: https://api.anikehai.workers.dev
- * Offline-resilient: core Discord RP works 100% if unset/unreachable
- */
-
 import type {
     AnalyticsPingRequest,
     AuthDiscordRequest,
@@ -25,8 +19,6 @@ import type {
 } from "./types";
 
 class ApiClient extends ApiTransport {
-    // ========== Auth ==========
-
     async authDiscord(
         request: AuthDiscordRequest,
     ): Promise<AuthDiscordResponse> {
@@ -36,8 +28,6 @@ class ApiClient extends ApiTransport {
         });
     }
 
-    // ========== Watch Time ==========
-
     async syncWatchTime(
         request: WatchTimeSyncRequest,
     ): Promise<WatchTimeSyncResponse> {
@@ -46,8 +36,6 @@ class ApiClient extends ApiTransport {
             body: JSON.stringify(request),
         });
     }
-
-    // ========== Leaderboard ==========
 
     async getLeaderboard(
         params: LeaderboardQueryParams = {},
@@ -63,8 +51,6 @@ class ApiClient extends ApiTransport {
         );
     }
 
-    // ========== User Preferences ==========
-
     async updatePreferences(
         request: UserPreferencesRequest,
     ): Promise<UserPreferencesResponse> {
@@ -76,8 +62,6 @@ class ApiClient extends ApiTransport {
             },
         );
     }
-
-    // ========== User Stats ==========
 
     async getUserStats(verifyMembership = false): Promise<UserStatsResponse> {
         const data = await this.request<UserStatsResponse>(
@@ -102,16 +86,12 @@ class ApiClient extends ApiTransport {
         return data;
     }
 
-    // ========== Analytics / Telemetry ==========
-
     async sendAnalyticsPing(request: AnalyticsPingRequest): Promise<void> {
         await this.request<void>("/v1/analytics/ping", {
             method: "POST",
             body: JSON.stringify(request),
         });
     }
-
-    // ========== Changelogs ==========
 
     async getChangelogs(
         params: ChangelogsQueryParams = {},
@@ -125,17 +105,13 @@ class ApiClient extends ApiTransport {
         );
     }
 
-    // ========== Public Stats ==========
-
     async getPublicStats(): Promise<PublicStatsResponse> {
         return this.request<PublicStatsResponse>("/v1/stats");
     }
 }
 
-// Singleton instance
 export const apiClient = new ApiClient();
 
-// Helper for offline-resilient calls
 export async function safeApiCall<T>(
     fn: () => Promise<T>,
     fallback: T | null = null,
@@ -144,7 +120,6 @@ export async function safeApiCall<T>(
         return await fn();
     } catch (e) {
         if (e instanceof ApiError) {
-            // Log but don't throw - core functionality must work offline
             console.warn("[api] Call failed:", e.code, e.message);
         } else {
             console.warn("[api] Unexpected error:", e);
