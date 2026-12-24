@@ -3,7 +3,9 @@ import { deadline, SYNC_MS } from "./syncSchedule";
 import { flushPending } from "./syncUpload";
 
 const ALARM_NAME = "leaderboard_heartbeat";
-export async function updateFlushAlarm(): Promise<void> {
+export async function updateFlushAlarm(
+    reason: "deadline" | "logout" = "deadline",
+): Promise<void> {
     let acc = await watchTimeAccumulator.getValue();
     const existing = await browser.alarms.get(ALARM_NAME);
     if (acc.optOutPending || acc.pendingMs < 1000) {
@@ -31,10 +33,10 @@ export async function updateFlushAlarm(): Promise<void> {
         acc = { ...acc, nextSyncAt: existing.scheduledTime };
     }
     let when = deadline(acc, now);
-    if (when <= now) {
+    if (when <= now || reason === "logout") {
         // Leave a recovery alarm in place if the worker stops mid-request.
         await browser.alarms.create(ALARM_NAME, { when: now + SYNC_MS });
-        await flushPending("deadline");
+        await flushPending(reason);
         acc = await watchTimeAccumulator.getValue();
         if (acc.optOutPending || acc.pendingMs < 1000) {
             await browser.alarms.clear(ALARM_NAME);

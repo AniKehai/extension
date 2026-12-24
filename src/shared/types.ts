@@ -67,7 +67,7 @@ export type RuntimeMessage =
     | { type: "GET_PLAYBACK_SETTINGS" }
     | { type: "NETWORK_RESTORED" | "RECONNECT_DISCORD" }
     | { type: "LOGIN_DISCORD" }
-    | { type: "LOGOUT_DISCORD" }
+    | { type: "LOGOUT_DISCORD"; confirmationId?: string }
     | { type: "SET_ACTIVITY_ENABLED"; enabled: boolean }
     | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
     | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
@@ -100,6 +100,14 @@ export interface LoginResponse {
     status: "token" | "pending" | "failed";
     error?: string;
 }
+
+export type LogoutResponse =
+    | { status: "logged_out" }
+    | {
+          status: "confirmation_required";
+          confirmationId: string;
+          pendingSeconds: number;
+      };
 
 export interface SimpleResponse {
     success: boolean;

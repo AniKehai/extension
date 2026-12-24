@@ -8,18 +8,18 @@ import {
 
 let queue = Promise.resolve();
 
-// All balance mutations share one queue. A consent write must report errors
-// to its caller without breaking subsequent playback ticks.
-function serialize(operation: () => Promise<void>): Promise<void> {
+// Account changes need the result or error. A failed operation must not block later ticks.
+export function serializeWatchTime<T>(operation: () => Promise<T>): Promise<T> {
     const result = queue.then(operation);
-    queue = result.catch((error: unknown) => {
-        logger.error("[watch-time]", error);
-    });
+    queue = result.then(
+        () => {},
+        (error: unknown) => logger.error("[watch-time]", error),
+    );
     return result;
 }
 
 export function enqueue(operation: () => Promise<void>): Promise<void> {
-    void serialize(operation);
+    void serializeWatchTime(operation);
     return queue;
 }
 
@@ -52,7 +52,7 @@ export function resetBaseline(
 }
 
 export function setOptOutPending(pending: boolean, token: string) {
-    return serialize(async () => {
+    return serializeWatchTime(async () => {
         const acc = await watchTimeAccumulator.getValue();
         if (!pending && !acc.optOutPending) return;
         if (pending && !(await leaderboardOptIn.getValue())) return;

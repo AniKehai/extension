@@ -1,12 +1,10 @@
 import {
     ExternalLink,
     Gauge,
-    LogOut,
     MessagesSquare,
     RefreshCw,
     Users,
 } from "lucide-react";
-import { motion } from "motion/react";
 import { useState } from "react";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
 import { AlertBanner } from "@/shared/ui/components/AlertBanner";
@@ -18,6 +16,7 @@ import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { getExtensionVersion } from "@/shared/version";
 import { AccountLeaderboard } from "./AccountLeaderboard";
 import { Diagnostics } from "./Diagnostics";
+import { LogoutButton } from "./LogoutButton";
 import type { SectionProps } from "./SettingsGroup";
 
 function MembershipCard({ status }: SectionProps) {
@@ -118,15 +117,7 @@ export function AccountSection({ status }: SectionProps) {
                         </p>
                     )}
                 </div>
-                <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.95 }}
-                    onClick={status.logout}
-                    className="flex shrink-0 items-center gap-1.5 rounded-lg border border-outline-variant px-2.5 py-2 text-xs font-semibold text-on-surface-variant transition-colors hover:border-error/40 hover:bg-error/10 hover:text-error"
-                >
-                    <LogOut size={14} aria-hidden />
-                    Log out
-                </motion.button>
+                <LogoutButton status={status} />
             </section>
 
             {status.error && (

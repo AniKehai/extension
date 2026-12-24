@@ -3,8 +3,6 @@ export {
     updateLeaderboardOptIn,
 } from "./client";
 export {
-    clearPendingWatchTime,
-    flushBeforeLogout,
     initHeartbeat,
     onHeartbeatAlarm,
     onSessionEnd,
