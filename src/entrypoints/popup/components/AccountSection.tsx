@@ -1,5 +1,4 @@
 import {
-    ChartNoAxesColumn,
     ExternalLink,
     Gauge,
     LogOut,
@@ -14,6 +13,7 @@ import { AlertBanner } from "@/shared/ui/components/AlertBanner";
 import { Avatar } from "@/shared/ui/components/Avatar";
 import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
+import { UsageStatistics } from "@/shared/ui/components/UsageStatistics";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { getExtensionVersion } from "@/shared/version";
 import { AccountLeaderboard } from "./AccountLeaderboard";
@@ -54,9 +54,9 @@ function MembershipCard({ status }: SectionProps) {
                 </h3>
             </div>
             <p className="mt-1.5 text-xs leading-5 text-on-surface-variant">
-                Unlock your watch-time stats and compete on the weekly
-                leaderboard. Join with your connected Discord account, then
-                check your membership.
+                Join with your linked Discord account, then check your
+                membership. Enable Public leaderboard below to share your watch
+                time with the community.
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
                 <a
@@ -145,13 +145,7 @@ export function AccountSection({ status }: SectionProps) {
             <AccountLeaderboard status={status} />
 
             <div className="flex flex-col gap-2">
-                <ToggleSwitch
-                    icon={ChartNoAxesColumn}
-                    checked={status.telemetryEnabled}
-                    onChange={status.toggleTelemetryEnabled}
-                    label="Daily usage statistics"
-                    description="Send your installation ID, browser, OS and extension version once a day."
-                />
+                <UsageStatistics status={status} />
                 <ToggleSwitch
                     icon={Gauge}
                     label="Reduce motion"

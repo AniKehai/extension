@@ -11,9 +11,10 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
         srcDir: "src",
         manifest: ({ browser, command }) => ({
             name: "AniKehai",
+            description:
+                "Show the anime you're watching on Discord with episode details, cover art and playback progress. Choose what to share.",
             ...(browser !== "firefox"
                 ? {
-                      key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu+VrTvAa1lImCgCA/7mHz/Uvrp5WojKj907yEZbFVzHI8opZitOZe2UsO0kJJg2vpz6SiGJqcswWheooujJiVWI8h2QVCwHnXXHRnrKfxTv9sLmTH8w3wyRwgibUPE+Yyc2GChRUjWJqH30FxrSxH47tbvnghJEZaqcmyAerPMwOSzOyGs6Qj5AZzHtMsCH6UHCf0wM+e1kLuqvXgm93Qsg7jOGlaK3zq84vqt2E1dzxwnv1DFyGVnA3YZYD3b8ShuGIeKHF+f3VmNGYoBaXEg5XWcFfIMcw64Igu2m0LMGBm7ix6bRLfZsQk1mPaZYA+XVb+Td3+4KOana94P1vtQIDAQAB",
                       externally_connectable: {
                           matches: [
                               "https://anikehai.app/*",
@@ -55,7 +56,13 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 manifest.version = browserVersion(version);
                 if (wxt.config.browser !== "firefox")
                     manifest.version_name = version;
-                if (wxt.config.command !== "build") return;
+                if (wxt.config.command === "serve") {
+                    const key =
+                        process.env.ANIKEHAI_CHROMIUM_PUBLIC_KEY?.trim();
+                    if (key && wxt.config.browser !== "firefox")
+                        manifest.key = key;
+                    return;
+                }
                 const playback = manifest.content_scripts?.find((script) =>
                     script.js?.includes("content-scripts/content.js"),
                 );

@@ -16,7 +16,7 @@ export function FeatureItem({ icon, title, delay = 0 }: FeatureItemProps) {
             className="flex w-full items-center gap-3 rounded-[12px] border border-outline-variant bg-surface-container p-3.25"
         >
             <div className="shrink-0 size-3.75 text-primary">{icon}</div>
-            <p className="font-sans font-normal text-[12px] text-on-surface leading-4 whitespace-nowrap">
+            <p className="font-sans font-normal text-[12px] text-on-surface leading-4">
                 {title}
             </p>
         </motion.div>

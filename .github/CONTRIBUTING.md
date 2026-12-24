@@ -53,4 +53,8 @@ Please do not use `--no-verify`. CI will fail anyway.
 
 Bump `version` in `package.json` only (the build test checks the manifest matches). Push a tag `vX.Y.Z` that equals it, and `release.yml` builds the Chrome, Firefox and Edge zips and publishes the release.
 
+For Chrome Web Store uploads, run `bun run zip:chrome` and select `.output/anikehai-<version>-chrome.zip`. All release ZIPs omit the manifest `key`.
+
+For a stable local extension ID, open **Package → View public key** in the Chrome Web Store dashboard. Copy the single-line Base64 value without the PEM headers into `.env.development.local` as `ANIKEHAI_CHROMIUM_PUBLIC_KEY=...`. Restart `bun run dev:chrome` or `bun run dev:edge`. Discord sign-in uses the redirect URL `https://<extension-id>.chromiumapp.org/`, so check that the ID matches the registered callback.
+
 Be kind in reviews. See the [Code of Conduct](./CODE_OF_CONDUCT.md).

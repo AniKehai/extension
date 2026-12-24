@@ -1,11 +1,12 @@
 import { BarChart, Tv, Zap } from "lucide-react";
 import { motion } from "motion/react";
+import { strategies } from "@/domains/scraper";
 import { FeatureItem } from "./FeatureItem";
 
 const features = [
     {
         icon: <Zap size={15} strokeWidth={2} />,
-        title: "Auto-syncs across 14 supported anime sites",
+        title: `Auto-syncs across ${strategies.length} supported anime sites`,
     },
     {
         icon: <Tv size={15} strokeWidth={2} />,
@@ -13,7 +14,7 @@ const features = [
     },
     {
         icon: <BarChart size={15} strokeWidth={2} />,
-        title: "Weekly watchtime tracking & server leaderboard",
+        title: "Optional public ranking by name and watch time",
     },
 ];
 

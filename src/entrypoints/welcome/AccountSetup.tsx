@@ -1,6 +1,7 @@
 import { Check, Link as LinkIcon, User } from "lucide-react";
 import { motion } from "motion/react";
 import { Panel } from "@/shared/ui/components/Panel";
+import { UsageStatistics } from "@/shared/ui/components/UsageStatistics";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
 
@@ -19,8 +20,9 @@ export function AccountSetup() {
                     Connect your Discord
                 </h1>
                 <p className="max-w-md font-sans text-[13px] leading-4.5 text-on-surface-variant">
-                    Link your Discord account to broadcast your anime activity
-                    and appear on the community leaderboard.
+                    Show anime activity on Discord. Public rankings share your
+                    Discord profile and watch time. They’re off for new
+                    accounts. Manage them in Account.
                 </p>
             </div>
 
@@ -65,6 +67,12 @@ export function AccountSetup() {
                     </div>
                 )}
             </div>
+
+            {!connected && (
+                <div className="w-full max-w-md">
+                    <UsageStatistics status={status} />
+                </div>
+            )}
 
             {connected ? (
                 <div className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-high px-6 py-2.5">

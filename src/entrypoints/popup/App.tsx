@@ -46,11 +46,7 @@ export default function App() {
                     transition={{ duration: 0.22, ease: "easeOut" }}
                     className="flex h-full w-full flex-col bg-surface"
                 >
-                    <LoginScreen
-                        onConnect={status.login}
-                        isConnecting={status.isAuthLoading}
-                        error={status.error}
-                    />
+                    <LoginScreen status={status} />
                 </motion.div>
             )}
         </AnimatePresence>

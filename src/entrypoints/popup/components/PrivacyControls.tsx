@@ -18,7 +18,7 @@ export function PrivacyControls({ status }: PrivacyControlsProps) {
                 icon={EyeOff}
                 iconClassName="text-primary"
                 label="Go Incognito"
-                description="Pause presence locally"
+                description="Show a private session without episode details"
                 checked={privacyEnabled}
                 onChange={togglePrivacy}
             />
@@ -26,7 +26,7 @@ export function PrivacyControls({ status }: PrivacyControlsProps) {
                 icon={CircleMinus}
                 iconClassName="text-on-surface-variant"
                 label="Hide Activity"
-                description="Appear offline on Discord"
+                description="Clear your anime activity on Discord"
                 checked={!activityEnabled}
                 onChange={(hidden) => toggleActivity(!hidden)}
             />
