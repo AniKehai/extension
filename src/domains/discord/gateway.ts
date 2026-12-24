@@ -1,5 +1,6 @@
 import { logger } from "@/shared/logger";
 import type { ActivityPayload } from "./activity";
+import { startHeartbeat } from "./gatewayHeartbeat";
 import { PresenceQueue } from "./presenceQueue";
 import { clearDiscordSession, refreshDiscordToken } from "./tokens";
 
@@ -9,13 +10,12 @@ type ReadyChangeCallback = (ready: boolean) => void;
 
 export class DiscordGateway {
     private ws: WebSocket | null = null;
-    private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+    private heartbeat: ReturnType<typeof startHeartbeat> | null = null;
     private isReady = false;
     private reconnectAttempts = 0;
     private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     private readonly presence = new PresenceQueue();
     private resume: Resume | null = null;
-    private seq: number | null = null;
     private onReadyChange: ReadyChangeCallback | null = null;
 
     private connecting: Promise<void> | null = null;
@@ -41,7 +41,6 @@ export class DiscordGateway {
             return;
         }
 
-        this.seq = null;
         if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout);
         this.reconnectTimeout = null;
 
@@ -77,10 +76,19 @@ export class DiscordGateway {
 
         const resume = this.resume?.token === token ? this.resume : null;
         this.resume = null;
-        this.seq = resume?.seq ?? null;
+        let seq = resume?.seq ?? null;
         let sessionId = resume?.sessionId;
         const currentWs = new WebSocket(`${GATEWAY}/?v=10&encoding=json`);
         this.ws = currentWs;
+
+        const reconnect = (canResume: boolean) => {
+            if (this.ws !== currentWs) return;
+            // Normal close codes invalidate the session we want to resume.
+            this.disconnect(false, canResume ? 4000 : undefined);
+            if (canResume && sessionId && seq !== null)
+                this.resume = { token, sessionId, seq };
+            this.scheduleReconnect();
+        };
 
         currentWs.onopen = () => {
             if (this.ws !== currentWs) return;
@@ -107,21 +115,31 @@ export class DiscordGateway {
             const { op, t, d, s } = payload;
             const data = typeof d === "object" ? d : null;
 
-            if (s !== undefined && s !== null) {
-                this.seq = s;
-            }
+            if (op === 0 && typeof s === "number") seq = s;
 
             if (op === 10) {
                 const interval = data?.heartbeat_interval;
                 if (
                     typeof interval !== "number" ||
                     !Number.isFinite(interval) ||
-                    interval < 1000
+                    interval < 1000 ||
+                    interval > 2_147_483_647
                 ) {
                     currentWs.close();
                     return;
                 }
-                this.startHeartbeat(interval);
+                if (this.heartbeat) return;
+                this.heartbeat = startHeartbeat(
+                    currentWs,
+                    interval,
+                    () => seq,
+                    () => {
+                        logger.warn(
+                            "[Gateway] Heartbeat failed, reconnecting.",
+                        );
+                        reconnect(true);
+                    },
+                );
                 if (resume) {
                     currentWs.send(
                         JSON.stringify({
@@ -138,14 +156,12 @@ export class DiscordGateway {
                 }
             }
 
-            if (op === 11) {
-                logger.log("[Gateway] Heartbeat ACK received");
-            }
+            if (op === 1) this.heartbeat?.send();
+            if (op === 11) this.heartbeat?.acknowledge();
 
             if (op === 7) {
                 logger.warn("[Gateway] Server requested reconnect (op 7)");
-                this.disconnect();
-                this.connect();
+                reconnect(true);
                 return;
             }
 
@@ -169,11 +185,7 @@ export class DiscordGateway {
 
             if (op === 9) {
                 // An invalid Gateway session does not revoke OAuth or leaderboard consent.
-                const seq = this.seq;
-                this.disconnect();
-                if (d === true && sessionId && seq !== null)
-                    this.resume = { token, sessionId, seq };
-                this.scheduleReconnect();
+                reconnect(d === true);
             }
         };
 
@@ -231,20 +243,9 @@ export class DiscordGateway {
         this.reconnectTimeout = setTimeout(() => this.connect(), backoff);
     }
 
-    private startHeartbeat(interval: number) {
-        this.stopHeartbeat();
-        this.heartbeatInterval = setInterval(() => {
-            if (this.ws?.readyState === WebSocket.OPEN) {
-                this.ws.send(JSON.stringify({ op: 1, d: this.seq }));
-            }
-        }, interval);
-    }
-
     private stopHeartbeat() {
-        if (this.heartbeatInterval) {
-            clearInterval(this.heartbeatInterval);
-            this.heartbeatInterval = null;
-        }
+        this.heartbeat?.stop();
+        this.heartbeat = null;
     }
 
     private identify(token: string) {
@@ -275,7 +276,7 @@ export class DiscordGateway {
         return this.presence.setActivity(state);
     }
 
-    public disconnect(forgetActivity = false) {
+    public disconnect(forgetActivity = false, closeCode?: number) {
         this.connectionGeneration++;
         this.connecting = null;
 
@@ -291,7 +292,7 @@ export class DiscordGateway {
         if (forgetActivity) this.reconnectAttempts = 0;
         const socket = this.ws;
         this.ws = null;
-        socket?.close();
+        socket?.close(closeCode);
         if (wasReady) {
             this.onReadyChange?.(false);
         }
