@@ -1,6 +1,7 @@
 import { Check, Link as LinkIcon, User } from "lucide-react";
 import { motion } from "motion/react";
 import { Panel } from "@/shared/ui/components/Panel";
+import { PendingSignIn } from "@/shared/ui/components/PendingSignIn";
 import { UsageStatistics } from "@/shared/ui/components/UsageStatistics";
 import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
 import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
@@ -85,6 +86,8 @@ export function AccountSetup() {
                         Connected as {displayName}
                     </span>
                 </div>
+            ) : status.cancelLogin ? (
+                <PendingSignIn onCancel={status.cancelLogin} />
             ) : (
                 <motion.button
                     type="button"

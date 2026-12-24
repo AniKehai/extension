@@ -1,21 +1,20 @@
-import { processLocalhostRedirect } from "@/domains/discord/auth";
+import { setupTabAuth } from "@/domains/discord/tabAuth";
 import { onSessionEnd } from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
-import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { cancelPendingInfo } from "./playbackEvents";
 import {
     activityTimeout,
     clearActivityTimeout,
     clearPresence,
+    gateway,
     isTrackedTab,
     resetActivityTimeout,
     timedOutSession,
 } from "./state";
 
-const handledAuthUrls = new Set<string>();
-
 export function setupTabListeners(): void {
+    setupTabAuth(() => gateway.connect());
     browser.tabs.onRemoved.addListener((tabId) => {
         cancelPendingInfo(tabId);
         if (isTrackedTab(tabId)) {
@@ -52,9 +51,8 @@ export function setupTabListeners(): void {
         }
     });
 
-    browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+    browser.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
         if (changeInfo.url) cancelPendingInfo(tabId);
-        const currentUrl = changeInfo.url ?? tab.url;
         // A destination outside the scraper's origin has no script to send STOPPED.
         if (changeInfo.url && isTrackedTab(tabId)) {
             const previous = getRawState().pageUrl ?? timedOutSession?.pageUrl;
@@ -64,45 +62,6 @@ export function setupTabListeners(): void {
             ) {
                 await clearPresence("navigation");
             }
-        }
-        if (!currentUrl?.startsWith(MOBILE_REDIRECT_URI)) return;
-        const callback = new URL(currentUrl);
-        const expected = new URL(MOBILE_REDIRECT_URI);
-        if (
-            callback.origin !== expected.origin ||
-            callback.pathname !== expected.pathname ||
-            !callback.searchParams.has("state")
-        )
-            return;
-        const { oauth_state } = await browser.storage.local.get("oauth_state");
-        if (
-            !oauth_state ||
-            callback.searchParams.get("state") !== oauth_state
-        ) {
-            return;
-        }
-
-        if (handledAuthUrls.has(currentUrl)) {
-            return;
-        }
-        handledAuthUrls.add(currentUrl);
-
-        try {
-            logger.log("[listeners] Intercepted mobile redirect callback");
-            const result = await processLocalhostRedirect(currentUrl);
-            if (result.success) {
-                logger.log(
-                    "[listeners] Mobile auth succeeded, connecting gateway",
-                );
-                const { gateway } = await import("./state");
-                await gateway.connect();
-            } else if (result.error) {
-                logger.error("[listeners] Mobile auth failed:", result.error);
-                await browser.storage.local.set({ auth_error: result.error });
-            }
-        } finally {
-            handledAuthUrls.delete(currentUrl);
-            await browser.tabs.remove(tabId).catch(() => {});
         }
     });
 }

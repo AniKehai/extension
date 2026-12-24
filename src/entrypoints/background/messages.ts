@@ -141,6 +141,7 @@ export function setupMessageListener(): void {
                     const storage = await browser.storage.local.get([
                         "discord_token",
                         "auth_error",
+                        "oauth_tab_id",
                     ]);
                     sendResponse({
                         hasToken:
@@ -148,6 +149,7 @@ export function setupMessageListener(): void {
                             !!storage.discord_token,
                         isGatewayReady: gateway.isConnected(),
                         authError: storage.auth_error || null,
+                        authTabId: storage.oauth_tab_id,
                     });
                     return;
                 }

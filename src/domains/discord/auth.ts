@@ -2,7 +2,8 @@ import { APPLICATION_ID, MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import type { LoginResponse } from "@/shared/types";
 import { fetchDiscordUser } from "./profile";
-import { OAUTH_KEYS, storeDiscordToken } from "./tokens";
+import { openAuthTab } from "./tabAuth";
+import { exchangeCodeForToken, OAUTH_KEYS, storeDiscordToken } from "./tokens";
 
 function base64Url(bytes: Uint8Array | ArrayBuffer) {
     return btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -84,7 +85,12 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             const code = responseUrlObj.searchParams.get("code");
             if (!code) throw new Error("No authorization code returned.");
 
-            await exchangeCodeForToken(code, redirectUri, verifier);
+            const token = await exchangeCodeForToken(
+                code,
+                redirectUri,
+                verifier,
+            );
+            await storeDiscordToken(token);
             await browser.storage.local.remove(OAUTH_KEYS);
 
             await fetchDiscordUser(true);
@@ -92,114 +98,14 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             return { status: "token" };
         }
 
-        // Only the tab-based flow needs state across background restarts.
-        await browser.storage.local.set({
-            oauth_verifier: verifier,
-            oauth_state: state,
-            oauth_expires_at: Date.now() + 10 * 60_000,
-        });
         const authUrl = buildAuthUrl(MOBILE_REDIRECT_URI, challenge, state);
-        await browser.tabs.create({ url: authUrl });
-
+        await openAuthTab(authUrl, state, verifier);
         return { status: "pending" };
     } catch (error) {
         logger.error("Auth Error:", error);
-        await browser.storage.local.remove(OAUTH_KEYS);
         return {
             status: "failed",
             error: error instanceof Error ? error.message : "Auth Error",
         };
-    }
-}
-
-async function exchangeCodeForToken(
-    code: string,
-    redirectUri: string,
-    verifier: string,
-) {
-    const body = new URLSearchParams({
-        client_id: APPLICATION_ID,
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: redirectUri,
-        code_verifier: verifier,
-    });
-
-    const res = await fetch("https://discord.com/api/oauth2/token", {
-        method: "POST",
-        signal: AbortSignal.timeout(15000),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-    });
-
-    const data = await res.json();
-    if (!res.ok) throw new Error("Failed to exchange code for token.");
-    await storeDiscordToken(data);
-}
-
-export async function processLocalhostRedirect(
-    urlStr: string,
-): Promise<{ success: boolean; error?: string }> {
-    try {
-        const url = new URL(urlStr);
-
-        const expected = new URL(MOBILE_REDIRECT_URI);
-        const session = await browser.storage.local.get(OAUTH_KEYS);
-        if (
-            url.origin !== expected.origin ||
-            url.pathname !== expected.pathname ||
-            !session.oauth_state ||
-            url.searchParams.get("state") !== session.oauth_state
-        ) {
-            return {
-                success: false,
-                error: "OAuth state mismatch. Please try logging in again.",
-            };
-        }
-        if (
-            typeof session.oauth_expires_at !== "number" ||
-            Date.now() >= session.oauth_expires_at ||
-            url.searchParams.has("error")
-        ) {
-            await browser.storage.local.remove(OAUTH_KEYS);
-            return {
-                success: false,
-                error: "Authorization expired or cancelled. Please try again.",
-            };
-        }
-
-        const code = url.searchParams.get("code");
-        if (!code) {
-            await browser.storage.local.remove(OAUTH_KEYS);
-            return {
-                success: false,
-                error: "No authorization code was returned.",
-            };
-        }
-
-        const verifier = session.oauth_verifier;
-
-        if (!verifier || typeof verifier !== "string") {
-            await browser.storage.local.remove(OAUTH_KEYS);
-            return {
-                success: false,
-                error: "Session verifier lost. Please try logging in again.",
-            };
-        }
-
-        await exchangeCodeForToken(code, MOBILE_REDIRECT_URI, verifier);
-        await browser.storage.local.remove(OAUTH_KEYS);
-
-        await fetchDiscordUser(true);
-
-        return { success: true };
-    } catch (e) {
-        logger.error("Mobile Exchange Error:", e);
-        await browser.storage.local.remove(OAUTH_KEYS);
-        const message =
-            e instanceof Error
-                ? e.message
-                : "Failed to exchange authorization code.";
-        return { success: false, error: message };
     }
 }

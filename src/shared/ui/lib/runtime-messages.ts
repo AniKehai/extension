@@ -42,6 +42,10 @@ export function loginDiscord(): Promise<LoginResponse> {
     return request({ type: "LOGIN_DISCORD" });
 }
 
+export function cancelDiscordLogin(tabId: number): Promise<SimpleResponse> {
+    return request({ type: "CANCEL_DISCORD_LOGIN", tabId });
+}
+
 export function logoutDiscord(
     confirmationId?: string,
 ): Promise<LogoutResponse> {
