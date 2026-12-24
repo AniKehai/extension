@@ -3,6 +3,8 @@ import type { ActivityPayload } from "./activity";
 import { PresenceQueue } from "./presenceQueue";
 import { clearDiscordSession, refreshDiscordToken } from "./tokens";
 
+const GATEWAY = "wss://gateway.discord.gg";
+type Resume = { token: string; sessionId: string; seq: number };
 type ReadyChangeCallback = (ready: boolean) => void;
 
 export class DiscordGateway {
@@ -12,6 +14,7 @@ export class DiscordGateway {
     private reconnectAttempts = 0;
     private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     private readonly presence = new PresenceQueue();
+    private resume: Resume | null = null;
     private seq: number | null = null;
     private onReadyChange: ReadyChangeCallback | null = null;
 
@@ -62,11 +65,21 @@ export class DiscordGateway {
         }
 
         if (generation !== this.connectionGeneration) return;
-        if (!token) return;
+        if (!token) {
+            const current = await browser.storage.local.get(
+                "discord_refresh_token",
+            );
+            if (generation !== this.connectionGeneration) return;
+            if (current.discord_refresh_token) this.scheduleReconnect();
+            else this.disconnect(true);
+            return;
+        }
 
-        const currentWs = new WebSocket(
-            "wss://gateway.discord.gg/?v=10&encoding=json",
-        );
+        const resume = this.resume?.token === token ? this.resume : null;
+        this.resume = null;
+        this.seq = resume?.seq ?? null;
+        let sessionId = resume?.sessionId;
+        const currentWs = new WebSocket(`${GATEWAY}/?v=10&encoding=json`);
         this.ws = currentWs;
 
         currentWs.onopen = () => {
@@ -74,12 +87,12 @@ export class DiscordGateway {
             logger.log("[Gateway] Connected to WebSocket");
         };
 
-        currentWs.onmessage = async (event) => {
+        currentWs.onmessage = (event) => {
             if (this.ws !== currentWs) return;
             let payload: {
                 op: number;
                 t?: string;
-                d?: Record<string, unknown>;
+                d?: Record<string, unknown> | boolean;
                 s?: number;
             };
             try {
@@ -92,13 +105,14 @@ export class DiscordGateway {
                 return;
             }
             const { op, t, d, s } = payload;
+            const data = typeof d === "object" ? d : null;
 
             if (s !== undefined && s !== null) {
                 this.seq = s;
             }
 
             if (op === 10) {
-                const interval = d?.heartbeat_interval;
+                const interval = data?.heartbeat_interval;
                 if (
                     typeof interval !== "number" ||
                     !Number.isFinite(interval) ||
@@ -108,7 +122,20 @@ export class DiscordGateway {
                     return;
                 }
                 this.startHeartbeat(interval);
-                this.identify(token);
+                if (resume) {
+                    currentWs.send(
+                        JSON.stringify({
+                            op: 6,
+                            d: {
+                                token: `Bearer ${token}`,
+                                session_id: resume.sessionId,
+                                seq: resume.seq,
+                            },
+                        }),
+                    );
+                } else {
+                    this.identify(token);
+                }
             }
 
             if (op === 11) {
@@ -122,7 +149,16 @@ export class DiscordGateway {
                 return;
             }
 
-            if (op === 0 && t === "READY") {
+            if (op === 0 && (t === "READY" || t === "RESUMED")) {
+                if (t === "READY") {
+                    // Only resume on the Discord origin allowed by the manifest.
+                    sessionId =
+                        typeof data?.session_id === "string" &&
+                        (data.resume_gateway_url === GATEWAY ||
+                            data.resume_gateway_url === `${GATEWAY}/`)
+                            ? data.session_id
+                            : undefined;
+                }
                 this.isReady = true;
                 this.reconnectAttempts = 0;
                 logger.log("[Gateway] Ready and authenticated!");
@@ -132,11 +168,12 @@ export class DiscordGateway {
             }
 
             if (op === 9) {
-                logger.log(
-                    "[Gateway] Session Invalidated. Clearing token and backend auth.",
-                );
-                this.disconnect(true);
-                await clearDiscordSession(["discord_token"]);
+                // An invalid Gateway session does not revoke OAuth or leaderboard consent.
+                const seq = this.seq;
+                this.disconnect();
+                if (d === true && sessionId && seq !== null)
+                    this.resume = { token, sessionId, seq };
+                this.scheduleReconnect();
             }
         };
 
@@ -181,11 +218,17 @@ export class DiscordGateway {
                 }
             }
 
-            const backoff = Math.min(1000 * 2 ** this.reconnectAttempts, 30000);
-            this.reconnectAttempts++;
-            logger.warn(`[Gateway] Reconnecting in ${backoff / 1000}s...`);
-            this.reconnectTimeout = setTimeout(() => this.connect(), backoff);
+            this.scheduleReconnect();
         };
+    }
+
+    private scheduleReconnect() {
+        if (this.reconnectTimeout) return;
+        const backoff = Math.min(
+            1000 * 2 ** this.reconnectAttempts++ + Math.random() * 1000,
+            30000,
+        );
+        this.reconnectTimeout = setTimeout(() => this.connect(), backoff);
     }
 
     private startHeartbeat(interval: number) {
@@ -244,8 +287,11 @@ export class DiscordGateway {
             this.reconnectTimeout = null;
         }
         this.presence.detach(forgetActivity);
-        this.ws?.close();
+        this.resume = null;
+        if (forgetActivity) this.reconnectAttempts = 0;
+        const socket = this.ws;
         this.ws = null;
+        socket?.close();
         if (wasReady) {
             this.onReadyChange?.(false);
         }

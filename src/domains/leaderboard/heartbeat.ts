@@ -14,6 +14,7 @@ import { updateFlushAlarm } from "./syncAlarm";
 import { deadline } from "./syncSchedule";
 import { flushPending } from "./syncUpload";
 import { enqueue, getOwner, resetBaseline } from "./watchTimeQueue";
+import { reconcileWatchTime } from "./watchTimeRecovery";
 
 const MAX_WALL_DELTA_MS = 30_000;
 const MAX_PLAYBACK_RATE = 2.5;
@@ -38,14 +39,7 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
                 backendJwt.getValue(),
                 disabledSites.getValue(),
             ]);
-        if (acc.optOutPending) {
-            const owner = await getOwner();
-            if (owner && acc.owner && acc.owner !== owner) {
-                await watchTimeAccumulator.removeValue();
-                await updateFlushAlarm();
-            }
-            return;
-        }
+        if (acc.optOutPending) return;
         const eligible =
             activeSession &&
             activity &&
@@ -59,12 +53,7 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
         if (!eligible && acc.lastTickAt === null && acc.lastVideoMs === null)
             return;
         const owner = await getOwner();
-        if (!owner) return;
-        if (acc.owner && acc.owner !== owner) {
-            await watchTimeAccumulator.removeValue();
-            await updateFlushAlarm();
-            return;
-        }
+        if (!owner || (acc.owner && acc.owner !== owner)) return;
         let pendingMs = acc.pendingMs;
         const wallMs = now - (acc.lastTickAt ?? now);
         const videoMs = tick.currentMs - (acc.lastVideoMs ?? tick.currentMs);
@@ -150,18 +139,17 @@ export function initHeartbeat(): Promise<void> {
                 await watchTimeAccumulator.setValue(resetBaseline(acc));
             });
     });
+    const reconcile = () =>
+        enqueue(async () => {
+            await reconcileWatchTime();
+            await updateFlushAlarm();
+        });
+    backendJwt.watch(() => void reconcile());
     leaderboardOptIn.watch((enabled) => {
-        if (!enabled) void clearPendingWatchTime();
+        if (!enabled) void reconcile();
     });
     return enqueue(async () => {
-        // A worker can stop after persisting confirmed consent but before
-        // its storage watcher has finished clearing the old balance.
-        if (
-            (await watchTimeAccumulator.getValue()).optOutPending &&
-            !(await leaderboardOptIn.getValue())
-        ) {
-            await watchTimeAccumulator.removeValue();
-        }
+        await reconcileWatchTime();
         // Import the previous session-only balance once on upgrade.
         const old = await browser.storage.session?.get("watchtime_accumulator");
         const legacy = old?.watchtime_accumulator as
@@ -173,6 +161,7 @@ export function initHeartbeat(): Promise<void> {
             if (
                 !current.owner &&
                 owner &&
+                (!legacy.owner || legacy.owner === owner) &&
                 (await leaderboardOptIn.getValue())
             ) {
                 const { batches: _, ...balance } = resetBaseline(legacy);

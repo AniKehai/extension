@@ -1,8 +1,6 @@
 import { apiClient } from "@/shared/api";
 import { APPLICATION_ID } from "@/shared/constants";
 import { logger } from "@/shared/logger";
-import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
-import { leaderboardOptIn } from "@/shared/storage/preferences";
 import { BACKEND_RETRY_ALARM, recoverBackendSession } from "./backendSession";
 
 export const TOKEN_KEYS = [
@@ -19,12 +17,12 @@ export async function clearDiscordSession(keys: string[] = TOKEN_KEYS) {
         browser.storage.local.remove([
             ...keys,
             "discord_user_data",
+            "user_stats",
+            "leaderboard_opt_in",
             "backend_jwt",
             "backend_auth_retry",
         ]),
         browser.alarms.clear(BACKEND_RETRY_ALARM),
-        userStatsStorage.setValue(null),
-        leaderboardOptIn.setValue(false),
     ]);
 }
 
