@@ -116,6 +116,7 @@ export interface ChangelogsQueryParams {
 }
 
 export interface PublicStatsResponse {
+    totalInstalls: number;
     dailyActiveUsers: number;
     weeklyActiveUsers: number;
 }
