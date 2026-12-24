@@ -1,23 +1,14 @@
-# AniKehai
-
-<div align="center">
-    <img src="./.github/assets/discord-activity.png" width="400" height="auto" alt="discord-activity">
-</div>
-
-A lightweight, standalone browser extension that shows the anime you are watching on your Discord profile (Rich Presence). No desktop app needed.
+[![AniKehai — Share your anime on Discord. The extension shows the current episode, cover art and playback progress.](.github/assets/github-banner-1280x640.png)](https://anikehai.app/)
 
 <div align="center">
 
-[![Website](https://img.shields.io/badge/website-anikehai.app-7c5cff?style=flat&logo=vercel)](https://anikehai.app/)
-![Stars](https://img.shields.io/github/stars/AniKehai/extension?style=flat)
-![Forks](https://img.shields.io/github/forks/AniKehai/extension?style=flat)
-![Version](https://img.shields.io/github/v/release/AniKehai/extension?style=flat)
+<!-- ACTIVITY:START -->
+![Total installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.anikehai.app%2Fv1%2Fstats&query=%24.totalInstalls&label=total%20installs&color=8b5cf6&cacheSeconds=21600)
+![Daily active users](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.anikehai.app%2Fv1%2Fstats&query=%24.dailyActiveUsers&label=daily%20active&color=8b5cf6&cacheSeconds=21600)
+![Weekly active users](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.anikehai.app%2Fv1%2Fstats&query=%24.weeklyActiveUsers&label=weekly%20active&color=8b5cf6&cacheSeconds=21600)
+<!-- ACTIVITY:END -->
 
-<!-- DOWNLOADS:START -->
-![GitHub Downloads](https://img.shields.io/badge/github_downloads-916-blue?style=flat&labelColor=555555)
-![Firefox Weekly Downloads](https://img.shields.io/badge/firefox_weekly_downloads-9-blue?style=flat&labelColor=555555)
-![Firefox Active Users](https://img.shields.io/badge/firefox_active_users-48-blue?style=flat&labelColor=555555)
-<!-- DOWNLOADS:END -->
+[Supported sites](https://anikehai.app/#sites) · [Troubleshooting](https://anikehai.app/troubleshooting) · [Join Discord](https://discord.gg/3MBMWCJs8d)
 
 <p align=center>
 <a href="https://discord.gg/3MBMWCJs8d"><img src="https://invidget.switchblade.xyz/3MBMWCJs8d"></a>
@@ -25,57 +16,50 @@ A lightweight, standalone browser extension that shows the anime you are watchin
 
 </div>
 
-Website: [anikehai.app](https://anikehai.app/) has install guides, the supported-site list and an FAQ.
+## Install
+
+| Browser                     | Get AniKehai                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Firefox · Desktop & Android | [Add to Firefox](https://addons.mozilla.org/en-US/firefox/addon/anikehai/)                                    |
+| Edge · Desktop & Android    | [Get it on Edge](https://microsoftedge.microsoft.com/addons/detail/anikehai/dakljfkcpimaaolpikgogaenlikiemha) |
+| Chrome · Desktop            | [Latest release](https://github.com/AniKehai/extension/releases/latest) · See Chrome setup below              |
+
+<details>
+<summary><strong>Chrome setup</strong> · 3 steps</summary>
+
+1. From the [latest release](https://github.com/AniKehai/extension/releases/latest), download the file ending in `-chrome.zip`. Extract it to a folder you’ll keep.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder containing `manifest.json`.
+
+</details>
+
+<details>
+<summary><strong>Kiwi or Lemur</strong> · Android</summary>
+
+1. Download the file ending in `-chrome.zip` from the [latest release](https://github.com/AniKehai/extension/releases/latest). Leave it zipped.
+2. Open **Extensions** in your browser menu and enable **Developer mode**.
+3. Tap **+ (from .zip)** and select the ZIP.
+
+</details>
+
+## Start watching
+
+1. Open **AniKehai** → **Link with Discord** and approve the connection.
+2. Keep Discord open in the app or browser with the same account.
+3. Play an episode on a [supported site](https://anikehai.app/#sites). Check **Now** to see what’s playing.
+
+**Nothing on your profile?** Check Discord’s **Activity Privacy** settings and make sure **Hide Activity** is off in AniKehai.
+
+## Choose what you share
+
+- **Go Incognito** shows _Anime — Private Session_ instead of episode details.
+- **Hide Activity** clears your anime status while you stay signed in.
+- **Sites** lets you turn sharing off for individual websites.
+
+[Privacy policy](https://anikehai.app/privacy) · [Report a bug or request a site](https://github.com/AniKehai/extension/issues/new/choose)
 
 ---
 
-## Install
+Want to contribute? Ask the developer in [Discord](https://discord.gg/3MBMWCJs8d) first, then follow the [contribution guide](.github/CONTRIBUTING.md).
 
-**Firefox (Desktop & Android)**
-Open the [Firefox Add-ons page](https://addons.mozilla.org/en-US/firefox/addon/anikehai/) and click **Add to Firefox**.
-
-**Microsoft Edge (Desktop & Android)**
-Open the [Edge Add-ons page](https://microsoftedge.microsoft.com/addons/detail/anikehai/dakljfkcpimaaolpikgogaenlikiemha) and click **Get**.
-
-**Chrome (Desktop)**
-Not in the Chrome Web Store yet, so install it by hand:
-
-1. Download the `chrome` zip from the [latest release](https://github.com/AniKehai/extension/releases/latest).
-2. Unzip it into a normal folder.
-3. Open `chrome://extensions` and turn on **Developer mode**.
-4. Click **Load unpacked** and pick the unzipped folder.
-
-**Android (Kiwi / Lemur)**
-
-1. Install [Kiwi Browser](https://github.com/kiwibrowser/src.next/releases/tag/14310011181).
-2. Download the `chrome` zip from the [latest release](https://github.com/AniKehai/extension/releases/latest) to your phone.
-3. In Kiwi, open the menu (⋮) → **Extensions** and turn on **Developer mode**.
-4. Tap **+ (from .zip/.crx/.user.js)** and pick the zip.
-
-**Then**
-
-1. Open the extension popup and click **Link with Discord**.
-2. Open an episode on a [supported site](https://anikehai.app/#sites). Your status updates by itself.
-
-> Keep Discord open (app or website) with the same account you linked.
-
-## Features
-
-- **Rich Presence:** title, episode, episode name, and Watching / Paused.
-- **Progress bar:** elapsed and remaining time through Discord timestamps.
-- **Cover art:** sites with protected images (like AnimePahe) use the AniList API.
-- **Privacy mode:** Discord only shows "Anime - Private Session".
-- **Broadcast toggle:** turn sharing off without logging out.
-- **No middleman:** the extension talks directly to Discord. Nothing runs outside your browser.
-
-## Contributing
-
-Want to contribute? Ask the developer in the [community Discord server](https://discord.gg/3MBMWCJs8d) before you start. Share what you’d like to fix, add, or improve.
-
-See the [contribution guide](./.github/CONTRIBUTING.md) for setup and pull request instructions. Report security issues privately using the [security policy](./.github/SECURITY.md).
-
-## License
-
-Distributed under the [MIT License](/LICENSE).
-
-<p align="center">Made with ❤️ by Minkxx</p>
+Made by **Minkxx** · [MIT License](LICENSE) · [Report a security issue privately](.github/SECURITY.md)
