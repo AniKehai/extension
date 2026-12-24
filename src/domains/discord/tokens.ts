@@ -9,7 +9,12 @@ export const TOKEN_KEYS = [
     "discord_token_expires_at",
 ];
 
-export const OAUTH_KEYS = ["oauth_verifier", "oauth_state", "oauth_expires_at"];
+export const OAUTH_KEYS = [
+    "oauth_verifier",
+    "oauth_state",
+    "oauth_expires_at",
+    "oauth_tab_id",
+];
 
 export async function clearDiscordSession(keys: string[] = TOKEN_KEYS) {
     apiClient.setToken(null);
@@ -26,8 +31,39 @@ export async function clearDiscordSession(keys: string[] = TOKEN_KEYS) {
     ]);
 }
 
-export async function storeDiscordToken(
-    data: { access_token: string; refresh_token?: string; expires_in: number },
+export async function exchangeCodeForToken(
+    code: string,
+    redirectUri: string,
+    verifier: string,
+) {
+    const body = new URLSearchParams({
+        client_id: APPLICATION_ID,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+    });
+
+    const res = await fetch("https://discord.com/api/oauth2/token", {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error("Failed to exchange code for token.");
+    return data;
+}
+
+type DiscordToken = {
+    access_token: string;
+    refresh_token?: string;
+    expires_in: number;
+};
+
+export async function persistDiscordCredentials(
+    data: DiscordToken,
     fallback?: string,
 ) {
     if (
@@ -44,6 +80,10 @@ export async function storeDiscordToken(
         discord_refresh_token: data.refresh_token ?? fallback ?? null,
         discord_token_expires_at: Date.now() + data.expires_in * 1000,
     });
+}
+
+export async function storeDiscordToken(data: DiscordToken, fallback?: string) {
+    await persistDiscordCredentials(data, fallback);
     await recoverBackendSession();
 }
 

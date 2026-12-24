@@ -15,6 +15,7 @@ import {
 import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
 import type { ViewName } from "../../../shared/types";
 import {
+    cancelDiscordLogin,
     fetchUserStats,
     getStatus,
     loginDiscord,
@@ -37,6 +38,7 @@ export function useExtensionStatus() {
         null,
     );
     const [isBootstrapping, setIsBootstrapping] = useState(true);
+    const [authTabId, setAuthTabId] = useState<number>();
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const preferences = usePlaybackPreferences(setError);
@@ -45,13 +47,17 @@ export function useExtensionStatus() {
 
     const statusRevision = useRef(0);
     const gatewayRevision = useRef(0);
+    const authTabRevision = useRef(0);
     const refresh = useCallback(async (forceStatsFetch = false) => {
         try {
             const revision = ++statusRevision.current;
             const gatewayAtStart = gatewayRevision.current;
+            const authTabAtStart = authTabRevision.current;
             const res = await getStatus();
             if (revision !== statusRevision.current) return;
             setIsAuthenticated(res.hasToken);
+            if (authTabAtStart === authTabRevision.current)
+                setAuthTabId(res.authTabId);
             if (gatewayAtStart === gatewayRevision.current)
                 setIsGatewayReady(res.isGatewayReady);
 
@@ -157,6 +163,13 @@ export function useExtensionStatus() {
                 }
             }
 
+            if (changes.oauth_tab_id) {
+                authTabRevision.current++;
+                const id = changes.oauth_tab_id.newValue;
+                setAuthTabId(typeof id === "number" ? id : undefined);
+                setIsAuthLoading(false);
+            }
+
             if (changes.auth_error) {
                 const nextError = changes.auth_error.newValue;
                 if (typeof nextError === "string" && nextError.length > 0) {
@@ -205,6 +218,17 @@ export function useExtensionStatus() {
             setIsAuthLoading(false);
         }
     }, [refresh]);
+
+    const cancelLogin = useCallback(async () => {
+        if (authTabId === undefined) return;
+        try {
+            await cancelDiscordLogin(authTabId);
+        } catch {
+            setError(
+                "Could not cancel sign-in. Close the Discord sign-in tab to try again.",
+            );
+        }
+    }, [authTabId]);
 
     const logout = useCallback(
         async (confirmationId?: string) => {
@@ -266,6 +290,7 @@ export function useExtensionStatus() {
         view,
         setView,
         login,
+        cancelLogin: authTabId === undefined ? undefined : cancelLogin,
         logout,
         refreshUserStats,
         refresh,

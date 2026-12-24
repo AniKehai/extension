@@ -67,6 +67,7 @@ export type RuntimeMessage =
     | { type: "GET_PLAYBACK_SETTINGS" }
     | { type: "NETWORK_RESTORED" | "RECONNECT_DISCORD" }
     | { type: "LOGIN_DISCORD" }
+    | { type: "CANCEL_DISCORD_LOGIN"; tabId: number }
     | { type: "LOGOUT_DISCORD"; confirmationId?: string }
     | { type: "SET_ACTIVITY_ENABLED"; enabled: boolean }
     | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
@@ -94,6 +95,7 @@ export interface StatusResponse {
     hasToken: boolean;
     isGatewayReady: boolean;
     authError?: string | null;
+    authTabId?: number;
 }
 
 export interface LoginResponse {

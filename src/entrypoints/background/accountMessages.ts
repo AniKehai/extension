@@ -1,4 +1,5 @@
 import { fetchDiscordUser, loginWithDiscord } from "@/domains/discord";
+import { cancelAuthTab } from "@/domains/discord/tabAuth";
 import {
     fetchUserStats,
     onHeartbeatAlarm,
@@ -36,6 +37,12 @@ export async function handleAccountMessage(
                 error: err instanceof Error ? err.message : "Error",
             });
         }
+        return;
+    }
+
+    if (message.type === "CANCEL_DISCORD_LOGIN") {
+        await cancelAuthTab(message.tabId);
+        sendResponse({ success: true });
         return;
     }
 
