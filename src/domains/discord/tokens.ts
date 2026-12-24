@@ -1,9 +1,9 @@
 import { apiClient } from "@/shared/api";
 import { APPLICATION_ID } from "@/shared/constants";
 import { logger } from "@/shared/logger";
-import { backendJwt } from "@/shared/storage/backendJwt";
 import { userStats as userStatsStorage } from "@/shared/storage/leaderboard";
 import { leaderboardOptIn } from "@/shared/storage/preferences";
+import { BACKEND_RETRY_ALARM, recoverBackendSession } from "./backendSession";
 
 export const TOKEN_KEYS = [
     "discord_token",
@@ -16,8 +16,13 @@ export const OAUTH_KEYS = ["oauth_verifier", "oauth_state", "oauth_expires_at"];
 export async function clearDiscordSession(keys: string[] = TOKEN_KEYS) {
     apiClient.setToken(null);
     await Promise.all([
-        browser.storage.local.remove([...keys, "discord_user_data"]),
-        backendJwt.setValue(null),
+        browser.storage.local.remove([
+            ...keys,
+            "discord_user_data",
+            "backend_jwt",
+            "backend_auth_retry",
+        ]),
+        browser.alarms.clear(BACKEND_RETRY_ALARM),
         userStatsStorage.setValue(null),
         leaderboardOptIn.setValue(false),
     ]);
@@ -36,50 +41,12 @@ export async function storeDiscordToken(
         throw new Error("Discord returned an invalid token response.");
     await browser.storage.local.set({
         discord_token: data.access_token,
+        backend_auth_retry: null,
+        ...(!fallback && { backend_jwt: null }),
         discord_refresh_token: data.refresh_token ?? fallback ?? null,
         discord_token_expires_at: Date.now() + data.expires_in * 1000,
     });
-    await exchangeForBackendToken(data.access_token);
-}
-
-let pendingExchange:
-    | { accessToken: string; request: Promise<void> }
-    | undefined;
-export function exchangeForBackendToken(accessToken: string): Promise<void> {
-    if (pendingExchange?.accessToken === accessToken)
-        return pendingExchange.request;
-    const request = exchange(accessToken).finally(() => {
-        if (pendingExchange?.request === request) pendingExchange = undefined;
-    });
-    pendingExchange = { accessToken, request };
-    return request;
-}
-
-async function exchange(accessToken: string): Promise<void> {
-    const storage = await browser.storage.local.get("discord_token");
-    const storedToken = storage.discord_token;
-    if (!accessToken || accessToken !== storedToken) {
-        return;
-    }
-
-    try {
-        const response = await apiClient.authDiscord({ accessToken });
-        const current = await browser.storage.local.get("discord_token");
-        if (current.discord_token !== accessToken) return;
-        await browser.storage.local.set({
-            watch_owner: response.user.discordId,
-        });
-        await backendJwt.setValue(response.token);
-        apiClient.setToken(response.token);
-        await leaderboardOptIn.setValue(response.user.leaderboardOptIn);
-        logger.log(
-            "[auth] Backend JWT obtained, guild member:",
-            response.user.isGuildMember,
-        );
-    } catch (e) {
-        logger.error("[auth] Failed to exchange for backend token:", e);
-        // Don't throw - core Discord RP should still work
-    }
+    await recoverBackendSession();
 }
 
 let inFlightRefresh: Promise<string | null> | null = null;

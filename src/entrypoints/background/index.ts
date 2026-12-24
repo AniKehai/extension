@@ -1,4 +1,8 @@
 import { fetchDiscordUser } from "@/domains/discord";
+import {
+    BACKEND_RETRY_ALARM,
+    recoverBackendSession,
+} from "@/domains/discord/backendSession";
 import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
 import { sendAnalyticsPing } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
@@ -58,6 +62,8 @@ export default defineBackground(() => {
     browser.alarms.onAlarm.addListener((alarm) => {
         if (alarm.name === "leaderboard_heartbeat") {
             void onHeartbeatAlarm();
+        } else if (alarm.name === BACKEND_RETRY_ALARM) {
+            void recoverBackendSession();
         }
     });
 
@@ -74,7 +80,11 @@ export default defineBackground(() => {
                 typeof storage.discord_token === "string" &&
                 storage.discord_token.length > 0
             ) {
-                await Promise.all([gateway.connect(), fetchDiscordUser(true)]);
+                await Promise.all([
+                    gateway.connect(),
+                    fetchDiscordUser(true),
+                    recoverBackendSession(),
+                ]);
             }
         })
         .catch((error) =>
