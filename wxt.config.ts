@@ -11,6 +11,8 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
         srcDir: "src",
         manifest: ({ browser, command }) => ({
             name: "AniKehai",
+            description:
+                "Show the anime you're watching on Discord with episode details, cover art and playback progress. Choose what to share.",
             ...(browser !== "firefox"
                 ? {
                       externally_connectable: {

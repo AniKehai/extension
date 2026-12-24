@@ -89,27 +89,39 @@ export function AccountLeaderboard({ status }: SectionProps) {
             <div className="flex items-center gap-3 border-t border-outline-variant px-3.5 py-2.5">
                 <div className="flex-1">
                     <p className="text-[13px] font-semibold text-on-surface">
-                        Weekly leaderboard
+                        Public leaderboard
                     </p>
                     <p className="text-xs leading-4 text-on-surface-variant">
-                        {paused
-                            ? "Sharing is paused. Retry to discard unsynced time, or switch on to resume sharing."
-                            : "Share anonymized watch time as a Discord server member. Opting out discards unsynced time."}
+                        Sync watch time. For server members, rankings show your
+                        Discord ID, username, display name, avatar, rank and
+                        watch time publicly. Turning this off discards unsynced
+                        time.
                     </p>
                     {paused && (
-                        <button
-                            type="button"
-                            className="mt-1 text-xs font-semibold text-primary hover:underline"
-                            onClick={() => status.toggleLeaderboardOptIn(false)}
-                        >
-                            Retry opt-out
-                        </button>
+                        <>
+                            <p
+                                role="status"
+                                className="mt-1 text-xs text-amber"
+                            >
+                                Sharing paused. Retry to opt out or switch on to
+                                resume.
+                            </p>
+                            <button
+                                type="button"
+                                className="mt-1 text-xs font-semibold text-primary hover:underline"
+                                onClick={() =>
+                                    status.toggleLeaderboardOptIn(false)
+                                }
+                            >
+                                Retry opt-out
+                            </button>
+                        </>
                     )}
                 </div>
                 <Switch
                     checked={!paused && status.leaderboardOptIn}
                     onChange={status.toggleLeaderboardOptIn}
-                    label="Weekly leaderboard participation"
+                    label="Public leaderboard participation"
                 />
             </div>
         </section>

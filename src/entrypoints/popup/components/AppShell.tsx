@@ -26,7 +26,11 @@ const slides = {
 function ViewPanel({
     status,
     direction,
-}: AppShellProps & { direction: number }) {
+    onChange,
+}: AppShellProps & {
+    direction: number;
+    onChange: (next: ExtensionStatus["view"]) => void;
+}) {
     const present = useIsPresent();
     const { view, currentAnime } = status;
     const fade = view === "sites" || view === "account";
@@ -74,6 +78,9 @@ function ViewPanel({
                     </div>
                     <PrivacyControls status={status} />
                     <StableWatchTime
+                        onManage={
+                            !status.leaderboardOptIn ? onChange : undefined
+                        }
                         todaySeconds={status.watchSeconds("daily")}
                         weekSeconds={status.watchSeconds("weekly")}
                     />
@@ -116,6 +123,7 @@ export function AppShell({ status }: AppShellProps) {
                         key={status.view}
                         status={status}
                         direction={direction}
+                        onChange={changeView}
                     />
                 </AnimatePresence>
             </div>

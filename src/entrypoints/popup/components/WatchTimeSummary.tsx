@@ -6,6 +6,7 @@ import { formatWatchTime } from "./formatWatchTime";
 interface WatchTimeSummaryProps {
     todaySeconds: number;
     weekSeconds: number;
+    onManage?: (view: "account") => void;
 }
 
 interface StatCardProps {
@@ -50,10 +51,22 @@ function StatCard({
 export function WatchTimeSummary({
     todaySeconds,
     weekSeconds,
+    onManage,
 }: WatchTimeSummaryProps) {
     return (
         <section className="flex min-h-0 flex-1 flex-col gap-2">
-            <SectionLabel>Watchtime</SectionLabel>
+            <div className="flex items-center justify-between">
+                <SectionLabel>Watch time</SectionLabel>
+                {onManage && (
+                    <button
+                        type="button"
+                        className="cursor-pointer text-xs leading-3.5 text-primary hover:underline"
+                        onClick={() => onManage("account")}
+                    >
+                        Sync off · Manage in Account
+                    </button>
+                )}
+            </div>
             <div className="flex min-h-0 flex-1 gap-3">
                 <StatCard
                     label="Today"
