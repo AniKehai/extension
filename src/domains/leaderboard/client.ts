@@ -1,8 +1,7 @@
-import { exchangeForBackendToken } from "@/domains/discord/tokens";
+import { getBackendToken } from "@/domains/discord/backendSession";
 import type { UserStatsResponse } from "@/shared/api";
 import { ApiError, apiClient, safeApiCall } from "@/shared/api";
 import {
-    backendJwt,
     leaderboardOptIn,
     userStats as userStatsStorage,
 } from "@/shared/storage";
@@ -20,29 +19,17 @@ export function isSavingParticipation() {
 
 async function authenticated<T>(
     operation: () => Promise<T>,
-    expectedOwner?: string,
+    expectedOwner: string,
 ): Promise<T | null> {
-    const jwt = await backendJwt.getValue();
-    const { discord_token: token } =
-        await browser.storage.local.get("discord_token");
-    // Discord signs in before the backend exchange completes. The JWT
-    // watcher refreshes stats once the session is ready.
-    if (
-        !jwt ||
-        typeof token !== "string" ||
-        !token ||
-        (expectedOwner !== undefined && token !== expectedOwner)
-    )
-        return null;
+    const jwt = await getBackendToken(expectedOwner);
+    if (!jwt) return null;
     apiClient.setToken(jwt);
     try {
         return await operation();
     } catch (error) {
         if (!(error instanceof ApiError && error.isAuthError())) throw error;
-        await exchangeForBackendToken(token);
-        const refreshed = await backendJwt.getValue();
-        const current = await browser.storage.local.get("discord_token");
-        if (!refreshed || current.discord_token !== token) throw error;
+        const refreshed = await getBackendToken(expectedOwner, jwt);
+        if (!refreshed || refreshed === jwt) throw error;
         apiClient.setToken(refreshed);
         return operation();
     }

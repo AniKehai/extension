@@ -1,8 +1,7 @@
-import { exchangeForBackendToken } from "@/domains/discord/tokens";
+import { getBackendToken } from "@/domains/discord/backendSession";
 import { ApiError, apiClient, type WatchTimeSyncResponse } from "@/shared/api";
 import { logger } from "@/shared/logger";
 import {
-    backendJwt,
     leaderboardOptIn,
     userStats,
     watchTimeAccumulator,
@@ -30,8 +29,14 @@ export async function flushPending(reason: string): Promise<void> {
         await watchTimeAccumulator.setValue({ ...acc, offlinePending: true });
         return;
     }
-    const token = await backendJwt.getValue();
-    if (!token || !acc.owner || acc.owner !== (await getOwner())) return;
+    const token = await getBackendToken();
+    if (
+        !token ||
+        !acc.owner ||
+        acc.owner !== (await getOwner()) ||
+        !(await leaderboardOptIn.getValue())
+    )
+        return;
     // Include any overshoot when allowed, including on logout.
     const fullBatch = batchSize(acc);
     const allowed =
@@ -79,8 +84,7 @@ export async function flushPending(reason: string): Promise<void> {
             const { discord_token } =
                 await browser.storage.local.get("discord_token");
             if (typeof discord_token !== "string") throw error;
-            await exchangeForBackendToken(discord_token);
-            const refreshed = await backendJwt.getValue();
+            const refreshed = await getBackendToken(discord_token, token);
             if (
                 !refreshed ||
                 refreshed === token ||
