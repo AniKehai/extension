@@ -2,6 +2,7 @@ import type { UserStatsResponse } from "@/shared/api";
 import type {
     DiscordUser,
     LoginResponse,
+    LogoutResponse,
     RuntimeMessage,
     SimpleResponse,
     StatusResponse,
@@ -41,8 +42,10 @@ export function loginDiscord(): Promise<LoginResponse> {
     return request({ type: "LOGIN_DISCORD" });
 }
 
-export function logoutDiscord(): Promise<SimpleResponse> {
-    return request({ type: "LOGOUT_DISCORD" });
+export function logoutDiscord(
+    confirmationId?: string,
+): Promise<LogoutResponse> {
+    return request({ type: "LOGOUT_DISCORD", confirmationId });
 }
 
 export function setActivityEnabled(enabled: boolean): Promise<SimpleResponse> {

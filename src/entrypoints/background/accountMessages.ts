@@ -1,18 +1,12 @@
 import { fetchDiscordUser, loginWithDiscord } from "@/domains/discord";
 import {
-    clearDiscordSession,
-    OAUTH_KEYS,
-    TOKEN_KEYS,
-} from "@/domains/discord/tokens";
-import {
-    clearPendingWatchTime,
     fetchUserStats,
-    flushBeforeLogout,
     onHeartbeatAlarm,
     updateLeaderboardOptIn,
 } from "@/domains/leaderboard";
 import type { RuntimeMessage } from "@/shared/types";
-import { authState, clearPresence, gateway } from "./state";
+import { logout } from "./logout";
+import { authState, gateway } from "./state";
 
 export async function handleAccountMessage(
     message: RuntimeMessage,
@@ -52,30 +46,7 @@ export async function handleAccountMessage(
     }
 
     if (message.type === "LOGOUT_DISCORD") {
-        if (authState.isLoggingOut) {
-            sendResponse({
-                success: false,
-                error: "Sign-out is already in progress.",
-            });
-            return;
-        }
-
-        authState.isLoggingOut = true;
-        try {
-            await clearPresence("logout");
-            gateway.disconnect(true);
-            await flushBeforeLogout();
-            await clearDiscordSession([
-                ...OAUTH_KEYS,
-                ...TOKEN_KEYS,
-                "watch_owner",
-            ]);
-
-            await clearPendingWatchTime();
-        } finally {
-            authState.isLoggingOut = false;
-        }
-        sendResponse({ success: true });
+        sendResponse(await logout(message.confirmationId));
         return;
     }
 

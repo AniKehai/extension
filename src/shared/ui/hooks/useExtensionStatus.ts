@@ -206,19 +206,25 @@ export function useExtensionStatus() {
         }
     }, [refresh]);
 
-    const logout = useCallback(async () => {
-        try {
-            await logoutDiscord();
-            setIsAuthenticated(false);
-            setIsGatewayReady(false);
-            setCurrentAnime(null);
-            setView("home");
-        } catch (error) {
-            setError(
-                error instanceof Error ? error.message : "Sign-out failed.",
-            );
-        }
-    }, [setCurrentAnime]);
+    const logout = useCallback(
+        async (confirmationId?: string) => {
+            setError(null);
+            try {
+                const result = await logoutDiscord(confirmationId);
+                if (result.status === "confirmation_required") return result;
+                setIsAuthenticated(false);
+                setIsGatewayReady(false);
+                setCurrentAnime(null);
+                setView("home");
+            } catch (error) {
+                setError(
+                    error instanceof Error ? error.message : "Sign-out failed.",
+                );
+            }
+            return null;
+        },
+        [setCurrentAnime],
+    );
 
     const refreshUserStats = useCallback(async () => {
         if (!isAuthenticated) return null;

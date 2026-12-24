@@ -94,11 +94,6 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
     });
 }
 
-// Logout removes local account data, so make one best-effort delivery first.
-export function flushBeforeLogout(): Promise<void> {
-    return enqueue(() => flushPending("logout"));
-}
-
 export function onHeartbeatAlarm(): Promise<void> {
     return enqueue(updateFlushAlarm);
 }
@@ -185,13 +180,6 @@ export function onSessionEnd(_reason: string): Promise<void> {
     return enqueue(async () => {
         const acc = await watchTimeAccumulator.getValue();
         await watchTimeAccumulator.setValue(resetBaseline(acc));
-        await updateFlushAlarm();
-    });
-}
-
-export function clearPendingWatchTime(): Promise<void> {
-    return enqueue(async () => {
-        await watchTimeAccumulator.removeValue();
         await updateFlushAlarm();
     });
 }

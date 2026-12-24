@@ -132,7 +132,7 @@ export async function clearPresence(
     const session = getRawState();
     const cleared = clearPlaybackSession();
     if (context === "timeout" && session.title) timedOutSession = session;
-    void onSessionEnd(context);
+    if (context !== "logout") void onSessionEnd(context);
 
     // STOPPED also invalidates the gateway's offline reconnect cache.
     try {
