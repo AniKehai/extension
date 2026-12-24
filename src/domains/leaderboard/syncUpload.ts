@@ -160,7 +160,8 @@ export async function flushPending(reason: string): Promise<void> {
         });
     } else if (result.reason === "opted_out") {
         await watchTimeAccumulator.removeValue();
-        await leaderboardOptIn.setValue(false);
+        if (acc.owner === (await getOwner()))
+            await leaderboardOptIn.setValue(false);
     } else if (result.reason === "wait") {
         await watchTimeAccumulator.setValue({
             ...frozen,
