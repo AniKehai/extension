@@ -4,6 +4,7 @@ import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { browserVersion } from "./src/lib/browserVersion";
+import { FIREFOX_ANALYTICS_PERMISSION } from "./src/lib/utils";
 import { getExtensionVersion } from "./src/lib/version";
 import { getContentScriptMatches } from "./src/scraper/config";
 
@@ -68,8 +69,26 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
             name: "AniKehai",
             description:
                 "Show the anime you're watching on Discord with episode details, cover art and playback progress. Choose what to share.",
-            ...(browser !== "firefox"
+            ...(browser === "firefox"
                 ? {
+                      browser_specific_settings: {
+                          gecko: {
+                              id: "anime-rpc@minkxx.dev",
+                              strict_min_version: "142.0",
+                              data_collection_permissions: {
+                                  required: [
+                                      "authenticationInfo",
+                                      "personallyIdentifyingInfo",
+                                      "browsingActivity",
+                                      "websiteContent",
+                                      "websiteActivity",
+                                  ],
+                                  optional: [FIREFOX_ANALYTICS_PERMISSION],
+                              },
+                          },
+                      },
+                  }
+                : {
                       externally_connectable: {
                           matches: [
                               "https://anikehai.app/*",
@@ -78,8 +97,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                                   : []),
                           ],
                       },
-                  }
-                : {}),
+                  }),
             permissions: [
                 "storage",
                 "tabs",
@@ -94,16 +112,6 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 "https://graphql.anilist.co/*",
                 `${new URL(process.env.WXT_API_BASE_URL || "https://api.anikehai.app").origin}/*`,
             ],
-            browser_specific_settings: {
-                gecko: {
-                    id: "anime-rpc@minkxx.dev",
-                    strict_min_version: "142.0",
-                    data_collection_permissions: {
-                        required: ["none"],
-                        optional: ["technicalAndInteraction"],
-                    },
-                },
-            },
         }),
         hooks: {
             "build:manifestGenerated": (wxt, manifest) => {

@@ -1,14 +1,19 @@
 import { telemetryEnabled } from "./storage";
+import { FIREFOX_ANALYTICS_PERMISSION } from "./utils";
 
 const FIREFOX = import.meta.env.BROWSER === "firefox";
-const CATEGORY = "technicalAndInteraction";
+const STATISTICS_PERMISSION = {
+    data_collection: [FIREFOX_ANALYTICS_PERMISSION],
+} as Parameters<typeof browser.permissions.request>[0];
 
 export async function browserAllowsAnalytics() {
     if (!FIREFOX) return true;
     const grants = (await browser.permissions.getAll()) as {
         data_collection?: string[];
     };
-    return grants.data_collection?.includes(CATEGORY) === true;
+    return (
+        grants.data_collection?.includes(FIREFOX_ANALYTICS_PERMISSION) === true
+    );
 }
 
 export async function analyticsAllowed() {
@@ -18,20 +23,31 @@ export async function analyticsAllowed() {
 }
 
 export async function updateAnalytics(enabled: boolean) {
-    if (enabled && FIREFOX) {
-        // Request directly in the user gesture. Older Firefox releases may
-        // not support this permission, in which case leave analytics off.
-        const request = { data_collection: [CATEGORY] } as Parameters<
-            typeof browser.permissions.request
-        >[0];
-        if (
-            !(await browser.permissions.request(request)) ||
-            !(await browserAllowsAnalytics())
-        ) {
-            throw new Error(
-                "Firefox has not granted usage statistics permission.",
-            );
-        }
+    if (!FIREFOX) {
+        await telemetryEnabled.setValue(enabled);
+        return;
     }
-    await telemetryEnabled.setValue(enabled);
+
+    if (!enabled) {
+        // Stop reports locally even if Firefox cannot remove the grant.
+        await telemetryEnabled.setValue(false);
+        try {
+            await browser.permissions.remove(STATISTICS_PERMISSION);
+            if (!(await browserAllowsAnalytics())) return;
+        } catch {
+            // Firefox may leave the permission in place.
+        }
+        throw new Error(
+            "Usage statistics are off. You can revoke the remaining permission in Firefox’s Add-ons Manager.",
+        );
+    }
+
+    // Firefox requires the request to start directly from the switch click.
+    if (
+        !(await browser.permissions.request(STATISTICS_PERMISSION)) ||
+        !(await browserAllowsAnalytics())
+    ) {
+        throw new Error("Firefox has not granted usage statistics permission.");
+    }
+    await telemetryEnabled.setValue(true);
 }
