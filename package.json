@@ -1,7 +1,7 @@
 {
     "name": "anikehai",
     "private": true,
-    "version": "3.0.0-beta.3",
+    "version": "3.0.0-beta.4",
     "type": "module",
     "packageManager": "bun@1.4.3",
     "engines": {
@@ -15,9 +15,9 @@
         "build:chrome": "wxt build",
         "build:firefox": "wxt build -b firefox",
         "build:edge": "wxt build -b edge",
-        "zip:chrome": "wxt zip",
+        "zip:chrome": "bun --no-env-file scripts/zip.ts chrome",
         "zip:firefox": "wxt zip -b firefox",
-        "zip:edge": "wxt zip -b edge",
+        "zip:edge": "bun --no-env-file scripts/zip.ts edge",
         "typecheck": "tsc --noEmit",
         "lint": "bunx biome check",
         "lint:fix": "bunx biome check --write",

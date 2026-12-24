@@ -67,6 +67,8 @@ jobs:
 
             - name: Package manual test builds
               if: github.event_name == 'workflow_dispatch'
+              env:
+                  ANIKEHAI_CHROMIUM_PUBLIC_KEY: ${{ vars.ANIKEHAI_CHROMIUM_PUBLIC_KEY }}
               run: |
                   bun run zip:chrome
                   bun run zip:firefox
