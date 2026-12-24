@@ -38,6 +38,8 @@ jobs:
             - name: Validate Codebase
               run: bun run validate
             - name: Run Build pipeline
+              env:
+                  ANIKEHAI_CHROMIUM_PUBLIC_KEY: ${{ vars.ANIKEHAI_CHROMIUM_PUBLIC_KEY }}
               run: |
                   bun run zip:chrome
                   bun run zip:firefox

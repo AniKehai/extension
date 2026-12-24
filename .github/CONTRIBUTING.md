@@ -53,8 +53,18 @@ Please do not use `--no-verify`. CI will fail anyway.
 
 Bump `version` in `package.json` only (the build test checks the manifest matches). Push a tag `vX.Y.Z` that equals it, and `release.yml` builds the Chrome, Firefox and Edge zips and publishes the release.
 
-For Chrome Web Store uploads, run `bun run zip:chrome` and select `.output/anikehai-<version>-chrome.zip`. All release ZIPs omit the manifest `key`.
+| Target  | Manual ZIP            | Store ZIP                    |
+| ------- | --------------------- | ---------------------------- |
+| Chrome  | `bun run zip:chrome`  | `bun run zip:chrome --store` |
+| Edge    | `bun run zip:edge`    | `bun run zip:edge --store`   |
+| Firefox | `bun run zip:firefox` | `bun run zip:firefox`        |
 
-For a stable local extension ID, open **Package → View public key** in the Chrome Web Store dashboard. Copy the single-line Base64 value without the PEM headers into `.env.development.local` as `ANIKEHAI_CHROMIUM_PUBLIC_KEY=...`. Restart `bun run dev:chrome` or `bun run dev:edge`. Discord sign-in uses the redirect URL `https://<extension-id>.chromiumapp.org/`, so check that the ID matches the registered callback.
+For **Load unpacked**, run `bun run build:chrome` or `bun run build:edge` and select `.output/chrome-mv3` or `.output/edge-mv3`. These builds use the configured public key when available. Store packaging uses separate `-store` directories.
+
+Manual Chrome and Edge ZIPs keep a stable extension ID for Discord sign-in. Set `ANIKEHAI_CHROMIUM_PUBLIC_KEY` in the ignored `.env` file to the single-line Base64 public key from **Chrome Web Store → Package → View public key**. Omit PEM headers. The existing `.env.development.local` key also works as a fallback. Never use a private key. Register the matching `https://<extension-id>.chromiumapp.org/` callback with Discord.
+
+GitHub releases and manual CI builds use the same manual ZIP commands. Set the **Actions repository variable** `ANIKEHAI_CHROMIUM_PUBLIC_KEY` to the public key before running them.
+
+Store builds omit `key` and write a separate file such as `.output/anikehai-<version>-chrome-store.zip`. Upload that file to the store. Keep the regular `-chrome.zip` and `-edge.zip` files for manual installs. Firefox uses its Gecko ID for both.
 
 Be kind in reviews. See the [Code of Conduct](./CODE_OF_CONDUCT.md).
