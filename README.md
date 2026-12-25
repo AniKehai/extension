@@ -3,9 +3,9 @@
 <div align="center">
 
 <!-- ACTIVITY:START -->
-![Total installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.anikehai.app%2Fv1%2Fstats&query=%24.totalInstalls&label=total%20installs&color=8b5cf6&cacheSeconds=21600)
-![Daily active users](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.anikehai.app%2Fv1%2Fstats&query=%24.dailyActiveUsers&label=daily%20active&color=8b5cf6&cacheSeconds=21600)
-![Weekly active users](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.anikehai.app%2Fv1%2Fstats&query=%24.weeklyActiveUsers&label=weekly%20active&color=8b5cf6&cacheSeconds=21600)
+![Total installs](https://img.shields.io/badge/Total%20installs-125-8b5cf6)
+![Daily active](https://img.shields.io/badge/Daily%20active-2-8b5cf6)
+![Weekly active](https://img.shields.io/badge/Weekly%20active-39-8b5cf6)
 <!-- ACTIVITY:END -->
 
 [Supported sites](https://anikehai.app/#sites) · [Troubleshooting](https://anikehai.app/troubleshooting) · [Join Discord](https://discord.gg/3MBMWCJs8d)
