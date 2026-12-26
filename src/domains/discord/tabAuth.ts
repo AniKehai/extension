@@ -1,4 +1,3 @@
-import { MOBILE_REDIRECT_URI } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { recoverBackendSession } from "./backendSession";
 import { fetchDiscordUser } from "./profile";
@@ -11,7 +10,19 @@ import {
 const ALARM = "discord_login_timeout";
 const CANCELLED = "Discord sign-in was cancelled. You can try again.";
 const EXPIRED = "Discord sign-in timed out. Please try again.";
-const redirect = new URL(MOBILE_REDIRECT_URI);
+export const TAB_REDIRECT_URI = "https://anikehai.app/auth";
+
+// Vercel redirects to www, but Discord requires the original URI for token exchange.
+const landingUri = "https://www.anikehai.app/auth";
+
+function isCallback(url: URL) {
+    const path = url.origin + url.pathname;
+    return (
+        !url.username &&
+        !url.password &&
+        (path === TAB_REDIRECT_URI || path === landingUri)
+    );
+}
 
 type Attempt = {
     tabId: number;
@@ -47,8 +58,7 @@ async function finish(error?: string) {
     const url = new URL(tab.url);
     if (url.searchParams.get("state") !== attempt.state) return;
     if (
-        (url.origin === redirect.origin &&
-            url.pathname === redirect.pathname) ||
+        isCallback(url) ||
         (url.origin === "https://discord.com" &&
             url.pathname === "/oauth2/authorize")
     )
@@ -72,6 +82,7 @@ export function openAuthTab(url: string, state: string, verifier: string) {
         try {
             await browser.storage.local.set({
                 oauth_tab_id: id,
+                oauth_redirect_uri: TAB_REDIRECT_URI,
                 oauth_state: state,
                 oauth_verifier: verifier,
                 oauth_expires_at: expiresAt,
@@ -98,7 +109,7 @@ async function exchange(
     try {
         const token = await exchangeCodeForToken(
             code,
-            MOBILE_REDIRECT_URI,
+            TAB_REDIRECT_URI,
             attempt.verifier,
         );
         let signedIn = false;
@@ -134,8 +145,7 @@ async function handleRedirect(
         !active ||
         active.tabId !== tabId ||
         active.exchanging ||
-        url.origin !== redirect.origin ||
-        url.pathname !== redirect.pathname ||
+        !isCallback(url) ||
         url.searchParams.get("state") !== active.state
     )
         return;
@@ -156,7 +166,7 @@ export function setupTabAuth(connected: () => Promise<void>) {
     browser.tabs.onRemoved.addListener((id) => void cancelAuthTab(id));
     browser.tabs.onUpdated.addListener((id, change, tab) => {
         const url = change.url ?? tab.url;
-        if (url?.startsWith(MOBILE_REDIRECT_URI))
+        if (url?.startsWith(TAB_REDIRECT_URI) || url?.startsWith(landingUri))
             void update(() => handleRedirect(id, new URL(url), connected));
     });
     browser.alarms.onAlarm.addListener(({ name }) => {
@@ -168,12 +178,14 @@ export function setupTabAuth(connected: () => Promise<void>) {
     void update(async () => {
         const {
             oauth_tab_id: tabId,
+            oauth_redirect_uri: redirectUri,
             oauth_state: state,
             oauth_verifier: verifier,
             oauth_expires_at: expiresAt,
         } = await browser.storage.local.get(OAUTH_KEYS);
         if (!state && !verifier && tabId === undefined) return;
         if (
+            redirectUri !== TAB_REDIRECT_URI ||
             typeof tabId !== "number" ||
             typeof state !== "string" ||
             !state ||

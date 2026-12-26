@@ -63,6 +63,8 @@ For **Load unpacked**, run `bun run build:chrome` or `bun run build:edge` and se
 
 Manual Chrome and Edge ZIPs keep a stable extension ID for Discord sign-in. Set `ANIKEHAI_CHROMIUM_PUBLIC_KEY` in the ignored `.env` file to the single-line Base64 public key from **Chrome Web Store → Package → View public key**. Omit PEM headers. The existing `.env.development.local` key also works as a fallback. Never use a private key. Register the matching `https://<extension-id>.chromiumapp.org/` callback with Discord.
 
+For tab-based Discord sign-in, register `https://anikehai.app/auth` in **Discord Developer Portal → OAuth2 → Redirects**. Development and production builds use this exact URI for authorization and token exchange, even when the browser lands on `https://www.anikehai.app/auth`.
+
 GitHub releases and manual CI builds use the same manual ZIP commands. Set the **Actions repository variable** `ANIKEHAI_CHROMIUM_PUBLIC_KEY` to the public key before running them.
 
 Store builds omit `key` and write a separate file such as `.output/anikehai-<version>-chrome-store.zip`. Upload that file to the store. Keep the regular `-chrome.zip` and `-edge.zip` files for manual installs. Firefox uses its Gecko ID for both.

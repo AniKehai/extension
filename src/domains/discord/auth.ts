@@ -1,8 +1,8 @@
-import { APPLICATION_ID, MOBILE_REDIRECT_URI } from "@/shared/constants";
+import { APPLICATION_ID } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import type { LoginResponse } from "@/shared/types";
 import { fetchDiscordUser } from "./profile";
-import { openAuthTab } from "./tabAuth";
+import { openAuthTab, TAB_REDIRECT_URI } from "./tabAuth";
 import { exchangeCodeForToken, OAUTH_KEYS, storeDiscordToken } from "./tokens";
 
 function base64Url(bytes: Uint8Array | ArrayBuffer) {
@@ -98,7 +98,7 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             return { status: "token" };
         }
 
-        const authUrl = buildAuthUrl(MOBILE_REDIRECT_URI, challenge, state);
+        const authUrl = buildAuthUrl(TAB_REDIRECT_URI, challenge, state);
         await openAuthTab(authUrl, state, verifier);
         return { status: "pending" };
     } catch (error) {

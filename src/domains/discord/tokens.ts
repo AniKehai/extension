@@ -14,6 +14,7 @@ export const OAUTH_KEYS = [
     "oauth_state",
     "oauth_expires_at",
     "oauth_tab_id",
+    "oauth_redirect_uri",
 ];
 
 export async function clearDiscordSession(keys: string[] = TOKEN_KEYS) {
