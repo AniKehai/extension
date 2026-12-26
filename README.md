@@ -5,7 +5,7 @@
 <!-- ACTIVITY:START -->
 ![Total installs](https://img.shields.io/badge/Total%20installs-125-8b5cf6)
 ![Daily active](https://img.shields.io/badge/Daily%20active-2-8b5cf6)
-![Weekly active](https://img.shields.io/badge/Weekly%20active-39-8b5cf6)
+![Weekly active](https://img.shields.io/badge/Weekly%20active-37-8b5cf6)
 <!-- ACTIVITY:END -->
 
 [Supported sites](https://anikehai.app/#sites) · [Troubleshooting](https://anikehai.app/troubleshooting) · [Join Discord](https://discord.gg/3MBMWCJs8d)
