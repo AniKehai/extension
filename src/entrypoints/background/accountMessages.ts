@@ -1,11 +1,8 @@
 import { fetchDiscordUser, loginWithDiscord } from "@/discord";
 import { cancelAuthTab } from "@/discord/tabAuth";
-import {
-    fetchUserStats,
-    onHeartbeatAlarm,
-    recoverWatchTime,
-    updateLeaderboardOptIn,
-} from "@/domains/leaderboard";
+import { fetchUserStats, updateLeaderboardOptIn } from "@/leaderboard/client";
+import { onHeartbeatAlarm } from "@/leaderboard/heartbeat";
+import { recoverWatchTime } from "@/leaderboard/sync";
 import type { RuntimeMessage } from "@/shared/types";
 import { logout } from "./logout";
 import { authState, gateway } from "./state";

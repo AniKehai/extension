@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { fetchLeaderboard } from "@/domains/leaderboard";
-import { periodStart } from "@/domains/leaderboard/watchTotals";
+import { fetchLeaderboard } from "@/leaderboard/client";
+import { periodStart } from "@/leaderboard/watchTime";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/shared/api";
 import { Pill } from "@/shared/ui/components/Pill";
 import { SectionHeader } from "@/shared/ui/components/SectionHeader";

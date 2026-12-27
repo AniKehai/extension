@@ -3,7 +3,7 @@ import {
     BACKEND_RETRY_ALARM,
     recoverBackendSession,
 } from "@/discord/backendSession";
-import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
+import { initHeartbeat, onHeartbeatAlarm } from "@/leaderboard/heartbeat";
 import { logger } from "@/shared/logger";
 import { checkActivityInterval, disabledSites } from "@/shared/storage";
 import { sendAnalyticsPing } from "@/telemetry";

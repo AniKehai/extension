@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 
-import {
-    confirmedSeconds,
-    periodStart,
-    type WatchPeriod,
-} from "@/domains/leaderboard/watchTotals";
+import { confirmedSeconds, periodStart } from "@/leaderboard/watchTime";
 import { logger } from "@/shared/logger";
 import {
     backendJwt,
@@ -13,7 +9,7 @@ import {
     userStats as userStatsStorage,
 } from "@/shared/storage";
 import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
-import type { ViewName } from "../../../shared/types";
+import type { ViewName, WatchPeriod } from "@/shared/types";
 import {
     cancelDiscordLogin,
     fetchUserStats,

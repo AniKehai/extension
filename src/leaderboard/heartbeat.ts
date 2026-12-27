@@ -10,10 +10,14 @@ import {
     watchTimeAccumulator,
 } from "@/shared/storage";
 import { isSavingParticipation } from "./client";
-import { updateFlushAlarm } from "./syncAlarm";
-import { deadline } from "./syncSchedule";
-import { enqueue, getOwner, resetBaseline } from "./watchTimeQueue";
-import { reconcileWatchTime } from "./watchTimeRecovery";
+import { updateFlushAlarm } from "./sync";
+import { deadline } from "./watchTime";
+import {
+    enqueue,
+    getOwner,
+    reconcileWatchTime,
+    resetBaseline,
+} from "./watchTimeQueue";
 
 const MAX_WALL_DELTA_MS = 30_000;
 const MAX_PLAYBACK_RATE = 2.5;

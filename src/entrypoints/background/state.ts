@@ -1,5 +1,5 @@
 import { DiscordGateway } from "@/discord";
-import { onSessionEnd } from "@/domains/leaderboard";
+import { onSessionEnd } from "@/leaderboard/heartbeat";
 import { clearAnimeState, getRawState, hasActiveSession } from "@/playback";
 import {
     CHECK_ACTIVITY_INTERVAL,

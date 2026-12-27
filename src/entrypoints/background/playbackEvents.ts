@@ -1,4 +1,4 @@
-import { onSessionStart, recordPlaybackTick } from "@/domains/leaderboard";
+import { onSessionStart, recordPlaybackTick } from "@/leaderboard/heartbeat";
 import {
     commitBroadcast,
     evaluateDiscordUpdate,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { periodStart } from "@/domains/leaderboard/watchTotals";
+import { periodStart } from "@/leaderboard/watchTime";
 
 const today = () => periodStart("daily", Date.now());
 

@@ -1,9 +1,6 @@
 import { clearDiscordSession, OAUTH_KEYS, TOKEN_KEYS } from "@/discord/tokens";
-import { updateFlushAlarm } from "@/domains/leaderboard/syncAlarm";
-import {
-    getOwner,
-    serializeWatchTime,
-} from "@/domains/leaderboard/watchTimeQueue";
+import { updateFlushAlarm } from "@/leaderboard/sync";
+import { getOwner, serializeWatchTime } from "@/leaderboard/watchTimeQueue";
 import { watchTimeAccumulator } from "@/shared/storage";
 import type { LogoutResponse } from "@/shared/types";
 import { authState, clearPresence, gateway } from "./state";

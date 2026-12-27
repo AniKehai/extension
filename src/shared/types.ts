@@ -130,3 +130,11 @@ export interface DiscordUser {
     mfa_enabled?: boolean;
     premium_type?: number;
 }
+
+export type WatchPeriod = "daily" | "weekly" | "monthly" | "allTime";
+
+export interface ConfirmedWatchTime {
+    owner: string | null;
+    at: number;
+    seconds: Record<WatchPeriod, number>;
+}

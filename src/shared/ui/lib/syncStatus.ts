@@ -1,4 +1,4 @@
-import { recoveryTime } from "@/domains/leaderboard/syncSchedule";
+import { recoveryTime } from "@/leaderboard/watchTime";
 import type { WatchTimeAccumulatorData } from "@/shared/storage";
 
 export function formatPendingTime(seconds: number) {

@@ -1,4 +1,4 @@
-import { recoverWatchTime } from "@/domains/leaderboard";
+import { recoverWatchTime } from "@/leaderboard/sync";
 import { CHECK_ACTIVITY_INTERVAL } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { activityEnabled, privacyEnabled } from "@/shared/storage";

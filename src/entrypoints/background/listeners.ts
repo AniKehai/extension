@@ -1,5 +1,5 @@
 import { setupTabAuth } from "@/discord/tabAuth";
-import { onSessionEnd } from "@/domains/leaderboard";
+import { onSessionEnd } from "@/leaderboard/heartbeat";
 import { getRawState, hasActiveSession } from "@/playback";
 import { logger } from "@/shared/logger";
 import { cancelPendingInfo } from "./playbackEvents";
