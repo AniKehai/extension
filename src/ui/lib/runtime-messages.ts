@@ -1,6 +1,5 @@
 import type { UserStatsResponse } from "@/shared/api";
 import { DISCORD_LOGIN_MS, LOGIN_EXPIRED } from "@/shared/constants";
-import { withTimeout } from "@/shared/withTimeout";
 import type {
     DiscordUser,
     LoginResponse,
@@ -8,7 +7,8 @@ import type {
     RuntimeMessage,
     SimpleResponse,
     StatusResponse,
-} from "../../../shared/types";
+} from "@/shared/types";
+import { withTimeout } from "@/shared/withTimeout";
 
 async function request<Response>(message: RuntimeMessage): Promise<Response> {
     const response = await browser.runtime.sendMessage(message);

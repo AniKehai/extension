@@ -1,6 +1,6 @@
 import { MonitorPlay } from "lucide-react";
 import { motion } from "motion/react";
-import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
+import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 import { useCardVisible } from "./useCardVisible";
 
 export function IdlePanel({ active }: { active: boolean }) {

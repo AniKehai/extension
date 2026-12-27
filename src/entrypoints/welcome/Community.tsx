@@ -1,10 +1,10 @@
 import { ExternalLink, MessagesSquare } from "lucide-react";
 import { strategies } from "@/scraper";
 import { DISCORD_SERVER_URL } from "@/shared/constants";
-import { Panel } from "@/shared/ui/components/Panel";
-import { Pill } from "@/shared/ui/components/Pill";
-import { SectionHeader } from "@/shared/ui/components/SectionHeader";
-import { SiteIcon } from "@/shared/ui/components/SiteIcon";
+import { Panel } from "@/ui/components/Panel";
+import { Pill } from "@/ui/components/Pill";
+import { SectionHeader } from "@/ui/components/SectionHeader";
+import { SiteIcon } from "@/ui/components/SiteIcon";
 
 const SUPPORTED_SITES = strategies.map((site) => {
     const domain = (site.domains[0] ?? "").replace(/^www\./, "");

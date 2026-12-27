@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { fetchLeaderboard } from "@/leaderboard/client";
 import { periodStart } from "@/leaderboard/watchTime";
 import type { LeaderboardEntry, LeaderboardPeriod } from "@/shared/api";
-import { Pill } from "@/shared/ui/components/Pill";
-import { SectionHeader } from "@/shared/ui/components/SectionHeader";
-import { useUtcDay } from "@/shared/ui/hooks/useUtcDay";
+import { Pill } from "@/ui/components/Pill";
+import { SectionHeader } from "@/ui/components/SectionHeader";
+import { useUtcDay } from "@/ui/hooks/useUtcDay";
 import { LeaderboardRow } from "./LeaderboardRow";
 
 const LEADERBOARD_SIZE = 10;

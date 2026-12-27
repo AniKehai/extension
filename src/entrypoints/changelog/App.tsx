@@ -6,7 +6,7 @@ import {
     watchChangelogs,
 } from "@/changelog";
 import type { ChangelogEntry } from "@/shared/api";
-import { PageShell } from "@/shared/ui/components/PageShell";
+import { PageShell } from "@/ui/components/PageShell";
 import { TimelineEntry } from "./TimelineEntry";
 
 function StateCard({

@@ -1,4 +1,4 @@
-import { PageShell } from "@/shared/ui/components/PageShell";
+import { PageShell } from "@/ui/components/PageShell";
 import { AccountSetup } from "./AccountSetup";
 import { JoinDiscord, SupportedSites } from "./Community";
 import { Leaderboard } from "./Leaderboard";

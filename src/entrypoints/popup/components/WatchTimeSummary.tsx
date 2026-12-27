@@ -1,6 +1,6 @@
 import { ChartNoAxesColumn, Clock, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { SectionLabel } from "@/shared/ui/components/SectionLabel";
+import { SectionLabel } from "@/ui/components/SectionLabel";
 import { formatWatchTime } from "./formatWatchTime";
 
 interface WatchTimeSummaryProps {

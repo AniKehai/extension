@@ -2,7 +2,7 @@ import { Pause, Play } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import type { AnimeState } from "@/shared/types";
-import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
+import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 import { useCardVisible } from "./useCardVisible";
 
 interface NowPlayingCardProps {

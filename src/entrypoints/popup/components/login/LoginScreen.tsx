@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
-import { PendingSignIn } from "@/shared/ui/components/PendingSignIn";
-import { UsageStatistics } from "@/shared/ui/components/UsageStatistics";
-import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { PendingSignIn } from "@/ui/components/PendingSignIn";
+import { UsageStatistics } from "@/ui/components/UsageStatistics";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 import { AuthActionFooter } from "./AuthActionFooter";
 import { BrandingHeader } from "./BrandingHeader";
 import { FeatureList } from "./FeatureList";

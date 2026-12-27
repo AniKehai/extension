@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { memo, useCallback, useState } from "react";
-import { Header } from "@/shared/ui/components/Header";
-import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { Header } from "@/ui/components/Header";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 import { IdlePanel } from "./IdlePanel";
 import { NowPlayingCard } from "./NowPlayingCard";
 import { PrivacyControls } from "./PrivacyControls";

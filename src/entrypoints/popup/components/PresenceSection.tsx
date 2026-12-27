@@ -1,5 +1,5 @@
-import { SettingRow } from "@/shared/ui/components/SettingRow";
-import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
+import { SettingRow } from "@/ui/components/SettingRow";
+import { ToggleSwitch } from "@/ui/components/ToggleSwitch";
 import type { SectionProps } from "./SettingsGroup";
 import { Group } from "./SettingsGroup";
 

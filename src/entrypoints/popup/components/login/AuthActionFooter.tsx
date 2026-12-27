@@ -1,6 +1,6 @@
 import { Link } from "lucide-react";
 import { motion } from "motion/react";
-import { Button } from "@/shared/ui/components/Button";
+import { Button } from "@/ui/components/Button";
 
 interface AuthActionFooterProps {
     onConnect: () => void;

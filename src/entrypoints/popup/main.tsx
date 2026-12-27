@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
-import { MotionPreferences } from "@/shared/ui/components/MotionPreferences";
+import { MotionPreferences } from "@/ui/components/MotionPreferences";
 import App from "./App.tsx";
-import "@/shared/ui/global.css";
+import "@/ui/global.css";
 import { logger } from "@/shared/logger";
-import { ExtensionErrorBoundary } from "@/shared/ui/components/ExtensionErrorBoundary";
+import { ExtensionErrorBoundary } from "@/ui/components/ExtensionErrorBoundary";
 
 const rootElement = document.getElementById("root");
 
