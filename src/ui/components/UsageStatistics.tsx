@@ -18,7 +18,9 @@ export function UsageStatistics({ status }: UsageStatisticsProps) {
             />
             {!status.isAuthenticated && (
                 <p className="text-center text-xs leading-4 text-on-surface-variant">
-                    Linking saves your Discord profile with AniKehai.{" "}
+                    AniKehai uses your Discord access token to sign you in and
+                    saves your profile. Discord receives the site name, anime,
+                    episode and playback status you share.{" "}
                     <a
                         href="https://anikehai.app/privacy"
                         target="_blank"
