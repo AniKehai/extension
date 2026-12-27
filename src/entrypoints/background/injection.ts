@@ -38,7 +38,11 @@ async function inject() {
 
         for (const [index, result] of results.entries()) {
             const tab = injectableTabs[index];
-            if (result.status === "fulfilled") refreshed++;
+            if (
+                result.status === "fulfilled" &&
+                cs.js.includes("content-scripts/content.js")
+            )
+                refreshed++;
             if (result.status === "rejected") {
                 logger.warn(
                     "[reinject] Failed for tab:",

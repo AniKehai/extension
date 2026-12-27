@@ -27,8 +27,9 @@ export default defineBackground(() => {
         const matches =
             browser.runtime
                 .getManifest()
-                .content_scripts?.flatMap((script) => script.matches ?? []) ??
-            [];
+                .content_scripts?.find((script) =>
+                    script.js?.includes("content-scripts/content.js"),
+                )?.matches ?? [];
         if (!matches.length) return;
         void browser.tabs
             .query({ url: matches })
