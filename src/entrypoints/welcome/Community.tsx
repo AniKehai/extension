@@ -1,5 +1,5 @@
 import { ExternalLink, MessagesSquare } from "lucide-react";
-import { DISCORD_SERVER_URL } from "@/lib/constants";
+import { DISCORD_SERVER_URL } from "@/lib/utils";
 import { strategies } from "@/scraper";
 import { Panel } from "@/ui/components/Panel";
 import { Pill } from "@/ui/components/Pill";

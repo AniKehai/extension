@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/api";
-import { APPLICATION_ID } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { APPLICATION_ID } from "@/lib/utils";
 import { BACKEND_RETRY_ALARM, recoverBackendSession } from "./backendSession";
 
 export const TOKEN_KEYS = [

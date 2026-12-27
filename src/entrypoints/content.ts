@@ -1,6 +1,6 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
-import { CHECK_ACTIVITY_INTERVAL } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { CHECK_ACTIVITY_INTERVAL } from "@/lib/utils";
 import { getContentScriptMatches } from "@/scraper";
 import {
     type PlaybackMessage,

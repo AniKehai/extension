@@ -1,5 +1,5 @@
-import { DISCORD_LOGIN_MS, LOGIN_EXPIRED } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { DISCORD_LOGIN_MS, LOGIN_EXPIRED } from "@/lib/utils";
 import { recoverBackendSession } from "./backendSession";
 import { fetchDiscordUser } from "./profile";
 import {

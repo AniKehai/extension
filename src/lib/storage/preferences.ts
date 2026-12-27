@@ -1,8 +1,5 @@
 import { storage } from "wxt/utils/storage";
-import {
-    CHECK_ACTIVITY_INTERVAL,
-    RESET_ACTIVITY_TIMEOUT,
-} from "@/lib/constants";
+import { CHECK_ACTIVITY_INTERVAL, RESET_ACTIVITY_TIMEOUT } from "@/lib/utils";
 
 export const activityEnabled = storage.defineItem("local:activity_enabled", {
     fallback: true,

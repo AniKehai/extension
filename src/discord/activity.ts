@@ -1,4 +1,3 @@
-import { APPLICATION_ID } from "@/lib/constants";
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,
@@ -8,6 +7,7 @@ import {
     sanitizeString,
 } from "@/lib/sanitize";
 import type { PlaybackState } from "@/lib/types";
+import { APPLICATION_ID } from "@/lib/utils";
 import { version } from "../../package.json";
 import { getAppAssetId, getLargeImageKey } from "./assets";
 

@@ -1,11 +1,11 @@
+import { logger } from "@/lib/logger";
+import type { LoginResponse } from "@/lib/types";
 import {
     APPLICATION_ID,
     DISCORD_LOGIN_MS,
     LOGIN_EXPIRED,
-} from "@/lib/constants";
-import { logger } from "@/lib/logger";
-import type { LoginResponse } from "@/lib/types";
-import { withTimeout } from "@/lib/withTimeout";
+    withTimeout,
+} from "@/lib/utils";
 import { fetchDiscordUser } from "./profile";
 import { openAuthTab, TAB_REDIRECT_URI } from "./tabAuth";
 import { exchangeCodeForToken, OAUTH_KEYS, storeDiscordToken } from "./tokens";

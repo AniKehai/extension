@@ -1,9 +1,5 @@
 import { DiscordGateway } from "@/discord";
 import { onSessionEnd } from "@/leaderboard/heartbeat";
-import {
-    CHECK_ACTIVITY_INTERVAL,
-    RESET_ACTIVITY_TIMEOUT,
-} from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import {
     activityEnabled,
@@ -16,6 +12,7 @@ import {
     titleAsActivityName,
 } from "@/lib/storage";
 import type { AnimeState } from "@/lib/types";
+import { CHECK_ACTIVITY_INTERVAL, RESET_ACTIVITY_TIMEOUT } from "@/lib/utils";
 import { clearAnimeState, getRawState, hasActiveSession } from "@/playback";
 import { buildResolvedPayload } from "./presencePayload";
 

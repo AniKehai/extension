@@ -1,5 +1,5 @@
-import { APPLICATION_ID } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { APPLICATION_ID } from "@/lib/utils";
 
 async function registerExternalAsset(url: string): Promise<string | null> {
     const storage = await browser.storage.local.get("discord_token");

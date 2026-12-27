@@ -1,8 +1,8 @@
 import { recoverWatchTime } from "@/leaderboard/sync";
-import { CHECK_ACTIVITY_INTERVAL } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { activityEnabled, privacyEnabled } from "@/lib/storage";
 import type { RuntimeMessage } from "@/lib/types";
+import { CHECK_ACTIVITY_INTERVAL } from "@/lib/utils";
 import { handleAccountMessage } from "./accountMessages";
 import { reinjectContentScripts } from "./injection";
 import {

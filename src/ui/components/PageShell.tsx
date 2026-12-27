@@ -1,7 +1,7 @@
 import { MessagesSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { browser } from "wxt/browser";
-import { DISCORD_SERVER_URL } from "@/lib/constants";
+import { DISCORD_SERVER_URL } from "@/lib/utils";
 import { getExtensionVersion } from "@/lib/version";
 import { Pill } from "./Pill";
 
