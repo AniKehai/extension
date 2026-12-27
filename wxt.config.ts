@@ -92,6 +92,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                       externally_connectable: {
                           matches: [
                               "https://anikehai.app/*",
+                              "https://www.anikehai.app/*",
                               ...(command === "serve"
                                   ? ["http://localhost:3000/*"]
                                   : []),

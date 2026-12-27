@@ -27,6 +27,14 @@ export function setupExternalMessageListener(): void {
                     const msg = message as { type: string };
 
                     if (msg.type === "GET_EXTENSION_STATUS") {
+                        if (
+                            ("presenceOnly" in message &&
+                                message.presenceOnly === true) ||
+                            sender.origin === "https://www.anikehai.app"
+                        ) {
+                            sendResponse({ installed: true });
+                            return;
+                        }
                         const storage = await browser.storage.local.get([
                             "discord_token",
                         ]);
