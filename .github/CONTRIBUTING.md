@@ -6,7 +6,7 @@ For bug reports and site requests, use the corresponding GitHub issue template. 
 
 ## Workflow
 
-1. Fork the repository, clone your fork, and open the cloned directory. Run `bun install` followed by `bun run dev:chrome` to start development.
+1. Fork the repository, clone your fork, and open the cloned directory. Run `bun install`, configure the [manual public key](#releases-maintainers), then run `bun run dev:chrome`. Firefox development uses `bun run dev:firefox` and needs no Chromium key.
 2. Branch from `main`: `feat/short-name` or `fix/short-name`.
 3. Make one small, focused change.
 4. Run `bun run validate` (lint + typecheck). Changed the build, manifest or UI flow? Also run `bun run build:chrome`.
@@ -61,11 +61,16 @@ Bump `version` in `package.json` only (the build test checks the manifest matche
 
 For **Load unpacked**, run `bun run build:chrome` or `bun run build:edge` and select `.output/chrome-mv3` or `.output/edge-mv3`. These builds use the configured public key when available. Store packaging uses separate `-store` directories.
 
-Manual Chrome and Edge ZIPs keep a stable extension ID for Discord sign-in. Set `ANIKEHAI_CHROMIUM_PUBLIC_KEY` in the ignored `.env` file to the single-line Base64 public key from **Chrome Web Store → Package → View public key**. Omit PEM headers. The existing `.env.development.local` key also works as a fallback. Never use a private key. Register the matching `https://<extension-id>.chromiumapp.org/` callback with Discord.
+Manual Chrome and Edge ZIPs and local development use `dlfcbpdejecoecmbdikgcdkfhdgfblhm`. Set `ANIKEHAI_CHROMIUM_PUBLIC_KEY` to the original single-line Base64 public key in the ignored `.env` file or `.env.development.local`. You can copy the `key` field from a verified manual build with that ID. Never use a private key.
+
+Keep both Chromium redirects registered in Discord for existing installations.
+
+- Manual and development builds use `https://dlfcbpdejecoecmbdikgcdkfhdgfblhm.chromiumapp.org/`.
+- Chrome Web Store installs use `https://oojiadnngkfbcmmgkfllpnfjmhfgnpab.chromiumapp.org/`.
 
 For tab-based Discord sign-in, register `https://anikehai.app/auth` in **Discord Developer Portal → OAuth2 → Redirects**. Development and production builds use this exact URI for authorization and token exchange, even when the browser lands on `https://www.anikehai.app/auth`.
 
-GitHub releases and manual CI builds use the same manual ZIP commands. Set the **Actions repository variable** `ANIKEHAI_CHROMIUM_PUBLIC_KEY` to the public key before running them.
+Set the [Actions repository variable](https://github.com/AniKehai/extension/settings/variables/actions) `ANIKEHAI_CHROMIUM_PUBLIC_KEY` to the manual public key. Run **Actions → CI → Run workflow** before tagging. Both workflows check the packaged Chrome and Edge manifests against that variable and reject a Firefox ZIP containing a Chromium key.
 
 Store builds omit `key` and write a separate file such as `.output/anikehai-<version>-chrome-store.zip`. Upload that file to the store. Keep the regular `-chrome.zip` and `-edge.zip` files for manual installs. Firefox uses its Gecko ID for both.
 

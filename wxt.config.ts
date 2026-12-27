@@ -1,4 +1,4 @@
-import { createPublicKey } from "node:crypto";
+import { createHash, createPublicKey } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
@@ -8,8 +8,20 @@ import { browserVersion } from "./src/shared/browserVersion";
 import { getExtensionVersion } from "./src/shared/version";
 
 const zipTarget = process.env.ANIKEHAI_ZIP_TARGET;
+const manualExtensionId = "dlfcbpdejecoecmbdikgcdkfhdgfblhm";
 
-function manualKey() {
+function chromiumId(publicKey: Buffer) {
+    // Chromium maps the first 128 bits of the public key hash to the letters a–p.
+    return createHash("sha256")
+        .update(publicKey)
+        .digest("hex")
+        .slice(0, 32)
+        .replace(/[0-9a-f]/g, (digit) =>
+            "abcdefghijklmnop".charAt(Number.parseInt(digit, 16)),
+        );
+}
+
+function manualKey(required: boolean) {
     let key = process.env.ANIKEHAI_CHROMIUM_PUBLIC_KEY?.trim();
     const file = ".env.development.local";
     if (!key && existsSync(file)) {
@@ -17,25 +29,31 @@ function manualKey() {
         key = env.ANIKEHAI_CHROMIUM_PUBLIC_KEY?.trim();
     }
     if (!key) {
-        if (zipTarget !== "manual") return undefined;
+        if (!required) return undefined;
         throw new Error(
-            "Manual ZIPs require ANIKEHAI_CHROMIUM_PUBLIC_KEY in .env or the environment. For store uploads, pass --store.",
+            "Manual ZIPs and development servers require ANIKEHAI_CHROMIUM_PUBLIC_KEY in .env, .env.development.local or the environment. For store uploads, pass --store.",
         );
     }
+    let publicKey: Buffer;
     try {
-        const publicKey = createPublicKey({
+        publicKey = createPublicKey({
             key: Buffer.from(key, "base64"),
             format: "der",
             type: "spki",
-        });
-        return publicKey
-            .export({ format: "der", type: "spki" })
-            .toString("base64");
+        }).export({ format: "der", type: "spki" });
     } catch {
         throw new Error(
             "ANIKEHAI_CHROMIUM_PUBLIC_KEY must be a Base64 public key without PEM headers.",
         );
     }
+
+    const id = chromiumId(publicKey);
+    if (id !== manualExtensionId) {
+        throw new Error(
+            `ANIKEHAI_CHROMIUM_PUBLIC_KEY produces ${id}. Manual and development builds require ${manualExtensionId}.`,
+        );
+    }
+    return publicKey.toString("base64");
 }
 
 export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
@@ -93,7 +111,13 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 manifest.version = browserVersion(version);
                 if (wxt.config.browser !== "firefox") {
                     manifest.version_name = version;
-                    const key = zipTarget === "store" ? undefined : manualKey();
+                    const key =
+                        zipTarget === "store"
+                            ? undefined
+                            : manualKey(
+                                  zipTarget === "manual" ||
+                                      wxt.config.command === "serve",
+                              );
                     if (key) manifest.key = key;
                     else delete manifest.key;
                 }

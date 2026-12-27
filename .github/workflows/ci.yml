@@ -65,14 +65,11 @@ jobs:
                   bun run build:firefox
                   bun run build:edge
 
-            - name: Package manual test builds
+            - name: Package and verify manual test builds
               if: github.event_name == 'workflow_dispatch'
               env:
                   ANIKEHAI_CHROMIUM_PUBLIC_KEY: ${{ vars.ANIKEHAI_CHROMIUM_PUBLIC_KEY }}
-              run: |
-                  bun run zip:chrome
-                  bun run zip:firefox
-                  bun run zip:edge
+              run: bash .github/scripts/package-manual.sh
 
             - uses: actions/upload-artifact@v7
               if: github.event_name == 'workflow_dispatch'
