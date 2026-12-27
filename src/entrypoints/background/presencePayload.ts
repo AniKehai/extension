@@ -1,6 +1,6 @@
 import { resolveCoverUrl } from "@/domains/anilist";
 import type { getRawState } from "@/domains/playback";
-import { strategyByKey } from "@/domains/scraper";
+import { strategyByKey } from "@/scraper";
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,

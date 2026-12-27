@@ -1,4 +1,4 @@
-import { strategies } from "@/domains/scraper";
+import { strategies } from "@/scraper";
 import { logger } from "./logger";
 
 export const MAX_TITLE_LENGTH = 128;

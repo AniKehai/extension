@@ -1,6 +1,6 @@
 import { BarChart, Tv, Zap } from "lucide-react";
 import { motion } from "motion/react";
-import { strategies } from "@/domains/scraper";
+import { strategies } from "@/scraper";
 import { FeatureItem } from "./FeatureItem";
 
 const features = [

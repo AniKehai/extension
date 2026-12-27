@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
-import { getContentScriptMatches } from "./src/domains/scraper/config";
+import { getContentScriptMatches } from "./src/scraper/config";
 import { browserVersion } from "./src/shared/browserVersion";
 import { getExtensionVersion } from "./src/shared/version";
 

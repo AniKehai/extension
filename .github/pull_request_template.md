@@ -24,7 +24,7 @@ Closes #<!-- issue number, or delete this line -->
 
 ### Only for new sites
 
-- [ ] Strategy added to `src/domains/scraper/sites/`
+- [ ] Strategy added to `src/scraper/sites/`
 - [ ] `bun run validate` passes
 - [ ] `bun run build:chrome` passes
 
