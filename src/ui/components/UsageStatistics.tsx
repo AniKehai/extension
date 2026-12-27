@@ -1,5 +1,5 @@
 import { ChartNoAxesColumn } from "lucide-react";
-import type { ExtensionStatus } from "../hooks/useExtensionStatus";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 import { ToggleSwitch } from "./ToggleSwitch";
 
 export function UsageStatistics({ status }: { status: ExtensionStatus }) {

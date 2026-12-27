@@ -5,8 +5,11 @@ import {
     pollPage,
     resetIdleState,
 } from "@/scraper/pollPage";
-import { logger } from "../lib/logger";
-import { CHECK_ACTIVITY_INTERVAL } from "../lib/utils";
+
+// Initialize the site strategies before installing the content logger.
+
+import { logger } from "@/lib/logger";
+import { CHECK_ACTIVITY_INTERVAL } from "@/lib/utils";
 
 let settingsRevision = 0;
 

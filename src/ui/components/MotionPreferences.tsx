@@ -8,7 +8,7 @@ import {
     useSyncExternalStore,
 } from "react";
 import { reduceMotion } from "@/lib/storage";
-import { usePreference } from "../hooks/usePreference";
+import { usePreference } from "@/ui/hooks/usePreference";
 import "./motionPreferences.css";
 
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");

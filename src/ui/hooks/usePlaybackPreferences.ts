@@ -19,7 +19,7 @@ import {
     setCheckActivityInterval,
     setPrivacyEnabled,
     setResetActivityTimeout,
-} from "../lib/runtime-messages";
+} from "@/ui/lib/runtimeMessages";
 import { usePreference } from "./usePreference";
 
 export function usePlaybackPreferences(setError: (message: string) => void) {

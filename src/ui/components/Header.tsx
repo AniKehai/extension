@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useDiscordUser } from "../hooks/useDiscordUser";
+import { useDiscordUser } from "@/ui/hooks/useDiscordUser";
 import { Avatar } from "./Avatar";
 
 type ConnectionState = "live" | "connecting" | "offline";

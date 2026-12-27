@@ -1,8 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 import { useExtensionStatus } from "@/ui/hooks/useExtensionStatus";
-import { AppShell } from "./components/AppShell";
-import { LoginScreen } from "./components/LoginScreen";
+
+// Load the shared popup state before either screen.
+
+import { AppShell } from "@/entrypoints/popup/components/AppShell";
+import { LoginScreen } from "@/entrypoints/popup/components/LoginScreen";
 
 export default function App() {
     const status = useExtensionStatus();
