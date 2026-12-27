@@ -1,4 +1,4 @@
-import { resolveCoverUrl } from "@/domains/anilist";
+import { resolveCoverUrl } from "@/anilist";
 import type { getRawState } from "@/playback";
 import { strategyByKey } from "@/scraper";
 import {
