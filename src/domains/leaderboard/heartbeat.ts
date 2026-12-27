@@ -1,4 +1,4 @@
-import { hasActiveSession } from "@/domains/playback";
+import { hasActiveSession } from "@/playback";
 import {
     activityEnabled,
     backendJwt,

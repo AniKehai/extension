@@ -1,4 +1,5 @@
 import { onSessionStart, recordPlaybackTick } from "@/domains/leaderboard";
+import { sendAnalyticsPing } from "@/domains/telemetry";
 import {
     commitBroadcast,
     evaluateDiscordUpdate,
@@ -6,8 +7,7 @@ import {
     hasActiveSession,
     updateAnimeMetadata,
     updateProgressStats,
-} from "@/domains/playback";
-import { sendAnalyticsPing } from "@/domains/telemetry";
+} from "@/playback";
 import { logger } from "@/shared/logger";
 import { activityEnabled, disabledSites } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";

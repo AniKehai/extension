@@ -1,10 +1,6 @@
 import { DiscordGateway } from "@/discord";
 import { onSessionEnd } from "@/domains/leaderboard";
-import {
-    clearAnimeState,
-    getRawState,
-    hasActiveSession,
-} from "@/domains/playback";
+import { clearAnimeState, getRawState, hasActiveSession } from "@/playback";
 import {
     CHECK_ACTIVITY_INTERVAL,
     RESET_ACTIVITY_TIMEOUT,
