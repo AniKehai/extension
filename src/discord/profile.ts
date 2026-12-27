@@ -2,9 +2,12 @@ import { logger } from "@/lib/logger";
 import type { DiscordUser } from "@/lib/types";
 import { refreshDiscordToken } from "./tokens";
 
-let pending:
-    | { token: string; request: Promise<DiscordUser | null> }
-    | undefined;
+interface PendingProfile {
+    token: string;
+    request: Promise<DiscordUser | null>;
+}
+
+let pending: PendingProfile | undefined;
 
 export async function fetchDiscordUser(
     forceRefresh = false,

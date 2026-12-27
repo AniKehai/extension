@@ -8,7 +8,7 @@ import {
     useSyncExternalStore,
 } from "react";
 import { reduceMotion } from "@/lib/storage";
-import { usePreference } from "../hooks/usePreference";
+import { usePreference } from "@/ui/hooks/usePreference";
 import "./motionPreferences.css";
 
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,7 +30,11 @@ export function useMotionPreferences() {
     return useContext(MotionPreferencesContext);
 }
 
-export function MotionPreferences({ children }: { children: ReactNode }) {
+interface MotionPreferencesProps {
+    children: ReactNode;
+}
+
+export function MotionPreferences({ children }: MotionPreferencesProps) {
     const [error, setError] = useState("");
     const [enabled, setEnabled] = usePreference<boolean | undefined>(
         reduceMotion,

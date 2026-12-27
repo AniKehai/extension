@@ -52,15 +52,13 @@ function formatMonthYear(iso: string): string {
     });
 }
 
-export function TimelineEntry({
-    entry,
-    latest,
-    last,
-}: {
+interface TimelineEntryProps {
     entry: ChangelogEntry;
     latest: boolean;
     last: boolean;
-}) {
+}
+
+export function TimelineEntry({ entry, latest, last }: TimelineEntryProps) {
     const items = flattenChanges(entry.changes);
 
     return (

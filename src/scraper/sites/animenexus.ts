@@ -8,10 +8,12 @@ const TITLE_EPISODE_PATTERNS = [
     /^Stream\s*&\s*Watch\s+(.+?)\s+Episode\s+(\d+(?:\.\d+)?)\s+Online/i,
 ];
 
-const getTitleAndEpisode = (): {
+interface TitleAndEpisode {
     title: string | null;
     episode: string | null;
-} => {
+}
+
+const getTitleAndEpisode = (): TitleAndEpisode => {
     for (const source of [
         document.title,
         document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
@@ -48,7 +50,7 @@ const getEpisodeTitle = (): string | null => {
     return null;
 };
 
-const animeNexusStrategy: AnimeSite = {
+const animenexusStrategy: AnimeSite = {
     displayName: "Anime Nexus",
     domains: ["anime.nexus"],
     coverDomains: ["anime.nexus"],
@@ -84,4 +86,4 @@ const animeNexusStrategy: AnimeSite = {
     getProgressStats: getStandardVideoStats,
 };
 
-export default animeNexusStrategy;
+export default animenexusStrategy;

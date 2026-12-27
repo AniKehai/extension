@@ -1,4 +1,4 @@
-import { resolveCoverUrl } from "@/anilist";
+import { resolveCoverUrl } from "@/aniList";
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/storage";
 import type { AnimeState } from "@/lib/types";
 import type { getRawState } from "@/playback";
-import { strategyByKey } from "@/scraper";
+import { STRATEGY_BY_KEY } from "@/scraper";
 
 export async function buildResolvedPayload(
     rawState: ReturnType<typeof getRawState>,
@@ -94,7 +94,7 @@ export async function buildResolvedPayload(
             useTitleAsActivity && sanitizedTitle ? sanitizedTitle : "Anime",
         siteKey: rawState.siteKey ?? undefined,
         siteName: rawState.siteKey
-            ? strategyByKey[rawState.siteKey]?.displayName
+            ? STRATEGY_BY_KEY[rawState.siteKey]?.displayName
             : undefined,
         pageUrl: rawState.pageUrl ?? undefined,
         updatedAt: rawState.updatedAt,

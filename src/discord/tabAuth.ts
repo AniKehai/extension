@@ -13,24 +13,24 @@ const CANCELLED = "Discord sign-in was cancelled. You can try again.";
 export const TAB_REDIRECT_URI = "https://anikehai.app/auth";
 
 // Vercel redirects to www, but Discord requires the original URI for token exchange.
-const landingUri = "https://www.anikehai.app/auth";
+const LANDING_URI = "https://www.anikehai.app/auth";
 
 function isCallback(url: URL) {
     const path = url.origin + url.pathname;
     return (
         !url.username &&
         !url.password &&
-        (path === TAB_REDIRECT_URI || path === landingUri)
+        (path === TAB_REDIRECT_URI || path === LANDING_URI)
     );
 }
 
-type Attempt = {
+interface Attempt {
     tabId: number;
     state: string;
     verifier: string;
     expiresAt: number;
     exchanging?: boolean;
-};
+}
 
 let active: Attempt | undefined;
 let queue = Promise.resolve();
@@ -166,7 +166,7 @@ export function setupTabAuth(connected: () => Promise<void>) {
     browser.tabs.onRemoved.addListener((id) => void cancelAuthTab(id));
     browser.tabs.onUpdated.addListener((id, change, tab) => {
         const url = change.url ?? tab.url;
-        if (url?.startsWith(TAB_REDIRECT_URI) || url?.startsWith(landingUri))
+        if (url?.startsWith(TAB_REDIRECT_URI) || url?.startsWith(LANDING_URI))
             void update(() => handleRedirect(id, new URL(url), connected));
     });
     browser.alarms.onAlarm.addListener(({ name }) => {

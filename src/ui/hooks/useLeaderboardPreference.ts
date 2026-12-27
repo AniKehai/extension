@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { leaderboardOptIn } from "@/lib/storage";
-import { setLeaderboardOptIn } from "../lib/runtime-messages";
+import { setLeaderboardOptIn } from "@/ui/lib/runtimeMessages";
 import { usePreference } from "./usePreference";
 
 export function useLeaderboardPreference(

@@ -10,16 +10,16 @@ const animepaheStrategy: AnimeSite = {
         const episodeElement = document.querySelector("#episodeMenu");
         const title = titleElement?.textContent?.trim();
         const episode = episodeElement?.textContent?.trim();
-        const anilistIdElement = document.querySelector(
+        const aniListIdElement = document.querySelector(
             'meta[name="anilist"]',
         ) as HTMLMetaElement;
-        const anilistId = parseInt(anilistIdElement?.content, 10);
+        const aniListId = parseInt(aniListIdElement?.content, 10);
 
         return {
             title,
             episode,
             coverUrl: null,
-            anilistId: anilistId > 0 ? anilistId : undefined,
+            anilistId: aniListId > 0 ? aniListId : undefined,
         };
     },
 

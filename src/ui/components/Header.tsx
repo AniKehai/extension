@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useDiscordUser } from "../hooks/useDiscordUser";
+import { useDiscordUser } from "@/ui/hooks/useDiscordUser";
 import { Avatar } from "./Avatar";
 
 type ConnectionState = "live" | "connecting" | "offline";
@@ -8,9 +8,12 @@ interface HeaderProps {
     state: ConnectionState;
 }
 
-type StatusConfig = { label: string; dot: string };
+interface StatusConfig {
+    label: string;
+    dot: string;
+}
 
-const statusConfig: Record<ConnectionState, StatusConfig> = {
+const STATUS_CONFIG: Record<ConnectionState, StatusConfig> = {
     live: { label: "Synced", dot: "bg-success" },
     connecting: { label: "Connecting", dot: "bg-primary" },
     offline: { label: "Offline", dot: "bg-outline" },
@@ -18,7 +21,7 @@ const statusConfig: Record<ConnectionState, StatusConfig> = {
 
 export function Header({ state }: HeaderProps) {
     const { user } = useDiscordUser();
-    const config = statusConfig[state];
+    const config = STATUS_CONFIG[state];
 
     return (
         <header className="flex items-center justify-between">

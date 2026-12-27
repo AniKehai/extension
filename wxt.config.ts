@@ -7,8 +7,8 @@ import { browserVersion } from "./src/lib/browserVersion";
 import { getExtensionVersion } from "./src/lib/version";
 import { getContentScriptMatches } from "./src/scraper/config";
 
-const zipTarget = process.env.ANIKEHAI_ZIP_TARGET;
-const manualExtensionId = "dlfcbpdejecoecmbdikgcdkfhdgfblhm";
+const ZIP_TARGET = process.env.ANIKEHAI_ZIP_TARGET;
+const MANUAL_EXTENSION_ID = "dlfcbpdejecoecmbdikgcdkfhdgfblhm";
 
 function chromiumId(publicKey: Buffer) {
     // Chromium maps the first 128 bits of the public key hash to the letters a–p.
@@ -48,9 +48,9 @@ function manualKey(required: boolean) {
     }
 
     const id = chromiumId(publicKey);
-    if (id !== manualExtensionId) {
+    if (id !== MANUAL_EXTENSION_ID) {
         throw new Error(
-            `ANIKEHAI_CHROMIUM_PUBLIC_KEY produces ${id}. Manual and development builds require ${manualExtensionId}.`,
+            `ANIKEHAI_CHROMIUM_PUBLIC_KEY produces ${id}. Manual and development builds require ${MANUAL_EXTENSION_ID}.`,
         );
     }
     return publicKey.toString("base64");
@@ -61,7 +61,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
 
     return {
         srcDir: "src",
-        ...(zipTarget === "store" && {
+        ...(ZIP_TARGET === "store" && {
             outDirTemplate: "{{browser}}-mv{{manifestVersion}}-store",
         }),
         manifest: ({ browser, command }) => ({
@@ -112,10 +112,10 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
                 if (wxt.config.browser !== "firefox") {
                     manifest.version_name = version;
                     const key =
-                        zipTarget === "store"
+                        ZIP_TARGET === "store"
                             ? undefined
                             : manualKey(
-                                  zipTarget === "manual" ||
+                                  ZIP_TARGET === "manual" ||
                                       wxt.config.command === "serve",
                               );
                     if (key) manifest.key = key;
@@ -144,7 +144,7 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
         }),
         modules: ["@wxt-dev/module-react"],
         zip: {
-            ...(zipTarget === "store" && {
+            ...(ZIP_TARGET === "store" && {
                 artifactTemplate:
                     "{{name}}-{{packageVersion}}-{{browser}}-store.zip",
             }),

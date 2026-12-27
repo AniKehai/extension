@@ -4,7 +4,12 @@ import { logger } from "@/lib/logger";
 
 export const BACKEND_RETRY_ALARM = "backend_session_retry";
 
-let pending: { token: string; request: Promise<string | null> } | undefined;
+interface PendingSession {
+    token: string;
+    request: Promise<string | null>;
+}
+
+let pending: PendingSession | undefined;
 
 async function scheduleRetry(when: number) {
     const existing = await browser.alarms.get(BACKEND_RETRY_ALARM);

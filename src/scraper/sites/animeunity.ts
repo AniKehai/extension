@@ -4,7 +4,7 @@ import { getStandardVideoStats } from "@/scraper/parser";
 const EPISODE_PATH_REGEX = /^\/anime\/[^/]+\/\d+\/?$/;
 const TITLE_EPISODE_REGEX = /^(.*?)\s+Episodio\s+(\d+(?:\.\d+)?)/i;
 
-const getAnilistId = (): number | undefined => {
+const getAniListId = (): number | undefined => {
     const href = document.querySelector<HTMLAnchorElement>(
         'a[href*="anilist.co/anime/"]',
     )?.href;
@@ -13,10 +13,12 @@ const getAnilistId = (): number | undefined => {
     return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 };
 
-const getTitleEpisode = (): {
+interface TitleAndEpisode {
     title: string | null;
     episode: string | null;
-} => {
+}
+
+const getTitleEpisode = (): TitleAndEpisode => {
     for (const source of [
         document.title,
         document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
@@ -53,7 +55,7 @@ const animeunityStrategy: AnimeSite = {
             episode: titleEpisode.episode,
             episodeName: null,
             coverUrl: null,
-            anilistId: getAnilistId(),
+            anilistId: getAniListId(),
         };
     },
 

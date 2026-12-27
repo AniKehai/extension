@@ -16,8 +16,8 @@ import {
     getStatus,
     loginDiscord,
     logoutDiscord,
-} from "../lib/runtime-messages";
-import { syncStatus } from "../lib/syncStatus";
+} from "@/ui/lib/runtimeMessages";
+import { syncStatus } from "@/ui/lib/syncStatus";
 import { useLeaderboardPreference } from "./useLeaderboardPreference";
 import { usePlaybackPreferences } from "./usePlaybackPreferences";
 import { usePlaybackSnapshot } from "./usePlaybackSnapshot";

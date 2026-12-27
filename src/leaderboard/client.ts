@@ -19,9 +19,15 @@ import { setOptOutPending } from "./watchTimeQueue";
 
 let preferenceRevision = 0;
 let preferenceQueue: Promise<void> | undefined;
+
+interface ParticipationChange {
+    owner: string;
+    enabled: boolean;
+}
+
 // Retain only the last acknowledgement in the current burst. It is the
 // rollback value if a later request fails, even if we skipped its UI write.
-let acknowledged: { owner: string; enabled: boolean } | undefined;
+let acknowledged: ParticipationChange | undefined;
 
 export function isSavingParticipation() {
     return preferenceQueue !== undefined;
@@ -45,14 +51,14 @@ async function authenticated<T>(
     }
 }
 
-let pendingStats:
-    | {
-          verifyMembership: boolean;
-          owner: string;
-          revision: number;
-          request: Promise<UserStatsResponse | null>;
-      }
-    | undefined;
+interface PendingStats {
+    verifyMembership: boolean;
+    owner: string;
+    revision: number;
+    request: Promise<UserStatsResponse | null>;
+}
+
+let pendingStats: PendingStats | undefined;
 
 export async function fetchUserStats(
     verifyMembership = false,

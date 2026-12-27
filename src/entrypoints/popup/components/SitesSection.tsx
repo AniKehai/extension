@@ -1,11 +1,11 @@
 import { ArrowUpRight, Search } from "lucide-react";
 import { memo, useState } from "react";
-import { strategies } from "@/scraper";
+import { STRATEGIES } from "@/scraper";
 import { SiteIcon } from "@/ui/components/SiteIcon";
 import { Switch } from "@/ui/components/Switch";
 import type { SectionProps } from "./SettingsGroup";
 
-const sites = strategies.map((site) => ({
+const SITES = STRATEGIES.map((site) => ({
     key: site.key,
     name: site.displayName,
     domains: [...new Set(site.domains)],
@@ -17,7 +17,7 @@ export const SitesSection = memo(function SitesSection({
 }: Pick<SectionProps["status"], "disabledSites" | "toggleDisabledSite">) {
     const [query, setQuery] = useState("");
     const term = query.trim().toLowerCase();
-    const matches = sites.filter(
+    const matches = SITES.filter(
         ({ name, domains }) =>
             name.toLowerCase().includes(term) ||
             domains.some((domain) => domain.includes(term)),

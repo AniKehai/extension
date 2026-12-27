@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readSessionStatus, sessionKeys } from "@/lib/api/sessionStatus";
+import { readSessionStatus, SESSION_KEYS } from "@/lib/api/sessionStatus";
 
 export function useDiagnosticSession(uploadRetryAt: number | null) {
     const [session, setSession] = useState<Awaited<
@@ -13,7 +13,7 @@ export function useDiagnosticSession(uploadRetryAt: number | null) {
             if (current === revision) setSession(next);
         }
         function changed(changes: Record<string, unknown>, area: string) {
-            if (area === "local" && sessionKeys.some((key) => key in changes))
+            if (area === "local" && SESSION_KEYS.some((key) => key in changes))
                 void refresh();
         }
         browser.storage.onChanged.addListener(changed);

@@ -10,14 +10,16 @@ import { LeaderboardRow } from "./LeaderboardRow";
 const LEADERBOARD_SIZE = 10;
 const PERIODS: LeaderboardPeriod[] = ["daily", "weekly", "monthly", "all_time"];
 
+interface LeaderboardResult {
+    period: LeaderboardPeriod;
+    start: number;
+    entries: LeaderboardEntry[] | null;
+}
+
 function useLeaderboard(period: LeaderboardPeriod) {
     const day = useUtcDay();
     const start = periodStart(period === "all_time" ? "allTime" : period, day);
-    const [result, setResult] = useState<{
-        period: LeaderboardPeriod;
-        start: number;
-        entries: LeaderboardEntry[] | null;
-    }>();
+    const [result, setResult] = useState<LeaderboardResult>();
     useEffect(() => {
         let alive = true;
         void fetchLeaderboard({ period, limit: LEADERBOARD_SIZE }).then(

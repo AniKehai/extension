@@ -11,14 +11,14 @@ interface AlertBannerProps {
     className?: string;
 }
 
-const variantClasses: Record<AlertVariant, string> = {
+const VARIANT_CLASSES: Record<AlertVariant, string> = {
     error: "bg-error/10 border-error/30 text-error",
     warning: "bg-amber/10 border-amber/30 text-amber",
     info: "bg-primary/10 border-primary/30 text-primary",
     success: "bg-success/10 border-success/30 text-success",
 };
 
-const iconMap: Record<AlertVariant, JSX.Element> = {
+const ICON_MAP: Record<AlertVariant, JSX.Element> = {
     error: (
         <svg
             viewBox="0 0 24 24"
@@ -89,10 +89,10 @@ export function AlertBanner({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${variantClasses[variant]} ${className}`}
+            className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${VARIANT_CLASSES[variant]} ${className}`}
             role="alert"
         >
-            <span className="shrink-0 mt-0.5">{iconMap[variant]}</span>
+            <span className="shrink-0 mt-0.5">{ICON_MAP[variant]}</span>
             <div className="flex-1 min-w-0">
                 <p className="font-semibold text-body-lg">{title}</p>
                 {description && (

@@ -1,4 +1,4 @@
-import { strategies } from "@/scraper";
+import { STRATEGIES } from "@/scraper";
 import { logger } from "./logger";
 
 export const MAX_TITLE_LENGTH = 128;
@@ -19,7 +19,7 @@ export const ALLOWED_COVER_DOMAINS = [
     "artworks.thetvdb.com",
     "img.saturncdn.net",
     "cdn.anipixcdn.co",
-    ...strategies.flatMap((site) => site.coverDomains ?? []),
+    ...STRATEGIES.flatMap((site) => site.coverDomains ?? []),
 ];
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters from scraped metadata is the point of this regex

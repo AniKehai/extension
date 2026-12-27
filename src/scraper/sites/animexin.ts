@@ -19,10 +19,12 @@ const resolveUrl = (value: string | null | undefined): string | null => {
     }
 };
 
-const getEpisodeInfo = (): {
+interface EpisodeInfo {
     title: string | null;
     episodeNumber: string | null;
-} => {
+}
+
+const getEpisodeInfo = (): EpisodeInfo => {
     const heading = normalizeText(
         document.querySelector<HTMLHeadingElement>("h1.entry-title, h1")
             ?.textContent,

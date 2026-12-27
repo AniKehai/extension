@@ -24,10 +24,11 @@ import {
     timedOutSession,
 } from "./state";
 
-type PlaybackSender = {
+interface PlaybackSender {
     frameId?: number;
     tab?: { id?: number; active?: boolean; windowId?: number };
-};
+}
+
 let episodeStart = 0;
 let lastProgress = 0;
 let playerFrame: number | undefined;
@@ -37,11 +38,12 @@ function readSettings() {
 
 // Each main-frame poll owns its progress until superseded or cancelled.
 // Register the metadata continuation first so progress sees the new episode.
-type Poll = {
+interface Poll {
     sampledAt: number;
     pending?: ReturnType<typeof readSettings>;
     accepted: boolean;
-};
+}
+
 const polls = new Map<number, Poll>();
 
 async function broadcast(type: "INFO_UPDATE" | "TIME_UPDATE") {

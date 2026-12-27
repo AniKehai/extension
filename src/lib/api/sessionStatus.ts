@@ -4,7 +4,7 @@ export interface BackendRetry {
     automatic: boolean;
 }
 
-export const sessionKeys = [
+export const SESSION_KEYS = [
     "discord_token",
     "backend_jwt",
     "backend_auth_retry",
@@ -12,7 +12,7 @@ export const sessionKeys = [
 ];
 
 export async function readSessionStatus() {
-    const stored = await browser.storage.local.get(sessionKeys);
+    const stored = await browser.storage.local.get(SESSION_KEYS);
     const retry = stored.backend_auth_retry as BackendRetry | null | undefined;
     const signedIn = !!stored.discord_token;
     const label = !signedIn

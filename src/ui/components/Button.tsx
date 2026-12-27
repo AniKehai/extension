@@ -14,7 +14,7 @@ interface ButtonProps extends Omit<HTMLMotionProps<"button">, "children"> {
     children: ReactNode;
 }
 
-const variantClasses: Record<ButtonVariant, string> = {
+const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     discord:
         "bg-discord text-on-discord hover:opacity-90 focus-visible:ring-discord",
     primary:
@@ -24,13 +24,13 @@ const variantClasses: Record<ButtonVariant, string> = {
     ghost: "bg-transparent text-on-surface-variant hover:bg-surface-low focus-visible:ring-outline",
 };
 
-const sizeClasses: Record<ButtonSize, string> = {
+const SIZE_CLASSES: Record<ButtonSize, string> = {
     sm: "px-3 py-1.5 text-label-md",
     md: "px-4 py-2.5 text-label-lg",
     lg: "px-6 py-3 text-label-lg",
 };
 
-const baseClasses =
+const BASE_CLASSES =
     "inline-flex items-center justify-center gap-2 rounded-full font-label font-semibold transition-opacity duration-fast ease-out disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 export function Button({
@@ -51,7 +51,7 @@ export function Button({
             whileTap={whileTap}
             disabled={isLoading || props.disabled}
             aria-busy={isLoading}
-            className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+            className={`${BASE_CLASSES} ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
             {...props}
         >
             {isLoading ? (

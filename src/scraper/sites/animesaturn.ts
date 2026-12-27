@@ -1,7 +1,7 @@
 import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
 
-const animeSaturnStrategy: AnimeSite = {
+const animesaturnStrategy: AnimeSite = {
     displayName: "AnimeSaturn",
     domains: ["animesaturn.net", "www.animesaturn.net"],
     iframe_src: ["play.saturncdn.net"],
@@ -31,4 +31,4 @@ const animeSaturnStrategy: AnimeSite = {
     getProgressStats: getStandardVideoStats,
 };
 
-export default animeSaturnStrategy;
+export default animesaturnStrategy;

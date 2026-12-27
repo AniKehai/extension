@@ -22,12 +22,12 @@ import {
 const MAX_WALL_DELTA_MS = 30_000;
 const MAX_PLAYBACK_RATE = 2.5;
 
-type Tick = {
+interface Tick {
     currentMs: number;
     isPaused: boolean;
     isActiveTab: boolean;
     siteKey: string;
-};
+}
 
 export function recordPlaybackTick(tick: Tick): Promise<void> {
     const now = Date.now();

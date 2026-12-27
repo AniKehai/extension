@@ -3,7 +3,7 @@ import { Switch } from "@/ui/components/Switch";
 import { formatWatchTime } from "./formatWatchTime";
 import type { SectionProps } from "./SettingsGroup";
 
-const periods = [
+const PERIODS = [
     ["daily", "Today"],
     ["weekly", "This week"],
     ["monthly", "This month"],
@@ -46,7 +46,7 @@ export function AccountLeaderboard({ status }: SectionProps) {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant/50">
-                        {periods.map(([period, label]) => {
+                        {PERIODS.map(([period, label]) => {
                             const rank = status.watchRank(period);
                             return (
                                 <tr key={period}>

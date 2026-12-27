@@ -57,11 +57,11 @@ export async function exchangeCodeForToken(
     return data;
 }
 
-type DiscordToken = {
+interface DiscordToken {
     access_token: string;
     refresh_token?: string;
     expires_in: number;
-};
+}
 
 export async function persistDiscordCredentials(
     data: DiscordToken,
@@ -98,6 +98,7 @@ export function refreshDiscordToken(): Promise<string | null> {
     }
     return inFlightRefresh;
 }
+
 async function performRefresh(): Promise<string | null> {
     const storage = await browser.storage.local.get("discord_refresh_token");
     const refreshToken = storage.discord_refresh_token;

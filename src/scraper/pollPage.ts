@@ -6,7 +6,7 @@ import {
     sanitizeString,
 } from "@/lib/sanitize";
 import type { AnimeMetadata, ProgressStats, RuntimeMessage } from "@/lib/types";
-import { strategies } from "@/scraper";
+import { STRATEGIES } from "@/scraper";
 
 let stoppedUrl: string | undefined;
 
@@ -15,9 +15,9 @@ export function resetIdleState() {
 }
 
 function resolveSite(host: string, main: boolean) {
-    const site = strategies.find((site) => site.domains.includes(host));
+    const site = STRATEGIES.find((site) => site.domains.includes(host));
     if (site || main) return site;
-    return strategies.find((site) => site.iframe_src.includes(host));
+    return STRATEGIES.find((site) => site.iframe_src.includes(host));
 }
 
 export type PlaybackMessage = Extract<

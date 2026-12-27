@@ -5,6 +5,7 @@ const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
 const ANILIST_COVER_REGEX =
     /\/anime\/anilist\/cover\/(?:medium|large)\/([^/?#]+)$/;
 const API_BASE_URL = "https://api.lunarx.cz";
+
 interface LunarxEpisodeInfo {
     number?: number;
     episode?: number;
@@ -39,11 +40,13 @@ const hasSeasonTitle = (
     );
 };
 
+interface InfoCacheEntry {
+    data: LunarxAnimeInfo | null;
+    expires: number;
+}
+
 // Polls share a pending entry and reuse the same response across episodes.
-const infoCache = new Map<
-    number,
-    { data: LunarxAnimeInfo | null; expires: number }
->();
+const infoCache = new Map<number, InfoCacheEntry>();
 
 function requestInfo(id: number): LunarxAnimeInfo | null {
     if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -54,7 +57,7 @@ function requestInfo(id: number): LunarxAnimeInfo | null {
         const oldest = infoCache.keys().next().value;
         if (oldest !== undefined) infoCache.delete(oldest);
     }
-    const entry: { data: LunarxAnimeInfo | null; expires: number } = {
+    const entry: InfoCacheEntry = {
         data: null,
         expires: Infinity,
     };
@@ -84,10 +87,10 @@ function requestInfo(id: number): LunarxAnimeInfo | null {
 }
 
 function requestApiEpisodeTitle(
-    anilistId: number,
+    aniListId: number,
     episodeNumber: number,
 ): string | null {
-    const target = requestInfo(anilistId);
+    const target = requestInfo(aniListId);
     if (!target) return null;
     const episode = target.episodes?.find(
         (entry) => Number(entry?.number ?? entry?.episode) === episodeNumber,
@@ -99,7 +102,7 @@ function requestApiEpisodeTitle(
     return title && !isGenericEpisodeTitle(title) ? title : null;
 }
 
-const getSiteCoverUrl = (anilistId: number): string | null => {
+const getSiteCoverUrl = (aniListId: number): string | null => {
     // Next.js can keep the previous page's cover <link rel="preload"> tags
     // during client-side navigation. Only accept a cover whose AniList ID
     // matches the episode route, and prefer an actual image on the page.
@@ -113,7 +116,7 @@ const getSiteCoverUrl = (anilistId: number): string | null => {
             ),
         ].map((link) => link.href),
     ];
-    const coverId = new RegExp(`^bx${anilistId}(?:[-.]|$)`, "i");
+    const coverId = new RegExp(`^bx${aniListId}(?:[-.]|$)`, "i");
     return (
         candidates.find((candidate) => {
             const match = candidate.match(ANILIST_COVER_REGEX);
@@ -122,8 +125,8 @@ const getSiteCoverUrl = (anilistId: number): string | null => {
     );
 };
 
-const getCoverUrl = (anilistId: number): string | null => {
-    const cover = getSiteCoverUrl(anilistId);
+const getCoverUrl = (aniListId: number): string | null => {
+    const cover = getSiteCoverUrl(aniListId);
     const match = cover?.match(ANILIST_COVER_REGEX);
     if (!match?.[1]) return null;
 
@@ -150,7 +153,7 @@ const getTitle = (): string | null => {
 };
 
 const getEpisodeTitle = (
-    anilistId: number | undefined,
+    aniListId: number | undefined,
     episodeNumber: number,
 ): string | null => {
     const labels = [
@@ -166,7 +169,7 @@ const getEpisodeTitle = (
     ].find((title) => title && !isGenericEpisodeTitle(title));
     return (
         domTitle ??
-        (anilistId ? requestApiEpisodeTitle(anilistId, episodeNumber) : null)
+        (aniListId ? requestApiEpisodeTitle(aniListId, episodeNumber) : null)
     );
 };
 
@@ -181,7 +184,7 @@ const lunarxStrategy: AnimeSite = {
         if (!match?.[1] || !match[3])
             return { title: null, episode: null, coverUrl: null };
 
-        const anilistId = Number(match[1]);
+        const aniListId = Number(match[1]);
         const seasonNumber = Number(match[2]);
         const episodeNumber = Number(match[3]);
         // The route may keep the parent series' AniList ID while selecting a
@@ -189,15 +192,15 @@ const lunarxStrategy: AnimeSite = {
         // the cover cannot fall back to the parent/previous season's artwork.
         const seasonId =
             seasonNumber === 1
-                ? anilistId
-                : requestInfo(anilistId)?.seasons?.find(
+                ? aniListId
+                : requestInfo(aniListId)?.seasons?.find(
                       (entry) =>
                           entry?.anilistId &&
                           Number.isSafeInteger(entry.anilistId) &&
                           entry.anilistId > 0 &&
                           hasSeasonTitle(entry, seasonNumber),
                   )?.anilistId;
-        const coverAnilistId = seasonId ?? anilistId;
+        const coverAniListId = seasonId ?? aniListId;
         const episodeName = getEpisodeTitle(
             seasonId ?? undefined,
             episodeNumber,
@@ -210,10 +213,10 @@ const lunarxStrategy: AnimeSite = {
                 episodeName && episodeName !== `Episode ${match[3]}`
                     ? episodeName
                     : null,
-            coverUrl: getCoverUrl(coverAnilistId),
+            coverUrl: getCoverUrl(coverAniListId),
             anilistId:
-                Number.isSafeInteger(coverAnilistId) && coverAnilistId > 0
-                    ? coverAnilistId
+                Number.isSafeInteger(coverAniListId) && coverAniListId > 0
+                    ? coverAniListId
                     : undefined,
         };
     },

@@ -1,8 +1,12 @@
 import { ChartNoAxesColumn } from "lucide-react";
-import type { ExtensionStatus } from "../hooks/useExtensionStatus";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 import { ToggleSwitch } from "./ToggleSwitch";
 
-export function UsageStatistics({ status }: { status: ExtensionStatus }) {
+interface UsageStatisticsProps {
+    status: ExtensionStatus;
+}
+
+export function UsageStatistics({ status }: UsageStatisticsProps) {
     return (
         <div className="flex w-full flex-col gap-2">
             <ToggleSwitch

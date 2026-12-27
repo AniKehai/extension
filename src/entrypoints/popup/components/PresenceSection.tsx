@@ -7,15 +7,14 @@ const SECONDS_OPTIONS = [1, 2, 3, 4, 5, 10, 15];
 
 const SELECT_CLASS =
     "h-7 shrink-0 cursor-pointer appearance-none rounded-md border border-outline-variant bg-surface-high px-2.5 text-center font-mono text-[12px] text-on-surface transition-colors hover:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/50";
-function SecondsSelect({
-    label,
-    value,
-    onChange,
-}: {
+
+interface SecondsSelectProps {
     label: string;
     value: number;
     onChange: (next: number) => void;
-}) {
+}
+
+function SecondsSelect({ label, value, onChange }: SecondsSelectProps) {
     return (
         <select
             aria-label={label}

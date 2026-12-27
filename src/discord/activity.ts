@@ -11,7 +11,7 @@ import { APPLICATION_ID } from "@/lib/utils";
 import { version } from "../../package.json";
 import { getAppAssetId, getLargeImageKey } from "./assets";
 
-export type ActivityPayload = PlaybackState & {
+interface ActivityDetails {
     title: string;
     episode: string;
     episodeName?: string;
@@ -22,7 +22,9 @@ export type ActivityPayload = PlaybackState & {
     showProgress?: boolean;
     activityName?: string;
     siteName?: string;
-};
+}
+
+export type ActivityPayload = PlaybackState & ActivityDetails;
 
 export async function buildActivity(state: ActivityPayload) {
     const isStopped = state.type === "STOPPED";
