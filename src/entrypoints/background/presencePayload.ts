@@ -1,20 +1,20 @@
-import { resolveCoverUrl } from "@/domains/anilist";
-import type { getRawState } from "@/domains/playback";
-import { strategyByKey } from "@/domains/scraper";
+import { resolveCoverUrl } from "@/anilist";
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,
     MAX_TITLE_LENGTH,
     sanitizeCoverUrl,
     sanitizeString,
-} from "@/shared/sanitize";
+} from "@/lib/sanitize";
 import {
     privacyEnabled,
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
-} from "@/shared/storage";
-import type { AnimeState } from "@/shared/types";
+} from "@/lib/storage";
+import type { AnimeState } from "@/lib/types";
+import type { getRawState } from "@/playback";
+import { strategyByKey } from "@/scraper";
 
 export async function buildResolvedPayload(
     rawState: ReturnType<typeof getRawState>,

@@ -1,5 +1,5 @@
-import type { ViewName } from "@/shared/types";
-import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import type { ViewName } from "@/lib/types";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 import { AccountSection } from "./AccountSection";
 import { PresenceSection } from "./PresenceSection";
 import { SitesSection } from "./SitesSection";

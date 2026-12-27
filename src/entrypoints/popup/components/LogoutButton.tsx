@@ -1,8 +1,8 @@
 import { LogOut } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import type { LogoutResponse } from "@/shared/types";
-import { formatPendingTime } from "@/shared/ui/lib/syncStatus";
+import type { LogoutResponse } from "@/lib/types";
+import { formatPendingTime } from "@/ui/lib/syncStatus";
 import type { SectionProps } from "./SettingsGroup";
 
 type Warning = Extract<LogoutResponse, { status: "confirmation_required" }>;

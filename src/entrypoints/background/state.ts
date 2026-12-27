@@ -1,15 +1,6 @@
-import { DiscordGateway } from "@/domains/discord";
-import { onSessionEnd } from "@/domains/leaderboard";
-import {
-    clearAnimeState,
-    getRawState,
-    hasActiveSession,
-} from "@/domains/playback";
-import {
-    CHECK_ACTIVITY_INTERVAL,
-    RESET_ACTIVITY_TIMEOUT,
-} from "@/shared/constants";
-import { logger } from "@/shared/logger";
+import { DiscordGateway } from "@/discord";
+import { onSessionEnd } from "@/leaderboard/heartbeat";
+import { logger } from "@/lib/logger";
 import {
     activityEnabled,
     currentAnimeState,
@@ -19,8 +10,10 @@ import {
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
-} from "@/shared/storage";
-import type { AnimeState } from "@/shared/types";
+} from "@/lib/storage";
+import type { AnimeState } from "@/lib/types";
+import { CHECK_ACTIVITY_INTERVAL, RESET_ACTIVITY_TIMEOUT } from "@/lib/utils";
+import { clearAnimeState, getRawState, hasActiveSession } from "@/playback";
 import { buildResolvedPayload } from "./presencePayload";
 
 export const gateway = new DiscordGateway();

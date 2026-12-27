@@ -1,4 +1,4 @@
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 
 let pending: Promise<number> | undefined;
 

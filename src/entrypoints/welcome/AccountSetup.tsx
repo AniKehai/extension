@@ -1,10 +1,10 @@
 import { Check, Link as LinkIcon, User } from "lucide-react";
 import { motion } from "motion/react";
-import { Panel } from "@/shared/ui/components/Panel";
-import { PendingSignIn } from "@/shared/ui/components/PendingSignIn";
-import { UsageStatistics } from "@/shared/ui/components/UsageStatistics";
-import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
-import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { Panel } from "@/ui/components/Panel";
+import { PendingSignIn } from "@/ui/components/PendingSignIn";
+import { UsageStatistics } from "@/ui/components/UsageStatistics";
+import { useDiscordUser } from "@/ui/hooks/useDiscordUser";
+import { useExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 
 export function AccountSetup() {
     const status = useExtensionStatus();

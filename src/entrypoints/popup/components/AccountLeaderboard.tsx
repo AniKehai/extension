@@ -1,5 +1,5 @@
 import { Trophy } from "lucide-react";
-import { Switch } from "@/shared/ui/components/Switch";
+import { Switch } from "@/ui/components/Switch";
 import { formatWatchTime } from "./formatWatchTime";
 import type { SectionProps } from "./SettingsGroup";
 

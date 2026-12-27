@@ -6,14 +6,14 @@ import {
     Users,
 } from "lucide-react";
 import { useState } from "react";
-import { DISCORD_SERVER_URL } from "@/shared/constants";
-import { AlertBanner } from "@/shared/ui/components/AlertBanner";
-import { Avatar } from "@/shared/ui/components/Avatar";
-import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
-import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
-import { UsageStatistics } from "@/shared/ui/components/UsageStatistics";
-import { useDiscordUser } from "@/shared/ui/hooks/useDiscordUser";
-import { getExtensionVersion } from "@/shared/version";
+import { DISCORD_SERVER_URL } from "@/lib/utils";
+import { getExtensionVersion } from "@/lib/version";
+import { AlertBanner } from "@/ui/components/AlertBanner";
+import { Avatar } from "@/ui/components/Avatar";
+import { useMotionPreferences } from "@/ui/components/MotionPreferences";
+import { ToggleSwitch } from "@/ui/components/ToggleSwitch";
+import { UsageStatistics } from "@/ui/components/UsageStatistics";
+import { useDiscordUser } from "@/ui/hooks/useDiscordUser";
 import { AccountLeaderboard } from "./AccountLeaderboard";
 import { Diagnostics } from "./Diagnostics";
 import { LogoutButton } from "./LogoutButton";

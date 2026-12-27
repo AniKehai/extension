@@ -26,7 +26,7 @@ fix: stop timer drifting after pausing
 
 - Biome formats and lints. Run `bun run lint:fix` instead of formatting by hand.
 - TypeScript only. Avoid `any`; if you must, add a `// biome-ignore ...: reason`.
-- Use `logger` from `src/shared/logger.ts`, not `console.log`.
+- Use `logger` from `src/lib/logger.ts`, not `console.log`.
 - Site strategies return `null` for missing elements and never throw.
 - Keep dependencies minimal. Discuss before adding one.
 

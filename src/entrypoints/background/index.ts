@@ -1,12 +1,12 @@
-import { fetchDiscordUser } from "@/domains/discord";
+import { fetchDiscordUser } from "@/discord";
 import {
     BACKEND_RETRY_ALARM,
     recoverBackendSession,
-} from "@/domains/discord/backendSession";
-import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
-import { sendAnalyticsPing } from "@/domains/telemetry";
-import { logger } from "@/shared/logger";
-import { checkActivityInterval, disabledSites } from "@/shared/storage";
+} from "@/discord/backendSession";
+import { initHeartbeat, onHeartbeatAlarm } from "@/leaderboard/heartbeat";
+import { logger } from "@/lib/logger";
+import { checkActivityInterval, disabledSites } from "@/lib/storage";
+import { sendAnalyticsPing } from "@/telemetry";
 
 import { setupLifecycleListeners } from "./lifecycle";
 import { setupTabListeners } from "./listeners";

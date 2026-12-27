@@ -1,7 +1,7 @@
 import { CircleMinus, EyeOff } from "lucide-react";
-import { SectionLabel } from "@/shared/ui/components/SectionLabel";
-import { ToggleSwitch } from "@/shared/ui/components/ToggleSwitch";
-import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { SectionLabel } from "@/ui/components/SectionLabel";
+import { ToggleSwitch } from "@/ui/components/ToggleSwitch";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 
 interface PrivacyControlsProps {
     status: ExtensionStatus;

@@ -1,9 +1,9 @@
 import { Activity, ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
-import { getExtensionVersion } from "@/shared/version";
-import { withTimeout } from "@/shared/withTimeout";
+import { withTimeout } from "@/lib/utils";
+import { getExtensionVersion } from "@/lib/version";
+import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 import type { SectionProps } from "./SettingsGroup";
 import { useDiagnosticSession } from "./useDiagnosticSession";
 

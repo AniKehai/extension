@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
-import { useExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { useMotionPreferences } from "@/ui/components/MotionPreferences";
+import { useExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 import { AppShell } from "./components/AppShell";
-import { LoginScreen } from "./components/login/LoginScreen";
+import { LoginScreen } from "./components/LoginScreen";
 
 export default function App() {
     const status = useExtensionStatus();

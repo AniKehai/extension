@@ -1,8 +1,8 @@
 import { ArrowUpRight, Search } from "lucide-react";
 import { memo, useState } from "react";
-import { strategies } from "@/domains/scraper";
-import { SiteIcon } from "@/shared/ui/components/SiteIcon";
-import { Switch } from "@/shared/ui/components/Switch";
+import { strategies } from "@/scraper";
+import { SiteIcon } from "@/ui/components/SiteIcon";
+import { Switch } from "@/ui/components/Switch";
 import type { SectionProps } from "./SettingsGroup";
 
 const sites = strategies.map((site) => ({

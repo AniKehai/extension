@@ -1,12 +1,12 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
-import { getContentScriptMatches } from "@/domains/scraper";
+import { getContentScriptMatches } from "@/scraper";
 import {
     type PlaybackMessage,
     pollPage,
     resetIdleState,
-} from "@/domains/scraper/pollPage";
-import { CHECK_ACTIVITY_INTERVAL } from "@/shared/constants";
-import { logger } from "@/shared/logger";
+} from "@/scraper/pollPage";
+import { logger } from "../lib/logger";
+import { CHECK_ACTIVITY_INTERVAL } from "../lib/utils";
 
 let settingsRevision = 0;
 

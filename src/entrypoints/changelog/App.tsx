@@ -4,9 +4,9 @@ import {
     fetchChangelogs,
     getCachedChangelogs,
     watchChangelogs,
-} from "@/domains/changelog";
-import type { ChangelogEntry } from "@/shared/api";
-import { PageShell } from "@/shared/ui/components/PageShell";
+} from "@/changelog";
+import type { ChangelogEntry } from "@/lib/api";
+import { PageShell } from "@/ui/components/PageShell";
 import { TimelineEntry } from "./TimelineEntry";
 
 function StateCard({

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readSessionStatus, sessionKeys } from "@/shared/api/sessionStatus";
+import { readSessionStatus, sessionKeys } from "@/lib/api/sessionStatus";
 
 export function useDiagnosticSession(uploadRetryAt: number | null) {
     const [session, setSession] = useState<Awaited<

@@ -1,5 +1,5 @@
-import { SectionLabel } from "@/shared/ui/components/SectionLabel";
-import type { ExtensionStatus } from "@/shared/ui/hooks/useExtensionStatus";
+import { SectionLabel } from "@/ui/components/SectionLabel";
+import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 
 export interface SectionProps {
     status: ExtensionStatus;

@@ -1,8 +1,8 @@
-import { recoverWatchTime } from "@/domains/leaderboard";
-import { CHECK_ACTIVITY_INTERVAL } from "@/shared/constants";
-import { logger } from "@/shared/logger";
-import { activityEnabled, privacyEnabled } from "@/shared/storage";
-import type { RuntimeMessage } from "@/shared/types";
+import { recoverWatchTime } from "@/leaderboard/sync";
+import { logger } from "@/lib/logger";
+import { activityEnabled, privacyEnabled } from "@/lib/storage";
+import type { RuntimeMessage } from "@/lib/types";
+import { CHECK_ACTIVITY_INTERVAL } from "@/lib/utils";
 import { handleAccountMessage } from "./accountMessages";
 import { reinjectContentScripts } from "./injection";
 import {

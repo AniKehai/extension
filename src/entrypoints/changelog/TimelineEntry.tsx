@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import type { ChangelogEntry } from "@/shared/api";
+import type { ChangelogEntry } from "@/lib/api";
 
 type TagKey = "feat" | "fixes" | "chore";
 
