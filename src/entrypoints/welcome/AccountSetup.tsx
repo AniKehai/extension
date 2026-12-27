@@ -93,14 +93,18 @@ export function AccountSetup() {
                     type="button"
                     whileTap={{ scale: 0.97 }}
                     onClick={() => void status.login()}
-                    disabled={status.isAuthLoading}
+                    disabled={status.isAuthLoading || status.isBootstrapping}
                     className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-discord px-6 py-2.5 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <LinkIcon size={15} aria-hidden="true" />
                     <span className="font-sans text-[13px] font-semibold leading-4.5">
-                        {status.isAuthLoading
-                            ? "Connecting…"
-                            : "Connect with Discord"}
+                        {status.isBootstrapping
+                            ? "Checking account…"
+                            : status.isAuthLoading
+                              ? "Connecting…"
+                              : status.statusUnavailable
+                                ? "Retry account check"
+                                : "Connect with Discord"}
                     </span>
                 </motion.button>
             )}

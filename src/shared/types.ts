@@ -61,6 +61,7 @@ export type ViewName = "home" | "presence" | "sites" | "account";
 
 export type RuntimeMessage =
     | { type: "GET_STATUS" }
+    | { type: "RETRY_WATCH_TIME" }
     | { type: "GET_USER_STATS"; verifyMembership: boolean }
     | { type: "SET_LEADERBOARD_OPT_IN"; enabled: boolean }
     | { type: "GET_PRESENCE_STATUS" }

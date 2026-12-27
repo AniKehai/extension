@@ -1,13 +1,8 @@
 import { ApiError, type AuthDiscordResponse, apiClient } from "@/shared/api";
+import type { BackendRetry } from "@/shared/api/sessionStatus";
 import { logger } from "@/shared/logger";
 
 export const BACKEND_RETRY_ALARM = "backend_session_retry";
-
-interface Retry {
-    failures: number;
-    at: number;
-    automatic: boolean;
-}
 
 let pending: { token: string; request: Promise<string | null> } | undefined;
 
@@ -42,7 +37,7 @@ async function exchange(token: string, failures: number) {
         const delay = automatic
             ? Math.min(60_000 * 2 ** failures, 3_600_000)
             : 900_000;
-        const retry: Retry = {
+        const retry: BackendRetry = {
             failures: failures + 1,
             at: Date.now() + Math.max(delay, apiError?.retryAfterMs ?? 0),
             automatic,
@@ -85,7 +80,7 @@ export async function getBackendToken(
         return null;
 
     if (pending?.token === token) return pending.request;
-    const retry = stored.backend_auth_retry as Retry | null | undefined;
+    const retry = stored.backend_auth_retry as BackendRetry | null | undefined;
     const jwt = stored.backend_jwt;
     if (!retry && typeof jwt === "string" && jwt && jwt !== rejectedJwt)
         return jwt;

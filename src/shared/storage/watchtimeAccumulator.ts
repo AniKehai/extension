@@ -12,6 +12,7 @@ export interface WatchTimeAccumulatorData {
     failures?: number;
     offlinePending?: boolean;
     serverRetryAt?: number;
+    recoveryAfter?: number;
     confirmed?: ConfirmedWatchTime;
     tierProgress?: TierProgress;
     retryAfter?: number;

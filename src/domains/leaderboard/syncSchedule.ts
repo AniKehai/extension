@@ -36,6 +36,20 @@ export function earliestUpload(acc: WatchTimeAccumulatorData): number {
     return Math.max(allowedAt, acc.retryAfter ?? 0, acc.serverRetryAt ?? 0);
 }
 
+export function recoveryTime(acc: WatchTimeAccumulatorData): number | null {
+    if (
+        acc.optOutPending ||
+        acc.pendingMs < 1000 ||
+        !(acc.failures || acc.offlinePending)
+    )
+        return null;
+    // Only the local backoff can be shortened. Keep server and playback limits.
+    return Math.max(
+        earliestUpload({ ...acc, retryAfter: 0 }),
+        acc.recoveryAfter ?? 0,
+    );
+}
+
 // Elapsed wall time and accumulated playback are two ways to reach the
 // same deadline. Never restart the countdown after a pause or worker restart.
 export function deadline(acc: WatchTimeAccumulatorData, now: number): number {

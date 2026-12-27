@@ -12,7 +12,6 @@ import {
 import { isSavingParticipation } from "./client";
 import { updateFlushAlarm } from "./syncAlarm";
 import { deadline } from "./syncSchedule";
-import { flushPending } from "./syncUpload";
 import { enqueue, getOwner, resetBaseline } from "./watchTimeQueue";
 import { reconcileWatchTime } from "./watchTimeRecovery";
 
@@ -96,24 +95,6 @@ export function recordPlaybackTick(tick: Tick): Promise<void> {
 
 export function onHeartbeatAlarm(): Promise<void> {
     return enqueue(updateFlushAlarm);
-}
-
-let lastRecovery = -Infinity;
-export function recoverWatchTime() {
-    return enqueue(async () => {
-        const acc = await watchTimeAccumulator.getValue();
-        if (
-            acc.optOutPending ||
-            !acc.offlinePending ||
-            Date.now() < (acc.serverRetryAt ?? 0) ||
-            Date.now() - lastRecovery < 60000
-        )
-            return;
-        lastRecovery = Date.now();
-        await watchTimeAccumulator.setValue({ ...acc, retryAfter: 0 });
-        await flushPending("online");
-        await updateFlushAlarm();
-    });
 }
 
 export function initHeartbeat(): Promise<void> {

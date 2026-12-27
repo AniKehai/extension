@@ -27,6 +27,25 @@ import { usePlaybackPreferences } from "./usePlaybackPreferences";
 import { usePlaybackSnapshot } from "./usePlaybackSnapshot";
 import { useUtcDay } from "./useUtcDay";
 
+async function refreshCachedStats(stillCurrent: () => boolean) {
+    const [cached, { api_pause_until }] = await Promise.all([
+        userStatsStorage.getValue(),
+        browser.storage.local.get("api_pause_until"),
+    ]);
+    const now = Date.now();
+    if (
+        !stillCurrent() ||
+        (typeof api_pause_until === "number" && api_pause_until > now)
+    )
+        return;
+    if (
+        !cached ||
+        cached.fetchedAt < periodStart("daily", now) ||
+        now - (cached.fetchedAt ?? 0) >= 30 * 60_000
+    )
+        void fetchUserStats();
+}
+
 export function useExtensionStatus() {
     const { online, currentAnime, setCurrentAnime, accumulator } =
         usePlaybackSnapshot();
@@ -38,6 +57,7 @@ export function useExtensionStatus() {
         null,
     );
     const [isBootstrapping, setIsBootstrapping] = useState(true);
+    const [statusUnavailable, setStatusUnavailable] = useState(false);
     const [authTabId, setAuthTabId] = useState<number>();
     const [isAuthLoading, setIsAuthLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -49,12 +69,14 @@ export function useExtensionStatus() {
     const gatewayRevision = useRef(0);
     const authTabRevision = useRef(0);
     const refresh = useCallback(async (forceStatsFetch = false) => {
+        const revision = ++statusRevision.current;
         try {
-            const revision = ++statusRevision.current;
             const gatewayAtStart = gatewayRevision.current;
             const authTabAtStart = authTabRevision.current;
             const res = await getStatus();
             if (revision !== statusRevision.current) return;
+            setIsBootstrapping(false);
+            setStatusUnavailable(false);
             setIsAuthenticated(res.hasToken);
             if (authTabAtStart === authTabRevision.current)
                 setAuthTabId(res.authTabId);
@@ -64,32 +86,26 @@ export function useExtensionStatus() {
             if (res.authError) {
                 setError(res.authError);
                 setIsAuthLoading(false);
-                await browser.storage.local.remove("auth_error");
+                void browser.storage.local.remove("auth_error").catch(() => {});
             } else if (res.hasToken) {
                 setIsAuthLoading(false);
                 setError(null);
-                if (forceStatsFetch) {
-                    void fetchUserStats();
-                } else {
-                    const cached = await userStatsStorage.getValue();
-                    const { api_pause_until } =
-                        await browser.storage.local.get("api_pause_until");
-                    if (
-                        typeof api_pause_until === "number" &&
-                        api_pause_until > Date.now()
-                    )
-                        return;
-                    if (revision !== statusRevision.current) return;
-                    if (
-                        !cached ||
-                        cached.fetchedAt < periodStart("daily", Date.now()) ||
-                        Date.now() - (cached.fetchedAt ?? 0) >= 30 * 60_000
-                    ) {
-                        void fetchUserStats();
-                    }
-                }
+                if (forceStatsFetch) void fetchUserStats();
+                else
+                    void refreshCachedStats(
+                        () => revision === statusRevision.current,
+                    ).catch((err) =>
+                        logger.warn(
+                            "[popup] Could not refresh cached stats",
+                            err,
+                        ),
+                    );
             }
         } catch (err) {
+            if (revision !== statusRevision.current) return;
+            setIsBootstrapping(false);
+            setStatusUnavailable(true);
+            setError("Could not check your account. Please try again.");
             logger.error("[popup] failed to read status", err);
         }
     }, []);
@@ -98,30 +114,15 @@ export function useExtensionStatus() {
         let mounted = true;
         let receivedStats = false;
 
-        const initialGateway = gatewayRevision.current;
-
-        (async () => {
-            try {
-                const [isGatewayReadyValue, userStatsValue] = await Promise.all(
-                    [
-                        isGatewayReadyStorage.getValue(),
-                        userStatsStorage.getValue(),
-                    ],
-                );
-
-                if (!mounted) return;
-
-                if (gatewayRevision.current === initialGateway)
-                    setIsGatewayReady(isGatewayReadyValue);
-                if (!receivedStats) setUserStats(userStatsValue);
-
-                await refresh();
-                if (mounted) setIsBootstrapping(false);
-            } catch (err) {
-                logger.error("[popup] failed to read initial storage", err);
-                if (mounted) setIsBootstrapping(false);
-            }
-        })();
+        void refresh();
+        void userStatsStorage
+            .getValue()
+            .then((stats) => {
+                if (mounted && !receivedStats) setUserStats(stats);
+            })
+            .catch((err) =>
+                logger.warn("[popup] Could not read cached stats", err),
+            );
 
         const unwatchUserStats = userStatsStorage.watch(
             (value: UserStatsStorageData | null) => {
@@ -155,6 +156,8 @@ export function useExtensionStatus() {
                 const nextToken = changes.discord_token.newValue;
                 const hasToken =
                     typeof nextToken === "string" && nextToken.length > 0;
+                setIsBootstrapping(false);
+                setStatusUnavailable(false);
                 setIsAuthenticated(hasToken);
                 if (!hasToken) {
                     setIsGatewayReady(false);
@@ -202,22 +205,34 @@ export function useExtensionStatus() {
     const login = useCallback(async () => {
         setIsAuthLoading(true);
         setError(null);
+        const revision = statusRevision.current;
+        const tabRevision = authTabRevision.current;
+        const current = () =>
+            revision === statusRevision.current &&
+            tabRevision === authTabRevision.current;
         try {
-            const res = await loginDiscord();
-            if (res?.status === "failed") {
-                setError(res?.error ?? "Login was cancelled or failed.");
-                setIsAuthLoading(false);
+            if (statusUnavailable) {
+                await refresh();
                 return;
             }
-            if (res.status === "pending") return;
+            const res = await loginDiscord();
+            if (!current()) return;
+            if (res.status === "failed") {
+                setError(res.error ?? "Login was cancelled or failed.");
+                return;
+            }
             await refresh();
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Something went wrong.",
-            );
+            if (current())
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Sign-in failed. Please try again.",
+                );
+        } finally {
             setIsAuthLoading(false);
         }
-    }, [refresh]);
+    }, [refresh, statusUnavailable]);
 
     const cancelLogin = useCallback(async () => {
         if (authTabId === undefined) return;
@@ -285,6 +300,7 @@ export function useExtensionStatus() {
         watchRank,
         hasEstimates: estimatedSeconds > 0,
         isBootstrapping,
+        statusUnavailable,
         isAuthLoading,
         error,
         view,

@@ -4,7 +4,7 @@ import { flushPending } from "./syncUpload";
 
 const ALARM_NAME = "leaderboard_heartbeat";
 export async function updateFlushAlarm(
-    reason: "deadline" | "logout" = "deadline",
+    reason: "deadline" | "logout" | "retry" = "deadline",
 ): Promise<void> {
     let acc = await watchTimeAccumulator.getValue();
     const existing = await browser.alarms.get(ALARM_NAME);
@@ -33,7 +33,7 @@ export async function updateFlushAlarm(
         acc = { ...acc, nextSyncAt: existing.scheduledTime };
     }
     let when = deadline(acc, now);
-    if (when <= now || reason === "logout") {
+    if (when <= now || reason !== "deadline") {
         // Leave a recovery alarm in place if the worker stops mid-request.
         await browser.alarms.create(ALARM_NAME, { when: now + SYNC_MS });
         await flushPending(reason);

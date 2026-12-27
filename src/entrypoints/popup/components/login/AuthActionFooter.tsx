@@ -5,11 +5,13 @@ import { Button } from "@/shared/ui/components/Button";
 interface AuthActionFooterProps {
     onConnect: () => void;
     isConnecting: boolean;
+    retryStatus: boolean;
 }
 
 export function AuthActionFooter({
     onConnect,
     isConnecting,
+    retryStatus,
 }: AuthActionFooterProps) {
     return (
         <motion.div
@@ -30,7 +32,7 @@ export function AuthActionFooter({
                 }
                 className="w-full shrink-0 px-4 py-3 text-[13px] text-white"
             >
-                Link with Discord
+                {retryStatus ? "Retry account check" : "Link with Discord"}
             </Button>
         </motion.div>
     );
