@@ -3,12 +3,12 @@ import { browser } from "wxt/browser";
 
 import { confirmedSeconds, periodStart } from "@/leaderboard/watchTime";
 import { logger } from "@/lib/logger";
+import type { UserStatsStorageData } from "@/lib/storage";
 import {
     backendJwt,
     isGatewayReady as isGatewayReadyStorage,
     userStats as userStatsStorage,
 } from "@/lib/storage";
-import type { UserStatsStorageData } from "@/lib/storage/leaderboard";
 import type { ViewName, WatchPeriod } from "@/lib/types";
 import {
     cancelDiscordLogin,

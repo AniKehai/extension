@@ -8,12 +8,12 @@ import {
     safeApiCall,
     type UserStatsResponse,
 } from "@/lib/api";
+import type { LeaderboardStorageData } from "@/lib/storage";
 import {
     leaderboard,
     leaderboardOptIn,
     userStats as userStatsStorage,
 } from "@/lib/storage";
-import type { LeaderboardStorageData } from "@/lib/storage/leaderboard";
 import { periodStart } from "./watchTime";
 import { setOptOutPending } from "./watchTimeQueue";
 

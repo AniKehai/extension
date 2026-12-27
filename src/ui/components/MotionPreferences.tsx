@@ -7,7 +7,7 @@ import {
     useState,
     useSyncExternalStore,
 } from "react";
-import { reduceMotion } from "@/lib/storage/preferences";
+import { reduceMotion } from "@/lib/storage";
 import { usePreference } from "../hooks/usePreference";
 import "./motionPreferences.css";
 

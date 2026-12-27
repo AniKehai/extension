@@ -1,4 +1,4 @@
-import { telemetryEnabled } from "./storage/preferences";
+import { telemetryEnabled } from "./storage";
 
 const firefox = import.meta.env.BROWSER === "firefox";
 const category = "technicalAndInteraction";

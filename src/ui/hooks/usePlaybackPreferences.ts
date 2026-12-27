@@ -9,13 +9,11 @@ import {
     disabledSites,
     privacyEnabled,
     resetActivityTimeout,
-    telemetryEnabled,
-} from "@/lib/storage";
-import {
     showEpisodeTitle,
     showProgressBar,
+    telemetryEnabled,
     titleAsActivityName,
-} from "@/lib/storage/preferences";
+} from "@/lib/storage";
 import {
     setActivityEnabled,
     setCheckActivityInterval,
