@@ -1,7 +1,7 @@
 import { Pause, Play } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import type { AnimeState } from "@/shared/types";
+import type { AnimeState } from "@/lib/types";
 import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 import { useCardVisible } from "./useCardVisible";
 

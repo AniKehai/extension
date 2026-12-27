@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import type { LogoutResponse } from "@/shared/types";
+import type { LogoutResponse } from "@/lib/types";
 import { formatPendingTime } from "@/ui/lib/syncStatus";
 import type { SectionProps } from "./SettingsGroup";
 

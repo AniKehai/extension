@@ -1,8 +1,8 @@
 import { clearDiscordSession, OAUTH_KEYS, TOKEN_KEYS } from "@/discord/tokens";
 import { updateFlushAlarm } from "@/leaderboard/sync";
 import { getOwner, serializeWatchTime } from "@/leaderboard/watchTimeQueue";
-import { watchTimeAccumulator } from "@/shared/storage";
-import type { LogoutResponse } from "@/shared/types";
+import { watchTimeAccumulator } from "@/lib/storage";
+import type { LogoutResponse } from "@/lib/types";
 import { authState, clearPresence, gateway } from "./state";
 
 type LogoutResult = LogoutResponse | { success: false; error: string };

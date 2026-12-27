@@ -1,4 +1,4 @@
-import type { AnimeSite } from "@/shared/types";
+import type { AnimeSite } from "@/lib/types";
 
 export type SiteHosts = Pick<AnimeSite, "domains" | "iframe_src">;
 

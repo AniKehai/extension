@@ -1,8 +1,8 @@
 import { MessagesSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { browser } from "wxt/browser";
-import { DISCORD_SERVER_URL } from "@/shared/constants";
-import { getExtensionVersion } from "@/shared/version";
+import { DISCORD_SERVER_URL } from "@/lib/constants";
+import { getExtensionVersion } from "@/lib/version";
 import { Pill } from "./Pill";
 
 type PageName = "welcome" | "changelog";

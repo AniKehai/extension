@@ -3,7 +3,7 @@ import type {
     LeaderboardEntry,
     LeaderboardPeriod,
     UserStatsResponse,
-} from "@/shared/api";
+} from "@/lib/api";
 
 export interface LeaderboardStorageData {
     period: LeaderboardPeriod;

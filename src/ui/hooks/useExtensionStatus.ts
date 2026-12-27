@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 
 import { confirmedSeconds, periodStart } from "@/leaderboard/watchTime";
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 import {
     backendJwt,
     isGatewayReady as isGatewayReadyStorage,
     userStats as userStatsStorage,
-} from "@/shared/storage";
-import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
-import type { ViewName, WatchPeriod } from "@/shared/types";
+} from "@/lib/storage";
+import type { UserStatsStorageData } from "@/lib/storage/leaderboard";
+import type { ViewName, WatchPeriod } from "@/lib/types";
 import {
     cancelDiscordLogin,
     fetchUserStats,

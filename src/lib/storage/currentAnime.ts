@@ -1,5 +1,5 @@
 import { storage } from "wxt/utils/storage";
-import type { AnimeState } from "@/shared/types";
+import type { AnimeState } from "@/lib/types";
 
 export const currentAnimeState = storage.defineItem<AnimeState | null>(
     "session:current_anime",

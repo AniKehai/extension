@@ -1,17 +1,12 @@
-import { strategies } from "@/scraper";
-
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,
     MAX_TITLE_LENGTH,
     sanitizeCoverUrl,
     sanitizeString,
-} from "@/shared/sanitize";
-import type {
-    AnimeMetadata,
-    ProgressStats,
-    RuntimeMessage,
-} from "@/shared/types";
+} from "@/lib/sanitize";
+import type { AnimeMetadata, ProgressStats, RuntimeMessage } from "@/lib/types";
+import { strategies } from "@/scraper";
 
 let stoppedUrl: string | undefined;
 

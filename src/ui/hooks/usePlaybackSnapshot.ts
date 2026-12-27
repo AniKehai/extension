@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 import {
     currentAnimeState,
     type WatchTimeAccumulatorData,
     watchTimeAccumulator,
-} from "@/shared/storage";
-import type { AnimeState } from "@/shared/types";
+} from "@/lib/storage";
+import type { AnimeState } from "@/lib/types";
 
 function notifyOnline() {
     void browser.runtime

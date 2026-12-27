@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
     browserAllowsAnalytics,
     updateAnalytics,
-} from "@/shared/analyticsConsent";
+} from "@/lib/analyticsConsent";
 import {
     activityEnabled,
     checkActivityInterval,
@@ -10,12 +10,12 @@ import {
     privacyEnabled,
     resetActivityTimeout,
     telemetryEnabled,
-} from "@/shared/storage";
+} from "@/lib/storage";
 import {
     showEpisodeTitle,
     showProgressBar,
     titleAsActivityName,
-} from "@/shared/storage/preferences";
+} from "@/lib/storage/preferences";
 import {
     setActivityEnabled,
     setCheckActivityInterval,

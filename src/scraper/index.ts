@@ -1,4 +1,4 @@
-import type { AnimeSite } from "@/shared/types";
+import type { AnimeSite } from "@/lib/types";
 import { contentScriptMatches } from "./matches";
 
 const modules = import.meta.glob<AnimeSite>(

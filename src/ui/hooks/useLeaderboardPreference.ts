@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { leaderboardOptIn } from "@/shared/storage";
+import { leaderboardOptIn } from "@/lib/storage";
 import { setLeaderboardOptIn } from "../lib/runtime-messages";
 import { usePreference } from "./usePreference";
 

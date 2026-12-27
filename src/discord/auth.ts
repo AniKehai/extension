@@ -2,10 +2,10 @@ import {
     APPLICATION_ID,
     DISCORD_LOGIN_MS,
     LOGIN_EXPIRED,
-} from "@/shared/constants";
-import { logger } from "@/shared/logger";
-import type { LoginResponse } from "@/shared/types";
-import { withTimeout } from "@/shared/withTimeout";
+} from "@/lib/constants";
+import { logger } from "@/lib/logger";
+import type { LoginResponse } from "@/lib/types";
+import { withTimeout } from "@/lib/withTimeout";
 import { fetchDiscordUser } from "./profile";
 import { openAuthTab, TAB_REDIRECT_URI } from "./tabAuth";
 import { exchangeCodeForToken, OAUTH_KEYS, storeDiscordToken } from "./tokens";

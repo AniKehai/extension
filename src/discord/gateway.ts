@@ -1,4 +1,4 @@
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 import type { ActivityPayload } from "./activity";
 import { startHeartbeat } from "./gatewayHeartbeat";
 import { PresenceQueue } from "./presenceQueue";

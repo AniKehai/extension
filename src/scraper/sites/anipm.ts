@@ -1,5 +1,5 @@
+import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_PATH_REGEX =
     /^\/(?:anime|ani)\/[^/]+\/episode-(\d+(?:\.\d+)?)\/?$/;

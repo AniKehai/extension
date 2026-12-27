@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { getAvatarUrl, getDisplayName } from "@/discord";
-import type { DiscordUser } from "@/shared/types";
+import type { DiscordUser } from "@/lib/types";
 import { getDiscordUser } from "../lib/runtime-messages";
 
 export function useDiscordUser() {

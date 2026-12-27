@@ -1,6 +1,6 @@
-import { ApiError, type AuthDiscordResponse, apiClient } from "@/shared/api";
-import type { BackendRetry } from "@/shared/api/sessionStatus";
-import { logger } from "@/shared/logger";
+import { ApiError, type AuthDiscordResponse, apiClient } from "@/lib/api";
+import type { BackendRetry } from "@/lib/api/sessionStatus";
+import { logger } from "@/lib/logger";
 
 export const BACKEND_RETRY_ALARM = "backend_session_retry";
 

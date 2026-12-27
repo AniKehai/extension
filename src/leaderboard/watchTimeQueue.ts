@@ -1,10 +1,10 @@
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 import {
     leaderboardOptIn,
     userStats,
     type WatchTimeAccumulatorData,
     watchTimeAccumulator,
-} from "@/shared/storage";
+} from "@/lib/storage";
 
 let queue = Promise.resolve();
 

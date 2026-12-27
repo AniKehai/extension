@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 
 type EntrypointName = "popup" | "welcome" | "changelog";
 

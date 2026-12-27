@@ -1,6 +1,6 @@
-import type { WatchTimeAccumulatorData } from "@/shared/storage";
-import type { UserStatsStorageData } from "@/shared/storage/leaderboard";
-import type { ConfirmedWatchTime, WatchPeriod } from "@/shared/types";
+import type { WatchTimeAccumulatorData } from "@/lib/storage";
+import type { UserStatsStorageData } from "@/lib/storage/leaderboard";
+import type { ConfirmedWatchTime, WatchPeriod } from "@/lib/types";
 
 export function periodStart(period: WatchPeriod, timestamp: number): number {
     const date = new Date(timestamp);

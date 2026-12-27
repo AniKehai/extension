@@ -1,4 +1,4 @@
-import type { LeaderboardEntry } from "@/shared/api";
+import type { LeaderboardEntry } from "@/lib/api";
 
 function getInitials(entry: LeaderboardEntry): string {
     const source = (entry.globalName || entry.username).trim();

@@ -1,5 +1,5 @@
+import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 const animeggStrategy: AnimeSite = {
     domains: ["animegg.org", "www.animegg.org"],

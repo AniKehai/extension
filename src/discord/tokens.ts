@@ -1,6 +1,6 @@
-import { apiClient } from "@/shared/api";
-import { APPLICATION_ID } from "@/shared/constants";
-import { logger } from "@/shared/logger";
+import { apiClient } from "@/lib/api";
+import { APPLICATION_ID } from "@/lib/constants";
+import { logger } from "@/lib/logger";
 import { BACKEND_RETRY_ALARM, recoverBackendSession } from "./backendSession";
 
 export const TOKEN_KEYS = [

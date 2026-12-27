@@ -1,8 +1,8 @@
 import { BarChart, Link, Tv, Zap } from "lucide-react";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
+import { getExtensionVersion } from "@/lib/version";
 import { strategies } from "@/scraper";
-import { getExtensionVersion } from "@/shared/version";
 import { Button } from "@/ui/components/Button";
 import { PendingSignIn } from "@/ui/components/PendingSignIn";
 import { UsageStatistics } from "@/ui/components/UsageStatistics";

@@ -1,4 +1,3 @@
-import { hasActiveSession } from "@/playback";
 import {
     activityEnabled,
     backendJwt,
@@ -8,7 +7,8 @@ import {
     userStats,
     type WatchTimeAccumulatorData,
     watchTimeAccumulator,
-} from "@/shared/storage";
+} from "@/lib/storage";
+import { hasActiveSession } from "@/playback";
 import { isSavingParticipation } from "./client";
 import { updateFlushAlarm } from "./sync";
 import { deadline } from "./watchTime";

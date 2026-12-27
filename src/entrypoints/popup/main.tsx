@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { MotionPreferences } from "@/ui/components/MotionPreferences";
 import App from "./App.tsx";
 import "@/ui/global.css";
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 import { ExtensionErrorBoundary } from "@/ui/components/ExtensionErrorBoundary";
 
 const rootElement = document.getElementById("root");

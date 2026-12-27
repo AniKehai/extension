@@ -6,7 +6,7 @@ import {
     User,
 } from "lucide-react";
 import { motion } from "motion/react";
-import type { ViewName } from "@/shared/types";
+import type { ViewName } from "@/lib/types";
 import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 
 interface TabConfig {

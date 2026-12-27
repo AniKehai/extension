@@ -1,9 +1,9 @@
+import type { AnimeSite } from "@/lib/types";
 import {
     decodeEpisode,
     getStandardVideoStats,
     normalizeText,
 } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 const WATCH_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/episode\/([^/]+)\/?$/;
 

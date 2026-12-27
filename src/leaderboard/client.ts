@@ -7,13 +7,13 @@ import {
     type LeaderboardResponse,
     safeApiCall,
     type UserStatsResponse,
-} from "@/shared/api";
+} from "@/lib/api";
 import {
     leaderboard,
     leaderboardOptIn,
     userStats as userStatsStorage,
-} from "@/shared/storage";
-import type { LeaderboardStorageData } from "@/shared/storage/leaderboard";
+} from "@/lib/storage";
+import type { LeaderboardStorageData } from "@/lib/storage/leaderboard";
 import { periodStart } from "./watchTime";
 import { setOptOutPending } from "./watchTimeQueue";
 

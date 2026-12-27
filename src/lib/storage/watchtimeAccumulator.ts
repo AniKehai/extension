@@ -1,6 +1,6 @@
 import { storage } from "wxt/utils/storage";
-import type { TierProgress } from "@/shared/api/types";
-import type { ConfirmedWatchTime } from "@/shared/types";
+import type { TierProgress } from "@/lib/api/types";
+import type { ConfirmedWatchTime } from "@/lib/types";
 
 export interface WatchTimeAccumulatorData {
     owner?: string;

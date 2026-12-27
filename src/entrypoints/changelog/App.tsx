@@ -5,7 +5,7 @@ import {
     getCachedChangelogs,
     watchChangelogs,
 } from "@/changelog";
-import type { ChangelogEntry } from "@/shared/api";
+import type { ChangelogEntry } from "@/lib/api";
 import { PageShell } from "@/ui/components/PageShell";
 import { TimelineEntry } from "./TimelineEntry";
 

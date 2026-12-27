@@ -3,9 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
+import { browserVersion } from "./src/lib/browserVersion";
+import { getExtensionVersion } from "./src/lib/version";
 import { getContentScriptMatches } from "./src/scraper/config";
-import { browserVersion } from "./src/shared/browserVersion";
-import { getExtensionVersion } from "./src/shared/version";
 
 const zipTarget = process.env.ANIKEHAI_ZIP_TARGET;
 const manualExtensionId = "dlfcbpdejecoecmbdikgcdkfhdgfblhm";

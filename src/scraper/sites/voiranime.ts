@@ -1,5 +1,5 @@
+import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 function normalizeEpisode(episode: string): string {
     return episode.replace(/Episode\s+0*(\d+(?:\.\d+)?)/i, "Episode $1");

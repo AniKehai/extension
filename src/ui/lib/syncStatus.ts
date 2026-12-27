@@ -1,5 +1,5 @@
 import { recoveryTime } from "@/leaderboard/watchTime";
-import type { WatchTimeAccumulatorData } from "@/shared/storage";
+import type { WatchTimeAccumulatorData } from "@/lib/storage";
 
 export function formatPendingTime(seconds: number) {
     return seconds >= 60

@@ -1,4 +1,4 @@
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 import { type ActivityPayload, buildActivity } from "./activity";
 
 export class PresenceQueue {

@@ -1,5 +1,5 @@
 import { storage } from "wxt/utils/storage";
-import { logger } from "@/shared/logger";
+import { logger } from "@/lib/logger";
 
 const ANILIST_TIMEOUT_MS = 10_000;
 

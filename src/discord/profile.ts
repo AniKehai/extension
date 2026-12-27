@@ -1,5 +1,5 @@
-import { logger } from "@/shared/logger";
-import type { DiscordUser } from "@/shared/types";
+import { logger } from "@/lib/logger";
+import type { DiscordUser } from "@/lib/types";
 import { refreshDiscordToken } from "./tokens";
 
 let pending:

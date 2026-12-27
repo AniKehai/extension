@@ -1,7 +1,7 @@
-import type { ChangelogEntry, ChangelogsQueryParams } from "@/shared/api";
-import { apiClient, safeApiCall } from "@/shared/api";
-import { changelogs as changelogsStorage } from "@/shared/storage";
-import { getExtensionVersion } from "@/shared/version";
+import type { ChangelogEntry, ChangelogsQueryParams } from "@/lib/api";
+import { apiClient, safeApiCall } from "@/lib/api";
+import { changelogs as changelogsStorage } from "@/lib/storage";
+import { getExtensionVersion } from "@/lib/version";
 
 export async function fetchChangelogs(
     params: ChangelogsQueryParams = {},

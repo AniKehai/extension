@@ -1,6 +1,6 @@
+import { logger } from "@/lib/logger";
+import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
-import { logger } from "@/shared/logger";
-import type { AnimeSite } from "@/shared/types";
 
 interface EpisodeTitles {
     slug: string;

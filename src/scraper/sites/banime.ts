@@ -1,9 +1,9 @@
+import type { AnimeSite } from "@/lib/types";
 import {
     getStandardVideoStats,
     normalizeText,
     parseTimeText,
 } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 const escapeRegExp = (value: string): string =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

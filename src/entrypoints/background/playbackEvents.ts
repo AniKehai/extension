@@ -1,4 +1,7 @@
 import { onSessionStart, recordPlaybackTick } from "@/leaderboard/heartbeat";
+import { logger } from "@/lib/logger";
+import { activityEnabled, disabledSites } from "@/lib/storage";
+import type { RuntimeMessage } from "@/lib/types";
 import {
     commitBroadcast,
     evaluateDiscordUpdate,
@@ -7,9 +10,6 @@ import {
     updateAnimeMetadata,
     updateProgressStats,
 } from "@/playback";
-import { logger } from "@/shared/logger";
-import { activityEnabled, disabledSites } from "@/shared/storage";
-import type { RuntimeMessage } from "@/shared/types";
 import { sendAnalyticsPing } from "@/telemetry";
 
 import {

@@ -4,8 +4,8 @@ import {
     recoverBackendSession,
 } from "@/discord/backendSession";
 import { initHeartbeat, onHeartbeatAlarm } from "@/leaderboard/heartbeat";
-import { logger } from "@/shared/logger";
-import { checkActivityInterval, disabledSites } from "@/shared/storage";
+import { logger } from "@/lib/logger";
+import { checkActivityInterval, disabledSites } from "@/lib/storage";
 import { sendAnalyticsPing } from "@/telemetry";
 
 import { setupLifecycleListeners } from "./lifecycle";

@@ -1,5 +1,5 @@
+import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 const EPISODE_TITLE_REGEX = /^(.*)\s+Episode\s+(\d+(?:\.\d+)?)(?:\b.*)?$/i;
 const URL_EPISODE_REGEX = /-episode-(\d+(?:\.\d+)?)(?:-|$)/i;

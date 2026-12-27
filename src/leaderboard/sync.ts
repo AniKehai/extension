@@ -1,12 +1,12 @@
 import { getBackendToken } from "@/discord/backendSession";
-import { ApiError, apiClient, type WatchTimeSyncResponse } from "@/shared/api";
-import { readSessionStatus } from "@/shared/api/sessionStatus";
-import { logger } from "@/shared/logger";
+import { ApiError, apiClient, type WatchTimeSyncResponse } from "@/lib/api";
+import { readSessionStatus } from "@/lib/api/sessionStatus";
+import { logger } from "@/lib/logger";
 import {
     leaderboardOptIn,
     userStats,
     watchTimeAccumulator,
-} from "@/shared/storage";
+} from "@/lib/storage";
 import { isSavingParticipation } from "./client";
 import {
     acknowledgeTime,

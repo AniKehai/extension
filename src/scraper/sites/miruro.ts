@@ -1,5 +1,5 @@
+import type { AnimeSite } from "@/lib/types";
 import { getStandardVideoStats } from "@/scraper/parser";
-import type { AnimeSite } from "@/shared/types";
 
 const COVER_SELECTOR =
     'img[src*="anilistcdn/media/anime/cover"][alt]:not([alt=""])';

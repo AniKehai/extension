@@ -6,8 +6,8 @@ import {
     Users,
 } from "lucide-react";
 import { useState } from "react";
-import { DISCORD_SERVER_URL } from "@/shared/constants";
-import { getExtensionVersion } from "@/shared/version";
+import { DISCORD_SERVER_URL } from "@/lib/constants";
+import { getExtensionVersion } from "@/lib/version";
 import { AlertBanner } from "@/ui/components/AlertBanner";
 import { Avatar } from "@/ui/components/Avatar";
 import { useMotionPreferences } from "@/ui/components/MotionPreferences";

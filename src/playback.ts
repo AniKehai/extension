@@ -1,4 +1,4 @@
-import type { AnimeMetadata, ProgressStats } from "@/shared/types";
+import type { AnimeMetadata, ProgressStats } from "@/lib/types";
 
 interface InternalAnimeState {
     episodeKey?: string;

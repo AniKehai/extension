@@ -1,5 +1,5 @@
-import { logger } from "@/shared/logger";
-import { getExtensionVersion } from "@/shared/version";
+import { logger } from "@/lib/logger";
+import { getExtensionVersion } from "@/lib/version";
 import { reinjectContentScripts } from "./injection";
 
 export function setupLifecycleListeners(): void {

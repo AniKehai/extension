@@ -1,8 +1,8 @@
-import { analyticsAllowed } from "@/shared/analyticsConsent";
-import { ApiError, apiClient } from "@/shared/api";
-import { logger } from "@/shared/logger";
-import { installId } from "@/shared/storage";
-import { getExtensionVersion } from "@/shared/version";
+import { analyticsAllowed } from "@/lib/analyticsConsent";
+import { ApiError, apiClient } from "@/lib/api";
+import { logger } from "@/lib/logger";
+import { installId } from "@/lib/storage";
+import { getExtensionVersion } from "@/lib/version";
 
 let pending: Promise<void> | undefined;
 

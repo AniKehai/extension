@@ -1,6 +1,6 @@
-import { logger } from "@/shared/logger";
-import { activityEnabled } from "@/shared/storage";
-import { getExtensionVersion } from "@/shared/version";
+import { logger } from "@/lib/logger";
+import { activityEnabled } from "@/lib/storage";
+import { getExtensionVersion } from "@/lib/version";
 import { gateway } from "./state";
 export function setupExternalMessageListener(): void {
     browser.runtime.onMessageExternal.addListener(
