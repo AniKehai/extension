@@ -6,7 +6,14 @@ import type { LogoutResponse } from "@/lib/types";
 import { authState, clearPresence, gateway } from "./state";
 
 type LogoutResult = LogoutResponse | { success: false; error: string };
-let warning: { id: string; owner: string; seconds: number } | undefined;
+
+interface LogoutWarning {
+    id: string;
+    owner: string;
+    seconds: number;
+}
+
+let warning: LogoutWarning | undefined;
 
 export async function logout(confirmationId?: string): Promise<LogoutResult> {
     if (authState.isLoggingOut)

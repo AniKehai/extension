@@ -8,10 +8,12 @@ const TITLE_EPISODE_PATTERNS = [
     /^Stream\s*&\s*Watch\s+(.+?)\s+Episode\s+(\d+(?:\.\d+)?)\s+Online/i,
 ];
 
-const getTitleAndEpisode = (): {
+interface TitleAndEpisode {
     title: string | null;
     episode: string | null;
-} => {
+}
+
+const getTitleAndEpisode = (): TitleAndEpisode => {
     for (const source of [
         document.title,
         document.querySelector<HTMLMetaElement>('meta[property="og:title"]')

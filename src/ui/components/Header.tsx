@@ -8,7 +8,10 @@ interface HeaderProps {
     state: ConnectionState;
 }
 
-type StatusConfig = { label: string; dot: string };
+interface StatusConfig {
+    label: string;
+    dot: string;
+}
 
 const STATUS_CONFIG: Record<ConnectionState, StatusConfig> = {
     live: { label: "Synced", dot: "bg-success" },

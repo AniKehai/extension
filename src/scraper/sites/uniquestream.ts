@@ -3,9 +3,12 @@ import { getStandardVideoStats, normalizeText } from "@/scraper/parser";
 
 const WATCH_PATH_REGEX = /^\/watch\/[^/]+\/[^/]+\/?$/;
 
-const parseWatchTitle = (
-    value: string | null | undefined,
-): { episode: string | null; episodeName: string | null } => {
+interface EpisodeInfo {
+    episode: string | null;
+    episodeName: string | null;
+}
+
+const parseWatchTitle = (value: string | null | undefined): EpisodeInfo => {
     const text = normalizeText(value);
     if (!text) return { episode: null, episodeName: null };
 

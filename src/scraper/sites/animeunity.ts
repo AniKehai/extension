@@ -13,10 +13,12 @@ const getAniListId = (): number | undefined => {
     return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 };
 
-const getTitleEpisode = (): {
+interface TitleAndEpisode {
     title: string | null;
     episode: string | null;
-} => {
+}
+
+const getTitleEpisode = (): TitleAndEpisode => {
     for (const source of [
         document.title,
         document.querySelector<HTMLMetaElement>('meta[property="og:title"]')

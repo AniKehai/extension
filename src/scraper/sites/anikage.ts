@@ -8,10 +8,12 @@ const TITLE_EPISODE_PATTERNS = [
 ];
 const GENERIC_EPISODE_TITLE_REGEX = /^Episode\s+\d+(?:\.\d+)?$/i;
 
-const getTitleAndEpisode = (): {
+interface TitleAndEpisode {
     title: string | null;
     episode: string | null;
-} => {
+}
+
+const getTitleAndEpisode = (): TitleAndEpisode => {
     const raw = normalizeText(document.title);
     if (!raw) return { title: null, episode: null };
 

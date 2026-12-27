@@ -8,7 +8,11 @@ import { PendingSignIn } from "@/ui/components/PendingSignIn";
 import { UsageStatistics } from "@/ui/components/UsageStatistics";
 import type { ExtensionStatus } from "@/ui/hooks/useExtensionStatus";
 
-export function LoginScreen({ status }: { status: ExtensionStatus }) {
+interface LoginScreenProps {
+    status: ExtensionStatus;
+}
+
+export function LoginScreen({ status }: LoginScreenProps) {
     const { error, login, isAuthLoading } = status;
     return (
         <motion.div

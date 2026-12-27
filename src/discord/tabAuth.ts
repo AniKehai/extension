@@ -24,13 +24,13 @@ function isCallback(url: URL) {
     );
 }
 
-type Attempt = {
+interface Attempt {
     tabId: number;
     state: string;
     verifier: string;
     expiresAt: number;
     exchanging?: boolean;
-};
+}
 
 let active: Attempt | undefined;
 let queue = Promise.resolve();

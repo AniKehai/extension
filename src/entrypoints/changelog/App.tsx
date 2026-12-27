@@ -9,13 +9,12 @@ import type { ChangelogEntry } from "@/lib/api";
 import { PageShell } from "@/ui/components/PageShell";
 import { TimelineEntry } from "./TimelineEntry";
 
-function StateCard({
-    icon,
-    children,
-}: {
+interface StateCardProps {
     icon: ReactNode;
     children: ReactNode;
-}) {
+}
+
+function StateCard({ icon, children }: StateCardProps) {
     return (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-outline-variant bg-surface-container px-6 py-10 text-center">
             {icon}

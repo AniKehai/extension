@@ -16,15 +16,13 @@ interface PageShellProps {
 const WELCOME_URL = browser.runtime.getURL("/welcome.html") as string;
 const CHANGELOG_URL = browser.runtime.getURL("/changelog.html") as string;
 
-function NavLink({
-    href,
-    active,
-    children,
-}: {
+interface NavLinkProps {
     href: string;
     active: boolean;
     children: ReactNode;
-}) {
+}
+
+function NavLink({ href, active, children }: NavLinkProps) {
     return (
         <a
             href={href}
@@ -40,17 +38,19 @@ function NavLink({
     );
 }
 
+interface FooterLinkProps {
+    href: string;
+    highlighted?: boolean;
+    external?: boolean;
+    children: ReactNode;
+}
+
 function FooterLink({
     href,
     highlighted = false,
     external = false,
     children,
-}: {
-    href: string;
-    highlighted?: boolean;
-    external?: boolean;
-    children: ReactNode;
-}) {
+}: FooterLinkProps) {
     return (
         <a
             href={href}

@@ -1,18 +1,22 @@
 import { Globe } from "lucide-react";
 import { useState } from "react";
 
-export function SiteIcon({
-    domain,
-    size = 28,
-}: {
+interface SiteIconProps {
     domain?: string;
     size?: number;
-}) {
+}
+
+export function SiteIcon({ domain, size = 28 }: SiteIconProps) {
     const host = domain?.replace(/^www\./i, "");
     return <SiteLogo key={host} host={host} size={size} />;
 }
 
-function SiteLogo({ host, size }: { host?: string; size: number }) {
+interface SiteLogoProps {
+    host?: string;
+    size: number;
+}
+
+function SiteLogo({ host, size }: SiteLogoProps) {
     const [loaded, setLoaded] = useState(false);
 
     return (

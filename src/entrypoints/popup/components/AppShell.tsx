@@ -23,14 +23,12 @@ const SLIDES = {
     exit: (direction: number) => ({ x: `${-direction * 100}%` }),
 };
 
-function ViewPanel({
-    status,
-    direction,
-    onChange,
-}: AppShellProps & {
+interface ViewPanelProps extends AppShellProps {
     direction: number;
     onChange: (next: ExtensionStatus["view"]) => void;
-}) {
+}
+
+function ViewPanel({ status, direction, onChange }: ViewPanelProps) {
     const present = useIsPresent();
     const { view, currentAnime } = status;
     const fade = view === "sites" || view === "account";

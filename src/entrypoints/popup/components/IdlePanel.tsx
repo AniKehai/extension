@@ -3,7 +3,11 @@ import { motion } from "motion/react";
 import { useMotionPreferences } from "@/ui/components/MotionPreferences";
 import { useCardVisible } from "./useCardVisible";
 
-export function IdlePanel({ active }: { active: boolean }) {
+interface IdlePanelProps {
+    active: boolean;
+}
+
+export function IdlePanel({ active }: IdlePanelProps) {
     const visible = useCardVisible(active);
     const reduce = useMotionPreferences().reduced;
     return (

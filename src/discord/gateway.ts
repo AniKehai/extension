@@ -5,8 +5,21 @@ import { PresenceQueue } from "./presenceQueue";
 import { clearDiscordSession, refreshDiscordToken } from "./tokens";
 
 const GATEWAY = "wss://gateway.discord.gg";
-type Resume = { token: string; sessionId: string; seq: number };
+
+interface Resume {
+    token: string;
+    sessionId: string;
+    seq: number;
+}
+
 type ReadyChangeCallback = (ready: boolean) => void;
+
+interface GatewayPayload {
+    op: number;
+    t?: string;
+    d?: Record<string, unknown> | boolean;
+    s?: number;
+}
 
 export class DiscordGateway {
     private ws: WebSocket | null = null;
@@ -97,12 +110,7 @@ export class DiscordGateway {
 
         currentWs.onmessage = (event) => {
             if (this.ws !== currentWs) return;
-            let payload: {
-                op: number;
-                t?: string;
-                d?: Record<string, unknown> | boolean;
-                s?: number;
-            };
+            let payload: GatewayPayload;
             try {
                 payload = JSON.parse(event.data);
             } catch (err) {

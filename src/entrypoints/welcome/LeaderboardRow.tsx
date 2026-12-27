@@ -9,13 +9,13 @@ function getInitials(entry: LeaderboardEntry): string {
         first && second ? `${first[0]}${second[0]}` : source.slice(0, 2);
     return letters.toUpperCase();
 }
-export function LeaderboardRow({
-    entry,
-    first,
-}: {
+
+interface LeaderboardRowProps {
     entry: LeaderboardEntry;
     first: boolean;
-}) {
+}
+
+export function LeaderboardRow({ entry, first }: LeaderboardRowProps) {
     const top3 = entry.rank <= 3;
     const minutes = Math.floor(entry.watchSeconds / 60);
     const avatar = entry.avatarHash

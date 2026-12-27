@@ -69,14 +69,14 @@ export function clearAnimeState(): void {
     lastValidMetadataTime = 0;
 }
 
-export function updateAnimeMetadata(
-    metadata: Partial<AnimeMetadata> & {
-        siteKey?: string;
-        tabId?: number;
-        windowId?: number;
-        pageUrl?: string;
-    },
-): void {
+interface PlaybackMetadata extends Partial<AnimeMetadata> {
+    siteKey?: string;
+    tabId?: number;
+    windowId?: number;
+    pageUrl?: string;
+}
+
+export function updateAnimeMetadata(metadata: PlaybackMetadata): void {
     if ("episodeKey" in metadata)
         currentAnimeState.episodeKey = metadata.episodeKey;
     if ("anilistId" in metadata)
@@ -106,9 +106,14 @@ export function updateProgressStats(progress: Partial<ProgressStats>): void {
     currentAnimeState.updatedAt = Date.now();
 }
 
+interface DiscordUpdate {
+    shouldUpdate: boolean;
+    newEstimatedStart: number;
+}
+
 export function evaluateDiscordUpdate(
     messageType: "INFO_UPDATE" | "TIME_UPDATE",
-): { shouldUpdate: boolean; newEstimatedStart: number } {
+): DiscordUpdate {
     const newEstimatedStart =
         messageType === "TIME_UPDATE"
             ? Date.now() - currentAnimeState.currentMs

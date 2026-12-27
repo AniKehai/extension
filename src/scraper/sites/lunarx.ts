@@ -5,6 +5,7 @@ const EPISODE_PATH_REGEX = /^\/anime\/(\d+)\/(\d+)\/(\d+(?:\.\d+)?)\/?$/;
 const ANILIST_COVER_REGEX =
     /\/anime\/anilist\/cover\/(?:medium|large)\/([^/?#]+)$/;
 const API_BASE_URL = "https://api.lunarx.cz";
+
 interface LunarxEpisodeInfo {
     number?: number;
     episode?: number;
@@ -39,11 +40,13 @@ const hasSeasonTitle = (
     );
 };
 
+interface InfoCacheEntry {
+    data: LunarxAnimeInfo | null;
+    expires: number;
+}
+
 // Polls share a pending entry and reuse the same response across episodes.
-const infoCache = new Map<
-    number,
-    { data: LunarxAnimeInfo | null; expires: number }
->();
+const infoCache = new Map<number, InfoCacheEntry>();
 
 function requestInfo(id: number): LunarxAnimeInfo | null {
     if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -54,7 +57,7 @@ function requestInfo(id: number): LunarxAnimeInfo | null {
         const oldest = infoCache.keys().next().value;
         if (oldest !== undefined) infoCache.delete(oldest);
     }
-    const entry: { data: LunarxAnimeInfo | null; expires: number } = {
+    const entry: InfoCacheEntry = {
         data: null,
         expires: Infinity,
     };
