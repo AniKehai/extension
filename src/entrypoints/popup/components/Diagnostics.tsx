@@ -3,7 +3,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useMotionPreferences } from "@/shared/ui/components/MotionPreferences";
 import { getExtensionVersion } from "@/shared/version";
+import { withTimeout } from "@/shared/withTimeout";
 import type { SectionProps } from "./SettingsGroup";
+import { useDiagnosticSession } from "./useDiagnosticSession";
 
 export function Diagnostics({ status }: SectionProps) {
     const reduceMotion = useMotionPreferences().reduced;
@@ -55,6 +57,7 @@ function DiagnosticDetails({ status }: SectionProps) {
     const [busy, setBusy] = useState(false);
     const anime = status.currentAnime;
     const { online, sync } = status;
+    const session = useDiagnosticSession(sync.retryAt);
     const privateMode =
         status.privacyEnabled || anime?.episode === "Private Session";
     const [sent, setSent] = useState(false);
@@ -75,7 +78,8 @@ function DiagnosticDetails({ status }: SectionProps) {
     }, [anime, status.isGatewayReady]);
     const checks = {
         Network: online ? "Online" : "Offline",
-        Discord: status.isGatewayReady ? "Connected" : "Disconnected",
+        "Discord gateway": status.isGatewayReady ? "Connected" : "Disconnected",
+        "AniKehai API": session.api,
         Site: privateMode
             ? "Private"
             : (anime?.siteName ?? anime?.siteKey ?? "Not detected"),
@@ -106,7 +110,11 @@ function DiagnosticDetails({ status }: SectionProps) {
             : "None recorded",
     };
     async function run(
-        action: "RECONNECT_DISCORD" | "REINJECT_CONTENT_SCRIPTS" | "copy",
+        action:
+            | "RECONNECT_DISCORD"
+            | "REINJECT_CONTENT_SCRIPTS"
+            | "RETRY_WATCH_TIME"
+            | "copy",
     ) {
         setBusy(true);
         setFeedback("");
@@ -125,10 +133,16 @@ function DiagnosticDetails({ status }: SectionProps) {
                 );
                 setFeedback("Copied without titles, sites, URLs or IDs.");
             } else {
-                const result = await browser.runtime.sendMessage({
-                    type: action,
-                });
+                const result = await withTimeout(
+                    browser.runtime.sendMessage({ type: action }),
+                    45_000,
+                    "Diagnostics timed out.",
+                );
                 if (!result?.success) throw new Error();
+                if (action === "RETRY_WATCH_TIME") {
+                    setFeedback(result.feedback);
+                    return;
+                }
                 setFeedback(
                     action === "RECONNECT_DISCORD"
                         ? "Reconnect requested."
@@ -168,10 +182,22 @@ function DiagnosticDetails({ status }: SectionProps) {
                       ? "Enable leaderboard participation to sync watch time."
                       : !online
                         ? "Pending time stays on this device until you reconnect."
-                        : sync.warning
-                          ? "Upload failed. Pending time is saved for automatic retry."
-                          : "Watch time uploads about every 15 minutes."}
+                        : session.waitUntil
+                          ? `Pending time is safe. You can retry at ${session.waitUntil}.`
+                          : sync.warning
+                            ? "Upload failed. Pending time is saved for automatic retry."
+                            : "Watch time uploads about every 15 minutes."}
             </p>
+            {sync.retryAt !== null && (
+                <button
+                    type="button"
+                    className={`${button} mb-2 w-full text-primary`}
+                    disabled={busy || !online || !session.canRetry}
+                    onClick={() => run("RETRY_WATCH_TIME")}
+                >
+                    Retry watch time upload
+                </button>
+            )}
             <div className="flex flex-wrap gap-2">
                 <button
                     type="button"

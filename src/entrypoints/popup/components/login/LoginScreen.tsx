@@ -38,6 +38,7 @@ export function LoginScreen({ status }: { status: ExtensionStatus }) {
                     <AuthActionFooter
                         onConnect={login}
                         isConnecting={isAuthLoading}
+                        retryStatus={status.statusUnavailable}
                     />
                 )}
             </div>

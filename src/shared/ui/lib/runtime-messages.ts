@@ -1,4 +1,6 @@
 import type { UserStatsResponse } from "@/shared/api";
+import { DISCORD_LOGIN_MS, LOGIN_EXPIRED } from "@/shared/constants";
+import { withTimeout } from "@/shared/withTimeout";
 import type {
     DiscordUser,
     LoginResponse,
@@ -16,9 +18,11 @@ async function request<Response>(message: RuntimeMessage): Promise<Response> {
 }
 
 export async function getDiscordUser() {
-    const result = await request<{ user: DiscordUser | null }>({
-        type: "FETCH_DISCORD_USER",
-    });
+    const result = await withTimeout(
+        request<{ user: DiscordUser | null }>({ type: "FETCH_DISCORD_USER" }),
+        50_000,
+        "Could not load your Discord profile.",
+    );
     return result.user;
 }
 
@@ -35,15 +39,27 @@ export function setLeaderboardOptIn(enabled: boolean) {
 }
 
 export function getStatus(): Promise<StatusResponse> {
-    return request({ type: "GET_STATUS" });
+    return withTimeout(
+        request<StatusResponse>({ type: "GET_STATUS" }),
+        10_000,
+        "Account check timed out.",
+    );
 }
 
 export function loginDiscord(): Promise<LoginResponse> {
-    return request({ type: "LOGIN_DISCORD" });
+    return withTimeout(
+        request<LoginResponse>({ type: "LOGIN_DISCORD" }),
+        DISCORD_LOGIN_MS + 30_000,
+        LOGIN_EXPIRED,
+    );
 }
 
 export function cancelDiscordLogin(tabId: number): Promise<SimpleResponse> {
-    return request({ type: "CANCEL_DISCORD_LOGIN", tabId });
+    return withTimeout(
+        request<SimpleResponse>({ type: "CANCEL_DISCORD_LOGIN", tabId }),
+        10_000,
+        "Could not cancel Discord sign-in.",
+    );
 }
 
 export function logoutDiscord(

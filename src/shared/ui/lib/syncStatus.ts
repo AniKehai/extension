@@ -1,3 +1,4 @@
+import { recoveryTime } from "@/domains/leaderboard/syncSchedule";
 import type { WatchTimeAccumulatorData } from "@/shared/storage";
 
 export function formatPendingTime(seconds: number) {
@@ -20,7 +21,7 @@ export function syncStatus(
             ? "Offline"
             : !acc
               ? "Checking"
-              : acc.failures
+              : acc.failures || acc.offlinePending
                 ? "Retrying"
                 : seconds
                   ? "Pending"
@@ -31,6 +32,8 @@ export function syncStatus(
         state,
         pending: formatPendingTime(seconds),
         last: acc?.lastSyncAt,
-        warning: enabled && (!online || !!acc?.failures),
+        retryAt: enabled && acc ? recoveryTime(acc) : null,
+        warning:
+            enabled && (!online || !!acc?.failures || !!acc?.offlinePending),
     };
 }

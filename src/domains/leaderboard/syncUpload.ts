@@ -152,6 +152,7 @@ export async function flushPending(reason: string): Promise<void> {
             sendingBase: undefined,
             offlinePending: false,
             serverRetryAt: 0,
+            recoveryAfter: 0,
             failures: 0,
             retryAfter: 0,
             lastSyncAt: now,
@@ -163,11 +164,13 @@ export async function flushPending(reason: string): Promise<void> {
         if (acc.owner === (await getOwner()))
             await leaderboardOptIn.setValue(false);
     } else if (result.reason === "wait") {
+        const retryAt = Date.now() + (result.retryAfterSeconds ?? 900) * 1000;
         await watchTimeAccumulator.setValue({
             ...frozen,
             offlinePending: false,
             failures: 0,
-            retryAfter: Date.now() + (result.retryAfterSeconds ?? 900) * 1000,
+            serverRetryAt: retryAt,
+            retryAfter: retryAt,
         });
     }
 }

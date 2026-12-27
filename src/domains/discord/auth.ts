@@ -1,6 +1,11 @@
-import { APPLICATION_ID } from "@/shared/constants";
+import {
+    APPLICATION_ID,
+    DISCORD_LOGIN_MS,
+    LOGIN_EXPIRED,
+} from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import type { LoginResponse } from "@/shared/types";
+import { withTimeout } from "@/shared/withTimeout";
 import { fetchDiscordUser } from "./profile";
 import { openAuthTab, TAB_REDIRECT_URI } from "./tabAuth";
 import { exchangeCodeForToken, OAUTH_KEYS, storeDiscordToken } from "./tokens";
@@ -48,7 +53,16 @@ function validateRedirectUrl(
     }
 }
 
-export async function loginWithDiscord(): Promise<LoginResponse> {
+let login: Promise<LoginResponse> | undefined;
+
+export function loginWithDiscord() {
+    login ??= authorize().finally(() => {
+        login = undefined;
+    });
+    return login;
+}
+
+async function authorize(): Promise<LoginResponse> {
     try {
         const verifier = randomNonce();
         const challenge = await generateCodeChallenge(verifier);
@@ -62,10 +76,16 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
             const redirectUri = browser.identity.getRedirectURL();
             const authUrl = buildAuthUrl(redirectUri, challenge, state);
 
-            const responseUrl = await browser.identity.launchWebAuthFlow({
-                url: authUrl,
-                interactive: true,
-            });
+            const expiresAt = Date.now() + DISCORD_LOGIN_MS;
+            const responseUrl = await withTimeout(
+                browser.identity.launchWebAuthFlow({
+                    url: authUrl,
+                    interactive: true,
+                }),
+                DISCORD_LOGIN_MS,
+                LOGIN_EXPIRED,
+            );
+            if (Date.now() >= expiresAt) throw new Error(LOGIN_EXPIRED);
 
             if (!responseUrl) throw new Error("No response url generated.");
 
@@ -90,6 +110,7 @@ export async function loginWithDiscord(): Promise<LoginResponse> {
                 redirectUri,
                 verifier,
             );
+            if (Date.now() >= expiresAt) throw new Error(LOGIN_EXPIRED);
             await storeDiscordToken(token);
             await browser.storage.local.remove(OAUTH_KEYS);
 

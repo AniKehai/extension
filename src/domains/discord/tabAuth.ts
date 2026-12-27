@@ -1,3 +1,4 @@
+import { DISCORD_LOGIN_MS, LOGIN_EXPIRED } from "@/shared/constants";
 import { logger } from "@/shared/logger";
 import { recoverBackendSession } from "./backendSession";
 import { fetchDiscordUser } from "./profile";
@@ -9,7 +10,6 @@ import {
 
 const ALARM = "discord_login_timeout";
 const CANCELLED = "Discord sign-in was cancelled. You can try again.";
-const EXPIRED = "Discord sign-in timed out. Please try again.";
 export const TAB_REDIRECT_URI = "https://anikehai.app/auth";
 
 // Vercel redirects to www, but Discord requires the original URI for token exchange.
@@ -77,7 +77,7 @@ export function openAuthTab(url: string, state: string, verifier: string) {
         const { id } = await browser.tabs.create({ url });
         if (id === undefined)
             throw new Error("Could not open Discord sign-in.");
-        const expiresAt = Date.now() + 10 * 60_000;
+        const expiresAt = Date.now() + DISCORD_LOGIN_MS;
         active = { tabId: id, state, verifier, expiresAt };
         try {
             await browser.storage.local.set({
@@ -118,7 +118,7 @@ async function exchange(
             const { oauth_state } =
                 await browser.storage.local.get("oauth_state");
             if (oauth_state !== attempt.state) return finish();
-            if (Date.now() >= attempt.expiresAt) return finish(EXPIRED);
+            if (Date.now() >= attempt.expiresAt) return finish(LOGIN_EXPIRED);
             await persistDiscordCredentials(token);
             await finish();
             signedIn = true;
@@ -149,7 +149,7 @@ async function handleRedirect(
         url.searchParams.get("state") !== active.state
     )
         return;
-    if (Date.now() >= active.expiresAt) return finish(EXPIRED);
+    if (Date.now() >= active.expiresAt) return finish(LOGIN_EXPIRED);
     if (url.searchParams.has("error")) return finish(CANCELLED);
     const code = url.searchParams.get("code");
     if (!code)
@@ -172,7 +172,8 @@ export function setupTabAuth(connected: () => Promise<void>) {
     browser.alarms.onAlarm.addListener(({ name }) => {
         if (name !== ALARM) return;
         void update(async () => {
-            if (active && Date.now() >= active.expiresAt) await finish(EXPIRED);
+            if (active && Date.now() >= active.expiresAt)
+                await finish(LOGIN_EXPIRED);
         });
     });
     void update(async () => {
@@ -195,7 +196,7 @@ export function setupTabAuth(connected: () => Promise<void>) {
             !Number.isFinite(expiresAt) ||
             Date.now() >= expiresAt
         )
-            return finish(EXPIRED);
+            return finish(LOGIN_EXPIRED);
         const tab = await browser.tabs.get(tabId).catch(() => null);
         if (!tab) return finish(CANCELLED);
         active = { tabId, state, verifier, expiresAt };

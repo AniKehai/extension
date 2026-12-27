@@ -8,6 +8,6 @@ export {
     onSessionEnd,
     onSessionStart,
     recordPlaybackTick,
-    recoverWatchTime,
 } from "./heartbeat";
 export { fetchLeaderboard } from "./standings";
+export { recoverWatchTime } from "./syncRetry";

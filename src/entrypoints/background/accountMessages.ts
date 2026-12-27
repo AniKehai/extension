@@ -3,6 +3,7 @@ import { cancelAuthTab } from "@/domains/discord/tabAuth";
 import {
     fetchUserStats,
     onHeartbeatAlarm,
+    recoverWatchTime,
     updateLeaderboardOptIn,
 } from "@/domains/leaderboard";
 import type { RuntimeMessage } from "@/shared/types";
@@ -54,6 +55,14 @@ export async function handleAccountMessage(
 
     if (message.type === "LOGOUT_DISCORD") {
         sendResponse(await logout(message.confirmationId));
+        return;
+    }
+
+    if (message.type === "RETRY_WATCH_TIME") {
+        const feedback = authState.isLoggingOut
+            ? "Sign-out is in progress."
+            : await recoverWatchTime("manual");
+        sendResponse({ success: true, feedback });
         return;
     }
 

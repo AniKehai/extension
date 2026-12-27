@@ -154,7 +154,8 @@ export class ApiTransport {
                         failure.retryAfterMs = Math.max(0, delay);
                 }
                 if (res.status === 429 || res.status === 503) {
-                    const until = Date.now() + (failure.retryAfterMs || 60000);
+                    failure.retryAfterMs ||= 60_000;
+                    const until = Date.now() + failure.retryAfterMs;
                     this.cooldowns.set(
                         scope,
                         Math.max(this.cooldowns.get(scope) ?? 0, until),
