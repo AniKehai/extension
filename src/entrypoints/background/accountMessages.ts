@@ -1,5 +1,5 @@
-import { fetchDiscordUser, loginWithDiscord } from "@/domains/discord";
-import { cancelAuthTab } from "@/domains/discord/tabAuth";
+import { fetchDiscordUser, loginWithDiscord } from "@/discord";
+import { cancelAuthTab } from "@/discord/tabAuth";
 import {
     fetchUserStats,
     onHeartbeatAlarm,

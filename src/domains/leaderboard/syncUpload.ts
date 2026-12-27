@@ -1,4 +1,4 @@
-import { getBackendToken } from "@/domains/discord/backendSession";
+import { getBackendToken } from "@/discord/backendSession";
 import { ApiError, apiClient, type WatchTimeSyncResponse } from "@/shared/api";
 import { logger } from "@/shared/logger";
 import {

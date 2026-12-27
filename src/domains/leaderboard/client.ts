@@ -1,4 +1,4 @@
-import { getBackendToken } from "@/domains/discord/backendSession";
+import { getBackendToken } from "@/discord/backendSession";
 import type { UserStatsResponse } from "@/shared/api";
 import { ApiError, apiClient, safeApiCall } from "@/shared/api";
 import {

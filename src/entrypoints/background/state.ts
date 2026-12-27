@@ -1,4 +1,4 @@
-import { DiscordGateway } from "@/domains/discord";
+import { DiscordGateway } from "@/discord";
 import { onSessionEnd } from "@/domains/leaderboard";
 import {
     clearAnimeState,

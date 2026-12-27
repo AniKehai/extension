@@ -1,8 +1,4 @@
-import {
-    clearDiscordSession,
-    OAUTH_KEYS,
-    TOKEN_KEYS,
-} from "@/domains/discord/tokens";
+import { clearDiscordSession, OAUTH_KEYS, TOKEN_KEYS } from "@/discord/tokens";
 import { updateFlushAlarm } from "@/domains/leaderboard/syncAlarm";
 import {
     getOwner,

@@ -1,4 +1,4 @@
-import { setupTabAuth } from "@/domains/discord/tabAuth";
+import { setupTabAuth } from "@/discord/tabAuth";
 import { onSessionEnd } from "@/domains/leaderboard";
 import { getRawState, hasActiveSession } from "@/domains/playback";
 import { logger } from "@/shared/logger";

@@ -8,7 +8,7 @@ import {
     sanitizeString,
 } from "@/shared/sanitize";
 import type { PlaybackState } from "@/shared/types";
-import { version } from "../../../package.json";
+import { version } from "../../package.json";
 import { getAppAssetId, getLargeImageKey } from "./assets";
 
 export type ActivityPayload = PlaybackState & {

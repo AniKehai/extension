@@ -1,8 +1,8 @@
-import { fetchDiscordUser } from "@/domains/discord";
+import { fetchDiscordUser } from "@/discord";
 import {
     BACKEND_RETRY_ALARM,
     recoverBackendSession,
-} from "@/domains/discord/backendSession";
+} from "@/discord/backendSession";
 import { initHeartbeat, onHeartbeatAlarm } from "@/domains/leaderboard";
 import { sendAnalyticsPing } from "@/domains/telemetry";
 import { logger } from "@/shared/logger";
