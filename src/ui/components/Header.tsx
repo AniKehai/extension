@@ -10,7 +10,7 @@ interface HeaderProps {
 
 type StatusConfig = { label: string; dot: string };
 
-const statusConfig: Record<ConnectionState, StatusConfig> = {
+const STATUS_CONFIG: Record<ConnectionState, StatusConfig> = {
     live: { label: "Synced", dot: "bg-success" },
     connecting: { label: "Connecting", dot: "bg-primary" },
     offline: { label: "Offline", dot: "bg-outline" },
@@ -18,7 +18,7 @@ const statusConfig: Record<ConnectionState, StatusConfig> = {
 
 export function Header({ state }: HeaderProps) {
     const { user } = useDiscordUser();
-    const config = statusConfig[state];
+    const config = STATUS_CONFIG[state];
 
     return (
         <header className="flex items-center justify-between">

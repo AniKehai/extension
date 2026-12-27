@@ -13,8 +13,8 @@ interface PageShellProps {
     mainClassName?: string;
 }
 
-const welcomeUrl = browser.runtime.getURL("/welcome.html") as string;
-const changelogUrl = browser.runtime.getURL("/changelog.html") as string;
+const WELCOME_URL = browser.runtime.getURL("/welcome.html") as string;
+const CHANGELOG_URL = browser.runtime.getURL("/changelog.html") as string;
 
 function NavLink({
     href,
@@ -96,13 +96,13 @@ export function PageShell({
                             className="flex items-center gap-4"
                         >
                             <NavLink
-                                href={welcomeUrl}
+                                href={WELCOME_URL}
                                 active={active === "welcome"}
                             >
                                 Welcome
                             </NavLink>
                             <NavLink
-                                href={changelogUrl}
+                                href={CHANGELOG_URL}
                                 active={active === "changelog"}
                             >
                                 Changelog
@@ -144,11 +144,11 @@ export function PageShell({
                     </p>
                     <div className="flex items-center gap-4">
                         {active === "welcome" ? (
-                            <FooterLink href={changelogUrl} highlighted>
+                            <FooterLink href={CHANGELOG_URL} highlighted>
                                 Changelog
                             </FooterLink>
                         ) : (
-                            <FooterLink href={welcomeUrl} highlighted>
+                            <FooterLink href={WELCOME_URL} highlighted>
                                 Welcome Guide
                             </FooterLink>
                         )}

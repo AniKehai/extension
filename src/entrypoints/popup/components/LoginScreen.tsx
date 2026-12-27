@@ -2,7 +2,7 @@ import { BarChart, Link, Tv, Zap } from "lucide-react";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { getExtensionVersion } from "@/lib/version";
-import { strategies } from "@/scraper";
+import { STRATEGIES } from "@/scraper";
 import { Button } from "@/ui/components/Button";
 import { PendingSignIn } from "@/ui/components/PendingSignIn";
 import { UsageStatistics } from "@/ui/components/UsageStatistics";
@@ -93,10 +93,10 @@ function HeroSection() {
     );
 }
 
-const features = [
+const FEATURES = [
     {
         icon: <Zap size={15} strokeWidth={2} />,
-        title: `Auto-syncs across ${strategies.length} supported anime sites`,
+        title: `Auto-syncs across ${STRATEGIES.length} supported anime sites`,
     },
     {
         icon: <Tv size={15} strokeWidth={2} />,
@@ -116,7 +116,7 @@ function FeatureList() {
             transition={{ duration: 0.4, ease: "easeOut", delay: 0.2 }}
             className="flex flex-col gap-2 w-full"
         >
-            {features.map((feature, index) => (
+            {FEATURES.map((feature, index) => (
                 <FeatureItem
                     key={feature.title}
                     icon={feature.icon}

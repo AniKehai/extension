@@ -26,8 +26,8 @@ function badge(label: string, value: number) {
 }
 
 const readme = await readFile("README.md", "utf8");
-const pattern = /<!-- ACTIVITY:START -->[\s\S]*?<!-- ACTIVITY:END -->/;
-if (!pattern.test(readme)) throw new Error("Missing README statistics markers");
+const PATTERN = /<!-- ACTIVITY:START -->[\s\S]*?<!-- ACTIVITY:END -->/;
+if (!PATTERN.test(readme)) throw new Error("Missing README statistics markers");
 
 const { total, daily, weekly } = await activity();
 const block = [
@@ -37,5 +37,5 @@ const block = [
     badge("Weekly active", weekly),
     "<!-- ACTIVITY:END -->",
 ].join("\n");
-const updated = readme.replace(pattern, block);
+const updated = readme.replace(PATTERN, block);
 if (updated !== readme) await writeFile("README.md", updated);

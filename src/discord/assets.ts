@@ -35,7 +35,7 @@ async function registerExternalAsset(url: string): Promise<string | null> {
 
 const assetCache = new Map<string, string>();
 const retryAt = new Map<string, number>();
-const retryDelay = 60_000;
+const RETRY_DELAY = 60_000;
 
 export async function getLargeImageKey(
     coverUrl: string,
@@ -64,7 +64,7 @@ export async function getLargeImageKey(
     for (const [url, until] of retryAt) {
         if (until <= Date.now()) retryAt.delete(url);
     }
-    retryAt.set(coverUrl, Date.now() + retryDelay);
+    retryAt.set(coverUrl, Date.now() + RETRY_DELAY);
     return getAppAssetId("default_cover");
 }
 
@@ -74,7 +74,7 @@ let appAssetIds: Map<string, string> | null = null;
 export async function getAppAssetId(name: string): Promise<string | undefined> {
     if (!appAssetIds) {
         if (Date.now() < retryListAt) return undefined;
-        retryListAt = Date.now() + retryDelay;
+        retryListAt = Date.now() + RETRY_DELAY;
         try {
             const res = await fetch(
                 `https://discord.com/api/v10/oauth2/applications/${APPLICATION_ID}/assets`,

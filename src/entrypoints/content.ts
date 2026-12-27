@@ -77,7 +77,7 @@ function startInterval(): void {
 }
 
 // A worker restart can interrupt the reply while the page stays alive.
-const retryDelays = [150, 500, 1500, 5000, 15000];
+const RETRY_DELAYS = [150, 500, 1500, 5000, 15000];
 let retryTimer: number | undefined;
 function cancelRetry(): void {
     window.clearTimeout(retryTimer);
@@ -121,7 +121,7 @@ async function refreshPlayback(attempt = 0): Promise<void> {
             );
         retryTimer = window.setTimeout(() => {
             if (active()) void refreshPlayback(attempt + 1);
-        }, retryDelays[attempt] ?? 30000);
+        }, RETRY_DELAYS[attempt] ?? 30000);
     }
 }
 

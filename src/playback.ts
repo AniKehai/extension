@@ -17,7 +17,7 @@ interface InternalAnimeState {
     updatedAt: number;
 }
 
-const initialInternalState: InternalAnimeState = {
+const INITIAL_INTERNAL_STATE: InternalAnimeState = {
     title: null,
     episode: null,
     episodeName: undefined,
@@ -31,7 +31,7 @@ const initialInternalState: InternalAnimeState = {
     updatedAt: Date.now(),
 };
 
-let currentAnimeState: InternalAnimeState = { ...initialInternalState };
+let currentAnimeState: InternalAnimeState = { ...INITIAL_INTERNAL_STATE };
 
 interface BroadcastState {
     anilistId?: number;
@@ -47,7 +47,7 @@ interface BroadcastState {
     hasTimestamps: boolean;
 }
 
-const emptyBroadcast: BroadcastState = {
+const EMPTY_BROADCAST: BroadcastState = {
     title: null,
     episode: null,
     coverUrl: "",
@@ -58,14 +58,14 @@ const emptyBroadcast: BroadcastState = {
     hasTimestamps: false,
 };
 
-let lastBroadcast = emptyBroadcast;
+let lastBroadcast = EMPTY_BROADCAST;
 let lastValidMetadataTime = 0;
 const METADATA_TTL = 30_000;
 
 export function clearAnimeState(): void {
-    currentAnimeState = { ...initialInternalState };
+    currentAnimeState = { ...INITIAL_INTERNAL_STATE };
 
-    lastBroadcast = emptyBroadcast;
+    lastBroadcast = EMPTY_BROADCAST;
     lastValidMetadataTime = 0;
 }
 

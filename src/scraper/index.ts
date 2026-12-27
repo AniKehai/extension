@@ -1,7 +1,7 @@
 import type { AnimeSite } from "@/lib/types";
 import { contentScriptMatches } from "./matches";
 
-const modules = import.meta.glob<AnimeSite>(
+const MODULES = import.meta.glob<AnimeSite>(
     [
         "./sites/*.ts",
         "!./sites/*.test.ts",
@@ -11,7 +11,7 @@ const modules = import.meta.glob<AnimeSite>(
     { eager: true, import: "default" },
 );
 
-export const strategies = Object.entries(modules)
+export const STRATEGIES = Object.entries(MODULES)
     .map(([path, site]) => {
         const key = path.slice("./sites/".length, -3);
         const displayName =
@@ -24,10 +24,10 @@ export const strategies = Object.entries(modules)
     })
     .sort((a, b) => a.key.localeCompare(b.key));
 
-export const strategyByKey = Object.fromEntries(
-    strategies.map((site) => [site.key, site]),
+export const STRATEGY_BY_KEY = Object.fromEntries(
+    STRATEGIES.map((site) => [site.key, site]),
 );
 
 export function getContentScriptMatches() {
-    return contentScriptMatches(strategies);
+    return contentScriptMatches(STRATEGIES);
 }

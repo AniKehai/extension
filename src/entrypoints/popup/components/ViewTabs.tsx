@@ -15,11 +15,11 @@ interface TabConfig {
     icon: LucideIcon;
 }
 
-export const slideTransition = {
+export const SLIDE_TRANSITION = {
     duration: 0.29,
     ease: [0.32, 0.72, 0, 1],
 } as const;
-export const tabs: TabConfig[] = [
+export const TABS: TabConfig[] = [
     { view: "home", label: "Now", icon: CirclePlay },
     { view: "presence", label: "Presence", icon: SlidersHorizontal },
     { view: "sites", label: "Sites", icon: Globe },
@@ -39,7 +39,7 @@ export function ViewTabs({ view, onChange }: ViewTabsProps) {
                 role="tablist"
                 className="flex items-start gap-1 rounded-full border border-outline-variant bg-surface-container p-1"
             >
-                {tabs.map((tab) => {
+                {TABS.map((tab) => {
                     const active = tab.view === view;
 
                     return (
@@ -62,7 +62,7 @@ export function ViewTabs({ view, onChange }: ViewTabsProps) {
                                     layoutId={
                                         reduced ? undefined : "active-tab"
                                     }
-                                    transition={slideTransition}
+                                    transition={SLIDE_TRANSITION}
                                     className="absolute inset-0 -z-10 rounded-full bg-primary-container"
                                 />
                             )}

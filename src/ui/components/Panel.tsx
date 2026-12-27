@@ -10,13 +10,13 @@ interface PanelProps {
     className?: string;
 }
 
-const variantClasses: Record<PanelVariant, string> = {
+const VARIANT_CLASSES: Record<PanelVariant, string> = {
     default: "border-outline-variant bg-surface-container",
     low: "border-outline-variant bg-surface-low",
     high: "border-outline-variant bg-surface-high",
 };
 
-const paddingClasses: Record<PanelPadding, string> = {
+const PADDING_CLASSES: Record<PanelPadding, string> = {
     none: "",
     sm: "p-3",
     md: "p-4",
@@ -31,7 +31,7 @@ export function Panel({
 }: PanelProps) {
     return (
         <div
-            className={`rounded-2xl border ${variantClasses[variant]} ${paddingClasses[padding]} ${className}`}
+            className={`rounded-2xl border ${VARIANT_CLASSES[variant]} ${PADDING_CLASSES[padding]} ${className}`}
         >
             {children}
         </div>

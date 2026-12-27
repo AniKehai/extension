@@ -9,23 +9,23 @@ interface AvatarProps {
     alt?: string;
 }
 
-const sizeClasses = {
+const SIZE_CLASSES = {
     sm: "h-8 w-8 text-xs",
     md: "h-10 w-10 text-sm",
     lg: "h-12 w-12 text-base",
     fill: "h-full w-full text-xs",
 };
 
-const iconSizes = { sm: 12, md: 16, lg: 20, fill: 14 };
+const ICON_SIZES = { sm: 12, md: 16, lg: 20, fill: 14 };
 
-const ringClasses = {
+const RING_CLASSES = {
     sm: "ring-[1.5px]",
     md: "ring-2",
     lg: "ring-2",
     fill: "ring-0",
 };
 
-const sizeToAvatarSize = {
+const SIZE_TO_AVATAR_SIZE = {
     sm: 32,
     md: 40,
     lg: 48,
@@ -38,7 +38,9 @@ export function Avatar({
     className = "",
     alt,
 }: AvatarProps) {
-    const avatarUrl = user ? getAvatarUrl(user, sizeToAvatarSize[size]) : null;
+    const avatarUrl = user
+        ? getAvatarUrl(user, SIZE_TO_AVATAR_SIZE[size])
+        : null;
     const displayName = user ? getDisplayName(user) : "Unknown User";
     const initials = displayName
         .split(" ")
@@ -51,20 +53,20 @@ export function Avatar({
         <div
             role="img"
             aria-label={alt ?? `${displayName}'s avatar`}
-            className={`flex items-center justify-center rounded-full bg-linear-to-br from-primary/20 to-discord/20 ring-white/10 ${ringClasses[size]} ${className}`}
+            className={`flex items-center justify-center rounded-full bg-linear-to-br from-primary/20 to-discord/20 ring-white/10 ${RING_CLASSES[size]} ${className}`}
         >
             {avatarUrl ? (
                 <img
                     src={avatarUrl}
                     alt=""
-                    className={`rounded-full object-cover ${sizeClasses[size]}`}
+                    className={`rounded-full object-cover ${SIZE_CLASSES[size]}`}
                 />
             ) : (
                 <span
-                    className={`grid place-items-center font-semibold text-primary ${sizeClasses[size]}`}
+                    className={`grid place-items-center font-semibold text-primary ${SIZE_CLASSES[size]}`}
                 >
                     {initials || (
-                        <User size={iconSizes[size]} strokeWidth={2} />
+                        <User size={ICON_SIZES[size]} strokeWidth={2} />
                     )}
                 </span>
             )}

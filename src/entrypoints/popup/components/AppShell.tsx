@@ -6,7 +6,7 @@ import { IdlePanel } from "./IdlePanel";
 import { NowPlayingCard } from "./NowPlayingCard";
 import { PrivacyControls } from "./PrivacyControls";
 import { SettingsView } from "./SettingsView";
-import { slideTransition, tabs, ViewTabs } from "./ViewTabs";
+import { SLIDE_TRANSITION, TABS, ViewTabs } from "./ViewTabs";
 import { WatchTimeSummary } from "./WatchTimeSummary";
 
 interface AppShellProps {
@@ -17,7 +17,7 @@ const StableHeader = memo(Header);
 const StableTabs = memo(ViewTabs);
 const StableWatchTime = memo(WatchTimeSummary);
 
-const slides = {
+const SLIDES = {
     enter: (direction: number) => ({ x: `${direction * 100}%` }),
     visible: { x: "0%" },
     exit: (direction: number) => ({ x: `${-direction * 100}%` }),
@@ -38,11 +38,11 @@ function ViewPanel({
         <motion.div
             inert={!present}
             custom={direction}
-            variants={slides}
+            variants={SLIDES}
             initial="enter"
             animate="visible"
             exit="exit"
-            transition={slideTransition}
+            transition={SLIDE_TRANSITION}
             className={`absolute inset-0 overflow-x-hidden overflow-y-auto ${view === "home" ? "flex flex-col gap-3 px-6 pb-4" : `pr-4 pl-6 ${fade ? "scroll-pb-10 pb-10 mask-[linear-gradient(to_bottom,black_calc(100%-2rem),transparent_calc(100%-0.5rem))]" : "pb-4"}`}`}
         >
             {view === "home" ? (
@@ -99,7 +99,7 @@ export function AppShell({ status }: AppShellProps) {
         (next: ExtensionStatus["view"]) => {
             if (next === view) return;
             const index = (name: ExtensionStatus["view"]) =>
-                tabs.findIndex((tab) => tab.view === name);
+                TABS.findIndex((tab) => tab.view === name);
             setDirection(Math.sign(index(next) - index(view)));
             setView(next);
         },
