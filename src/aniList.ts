@@ -3,8 +3,8 @@ import { logger } from "@/lib/logger";
 
 const ANILIST_TIMEOUT_MS = 10_000;
 
-export async function fetchAnilistCover(
-    anilistId: number,
+export async function fetchAniListCover(
+    aniListId: number,
 ): Promise<string | null> {
     const query = `
         query ($id: Int) {
@@ -31,7 +31,7 @@ export async function fetchAnilistCover(
             },
             body: JSON.stringify({
                 query,
-                variables: { id: anilistId },
+                variables: { id: aniListId },
             }),
             signal: controller.signal,
         });
@@ -185,12 +185,12 @@ export async function fetchAniListCoverWithFallback(
 export async function resolveCoverUrl(
     siteCoverUrl: string | null | undefined,
     title: string | null | undefined,
-    anilistId?: number,
+    aniListId?: number,
 ): Promise<string | null> {
     if (siteCoverUrl?.trim()) return siteCoverUrl;
-    if (anilistId) {
-        const cover = await cachedLookup(`id:${anilistId}`, () =>
-            fetchAnilistCover(anilistId),
+    if (aniListId) {
+        const cover = await cachedLookup(`id:${aniListId}`, () =>
+            fetchAniListCover(aniListId),
         );
         if (cover) return cover;
     }

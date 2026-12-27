@@ -1,4 +1,4 @@
-import { resolveCoverUrl } from "@/anilist";
+import { resolveCoverUrl } from "@/aniList";
 import {
     MAX_EPISODE_LENGTH,
     MAX_EPISODE_NAME_LENGTH,

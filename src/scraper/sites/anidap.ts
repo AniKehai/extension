@@ -18,7 +18,7 @@ const getTvdbCoverUrl = (): string | null => {
         : null;
 };
 
-const getAnilistCoverUrl = (): string | null =>
+const getAniListCoverUrl = (): string | null =>
     document
         .querySelector<HTMLImageElement>(
             'img[src*="anilistcdn/media/anime/cover/"]',
@@ -61,7 +61,7 @@ const anidapStrategy: AnimeSite = {
                     : null,
             coverUrl:
                 getTvdbCoverUrl() ||
-                getAnilistCoverUrl() ||
+                getAniListCoverUrl() ||
                 document
                     .querySelector<HTMLMetaElement>('meta[property="og:image"]')
                     ?.content?.trim() ||

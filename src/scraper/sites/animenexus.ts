@@ -48,7 +48,7 @@ const getEpisodeTitle = (): string | null => {
     return null;
 };
 
-const animeNexusStrategy: AnimeSite = {
+const animenexusStrategy: AnimeSite = {
     displayName: "Anime Nexus",
     domains: ["anime.nexus"],
     coverDomains: ["anime.nexus"],
@@ -84,4 +84,4 @@ const animeNexusStrategy: AnimeSite = {
     getProgressStats: getStandardVideoStats,
 };
 
-export default animeNexusStrategy;
+export default animenexusStrategy;
