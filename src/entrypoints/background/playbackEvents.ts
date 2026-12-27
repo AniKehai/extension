@@ -1,5 +1,4 @@
 import { onSessionStart, recordPlaybackTick } from "@/domains/leaderboard";
-import { sendAnalyticsPing } from "@/domains/telemetry";
 import {
     commitBroadcast,
     evaluateDiscordUpdate,
@@ -11,6 +10,7 @@ import {
 import { logger } from "@/shared/logger";
 import { activityEnabled, disabledSites } from "@/shared/storage";
 import type { RuntimeMessage } from "@/shared/types";
+import { sendAnalyticsPing } from "@/telemetry";
 
 import {
     authState,
