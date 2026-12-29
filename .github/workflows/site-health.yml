@@ -1,0 +1,55 @@
+name: Site health
+
+on:
+    schedule:
+        # Sunday at 09:17 IST.
+        - cron: "47 3 * * 0"
+    workflow_dispatch:
+        inputs:
+            publish:
+                description: Update the tracker and send Discord alerts
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+    issues: write
+
+concurrency:
+    group: site-health
+    cancel-in-progress: false
+
+jobs:
+    monitor:
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 26
+                  package-manager-cache: false
+
+            - name: Check configured sites and iframe hosts
+              run: node scripts/site-health/index.ts
+
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: site-health
+                  path: |
+                      .output/site-health/report.md
+                      .output/site-health/results.json
+                  include-hidden-files: true
+                  retention-days: 90
+                  if-no-files-found: error
+
+            - name: Update issue and send alerts
+              if: github.event_name == 'schedule' || inputs.publish
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  SITE_HEALTH_DISCORD_WEBHOOK: ${{ secrets.SITE_HEALTH_DISCORD_WEBHOOK }}
+              run: node scripts/site-health/index.ts publish

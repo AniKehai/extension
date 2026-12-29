@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { contentScriptMatches, type SiteHosts } from "./matches";
+import { contentScriptMatches, type SiteHosts } from "./matches.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITES_DIR = join(__dirname, "sites");
@@ -28,9 +28,9 @@ function parseSiteStrategy(fileContent: string): SiteHosts | null {
     return { domains, iframe_src };
 }
 
-export function getContentScriptMatches(): string[] {
+export function getSiteHosts() {
     // WXT reads manifest hosts in Node before Vite expands the runtime glob.
-    const sites = readdirSync(SITES_DIR)
+    return readdirSync(SITES_DIR)
         .filter(
             (file) =>
                 file.endsWith(".ts") &&
@@ -42,7 +42,10 @@ export function getContentScriptMatches(): string[] {
                 readFileSync(join(SITES_DIR, file), "utf-8"),
             );
             if (!site) throw new Error(`Missing domains in ${file}`);
-            return site;
+            return { key: file.slice(0, -3), ...site };
         });
-    return contentScriptMatches(sites);
+}
+
+export function getContentScriptMatches(): string[] {
+    return contentScriptMatches(getSiteHosts());
 }
