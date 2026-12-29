@@ -49,6 +49,15 @@ Lefthook (`bunx lefthook install`) runs on your machine; CI runs the same checks
 
 Please do not use `--no-verify`. CI will fail anyway.
 
+## Site health (maintainers)
+
+**Actions → Site health** checks every unique `domains` and `iframe_src` host from the site strategies on Sundays at 09:17 IST. Run it manually on the default branch for a preview. Select **Update the tracker and send Discord alerts** to publish a manual run. Locally, `node scripts/site-health/index.ts` (Node 26) writes a report under `.output/site-health/` without publishing.
+
+- Open the run summary for all hosts and affected sites. The Markdown and JSON artifact is retained for 90 days.
+- Enable repository Issues. Published runs maintain one **Supported sites health tracker** issue using the workflow token. Keep the hidden history in the issue body intact. Each published check counts toward the streak.
+- To receive alerts, save a private Discord channel webhook URL as the Actions repository secret `SITE_HEALTH_DISCORD_WEBHOOK`. Without it, the issue and reports still work. Active findings trigger weekly reminders. Healthy runs are silent unless a finding cleared.
+- Verify findings in a browser before editing a scraper. The monitor checks HTTPS headers at the root and retries connection errors and server failures twice. A redirect to another host, TLS expiry within 14 days or a response taking at least five seconds merits review. Access restrictions and iframe roots returning 404 are inconclusive. No player is loaded.
+
 ## Releases (maintainers)
 
 Bump `version` in `package.json` only (the build test checks the manifest matches). Push a tag `vX.Y.Z` that equals it, and `release.yml` builds the Chrome, Firefox and Edge zips and publishes the release.
