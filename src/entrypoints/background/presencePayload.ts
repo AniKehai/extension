@@ -18,6 +18,7 @@ import { STRATEGY_BY_KEY } from "@/scraper";
 
 export async function buildResolvedPayload(
     rawState: ReturnType<typeof getRawState>,
+    signal: AbortSignal,
 ): Promise<AnimeState | null> {
     if (!rawState.title) return null;
 
@@ -33,6 +34,7 @@ export async function buildResolvedPayload(
         showProgressBar.getValue(),
     ]);
 
+    if (signal.aborted) return null;
     const privacy = privacyEnabledValue === true;
     const showEpisode = showEpisodeTitleValue !== false;
     const useTitleAsActivity = titleAsActivityNameValue !== false;
@@ -60,6 +62,7 @@ export async function buildResolvedPayload(
         rawState.coverUrl,
         rawState.title,
         rawState.anilistId,
+        signal,
     ).catch(() => null);
 
     const sanitizedCoverUrl = sanitizeCoverUrl(resolvedCoverUrl);

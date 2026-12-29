@@ -12,6 +12,7 @@ import { logger } from "@/lib/logger";
 import { CHECK_ACTIVITY_INTERVAL } from "@/lib/utils";
 
 let settingsRevision = 0;
+let playbackSession: string | null = null;
 
 let currentCheckInterval = CHECK_ACTIVITY_INTERVAL;
 let currentDisabledSites = new Set<string>();
@@ -39,10 +40,11 @@ function isContextInvalidatedError(err: unknown): boolean {
 }
 
 async function sendPlaybackMessage(message: PlaybackMessage): Promise<void> {
-    if (!isContextValid()) return;
+    if (!isContextValid() || !playbackSession) return;
     try {
         const result = await browser.runtime.sendMessage({
             ...message,
+            playbackSession,
             sampledAt: Date.now(),
         });
         if (message.type === "STOPPED" && !result?.success) resetIdleState();
@@ -53,7 +55,7 @@ async function sendPlaybackMessage(message: PlaybackMessage): Promise<void> {
 }
 
 async function scrapeAndSend(): Promise<void> {
-    if (!isContextValid()) return;
+    if (!isContextValid() || !playbackSession) return;
 
     try {
         pollPage(currentDisabledSites, sendPlaybackMessage);
@@ -87,6 +89,7 @@ function cancelRetry(): void {
 async function refreshPlayback(attempt = 0): Promise<void> {
     cancelRetry();
     if (!isContextValid()) return;
+    playbackSession = null;
     const revision = ++settingsRevision;
     const active = () => revision === settingsRevision && isContextValid();
 
@@ -98,14 +101,15 @@ async function refreshPlayback(attempt = 0): Promise<void> {
         const settings = await browser.runtime.sendMessage({
             type: "GET_PLAYBACK_SETTINGS",
         });
-        if (!active()) return;
+        if (!active() || settings?.playbackSession === null) return;
         if (
-            !settings ||
+            typeof settings?.playbackSession !== "string" ||
             !Array.isArray(settings.disabled) ||
             !Number.isFinite(settings.interval)
         ) {
             throw new Error("Missing playback settings");
         }
+        playbackSession = settings.playbackSession;
         currentCheckInterval = Math.max(1, settings.interval);
         currentDisabledSites = new Set(settings.disabled);
         resetIdleState();
