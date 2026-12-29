@@ -1,27 +1,25 @@
 import { onSessionStart, recordPlaybackTick } from "@/leaderboard/heartbeat";
-import { logger } from "@/lib/logger";
 import { activityEnabled, disabledSites } from "@/lib/storage";
 import type { RuntimeMessage } from "@/lib/types";
 import {
     commitBroadcast,
     evaluateDiscordUpdate,
     getRawState,
-    hasActiveSession,
     updateAnimeMetadata,
     updateProgressStats,
 } from "@/playback";
 import { sendAnalyticsPing } from "@/telemetry";
-
 import {
     authState,
     clearActivityTimeout,
     clearPresence,
-    forgetTimedOutSession,
+    expireMissingPlayer,
     isTrackedTab,
+    markPlayerSample,
+    playerGraceMs,
     publishPresence,
     resetActivityTimeout,
     settingsState,
-    timedOutSession,
 } from "./state";
 
 interface PlaybackSender {
@@ -29,153 +27,77 @@ interface PlaybackSender {
     tab?: { id?: number; active?: boolean; windowId?: number };
 }
 
-let episodeStart = 0;
-let lastProgress = 0;
-let playerFrame: number | undefined;
-function readSettings() {
-    return Promise.all([activityEnabled.getValue(), disabledSites.getValue()]);
-}
+type Info = Extract<RuntimeMessage, { type: "INFO_UPDATE" }>;
 
-// Each main-frame poll owns its progress until superseded or cancelled.
-// Register the metadata continuation first so progress sees the new episode.
 interface Poll {
+    info: Info;
     sampledAt: number;
-    pending?: ReturnType<typeof readSettings>;
-    accepted: boolean;
+    episodeStart: number;
+    lastProgress: number;
+    playerFrame?: number;
 }
 
 const polls = new Map<number, Poll>();
 
-async function broadcast(type: "INFO_UPDATE" | "TIME_UPDATE") {
-    const { shouldUpdate, newEstimatedStart } = evaluateDiscordUpdate(type);
-    if (!shouldUpdate) return;
-    const { isPaused, currentMs, durationMs } = getRawState();
-    commitBroadcast(
-        newEstimatedStart,
-        !isPaused && currentMs > 0 && durationMs > 0,
+function currentSession(session: string | undefined) {
+    return (
+        !!session &&
+        session === authState.playbackSession &&
+        !authState.isLoggingOut
     );
-    await publishPresence(`setActivity/${type.toLowerCase()}`);
+}
+
+export function resetPlaybackPolls() {
+    polls.clear();
 }
 
 export function cancelPendingInfo(tabId: number): void {
     polls.delete(tabId);
 }
 
-export async function handleInfoUpdate(
-    message: Extract<RuntimeMessage, { type: "INFO_UPDATE" }>,
-    sender: PlaybackSender,
-): Promise<void> {
-    if (sender.tab?.id === undefined) {
-        logger.log("[handleInfoUpdate] Ignoring update from tab without id");
-        return;
-    }
+function sameEpisode(previous: Info, next: Info) {
+    return (
+        previous.siteKey === next.siteKey &&
+        previous.metadata.title === next.metadata.title &&
+        previous.metadata.episode === next.metadata.episode &&
+        previous.metadata.episodeKey === next.metadata.episodeKey
+    );
+}
 
-    const senderTabId = sender.tab.id;
+// A watch page can keep its title long after its embedded player disappears.
+// Keep metadata private to the tab until a player confirms playback.
+export function handleInfoUpdate(message: Info, sender: PlaybackSender): void {
+    const tabId = sender.tab?.id;
+    if (tabId === undefined || !currentSession(message.playbackSession)) return;
+    expireMissingPlayer();
     const sampledAt = message.sampledAt ?? Date.now();
-    const previous = polls.get(senderTabId);
+    const previous = polls.get(tabId);
     if (previous && sampledAt < previous.sampledAt) return;
-    const { siteKey, metadata, pageUrl, isPaused } = message;
-    const pending = readSettings();
-    const poll: Poll = { sampledAt, pending, accepted: false };
-    polls.set(senderTabId, poll);
-    const [enabled, disabledSitesValue] = await pending;
-    poll.pending = undefined;
-    if (polls.get(senderTabId) !== poll) return;
-    if (!enabled) return;
-    if (authState.isLoggingOut || !metadata.title || !metadata.episode) return;
-    const disabledSet = new Set(disabledSitesValue ?? []);
-    if (disabledSet.has(siteKey)) {
-        logger.log(
-            `[handleInfoUpdate] Ignoring update from disabled site: ${siteKey}`,
-        );
+    if (!message.metadata.title || !message.metadata.episode) {
+        polls.delete(tabId);
         return;
     }
-
-    const wasActiveSession = hasActiveSession();
-    const rawStateBefore = getRawState();
-
-    // Same-episode metadata polls cannot tell whether an embedded player resumed.
-    if (
-        timedOutSession?.tabId === senderTabId &&
-        timedOutSession.siteKey === siteKey &&
-        timedOutSession.pageUrl === pageUrl &&
-        timedOutSession.title === metadata.title &&
-        timedOutSession.episode === metadata.episode
-    ) {
-        poll.accepted = true;
-        return;
-    }
-
-    if (
-        wasActiveSession &&
-        rawStateBefore.tabId !== senderTabId &&
-        !sender.tab.active
-    ) {
-        logger.log(
-            "[handleInfoUpdate] Ignoring update from inactive tab (active session exists on different tab)",
-        );
-        return;
-    }
-
-    poll.accepted = true;
-    const sameEpisode =
-        wasActiveSession &&
-        rawStateBefore.tabId === senderTabId &&
-        rawStateBefore.siteKey === siteKey &&
-        rawStateBefore.title === metadata.title &&
-        rawStateBefore.episode === metadata.episode &&
-        rawStateBefore.episodeKey === metadata.episodeKey;
-
-    if (sameEpisode) {
-        if (
-            rawStateBefore.windowId === sender.tab.windowId &&
-            rawStateBefore.pageUrl === pageUrl &&
-            rawStateBefore.anilistId === metadata.anilistId &&
-            rawStateBefore.coverUrl === (metadata.coverUrl ?? null) &&
-            rawStateBefore.episodeName === (metadata.episodeName ?? undefined)
-        )
-            return;
+    if (previous && sameEpisode(previous.info, message)) {
+        previous.info = message;
+        previous.sampledAt = sampledAt;
     } else {
-        episodeStart = sampledAt;
-        lastProgress = 0;
-        playerFrame = undefined;
-        forgetTimedOutSession();
-        clearActivityTimeout();
-        updateProgressStats({
-            currentMs: 0,
-            durationMs: 0,
-            isPaused: isPaused ?? true,
+        polls.set(tabId, {
+            info: message,
+            sampledAt,
+            episodeStart: sampledAt,
+            lastProgress: 0,
         });
-        void onSessionStart(siteKey);
-        void sendAnalyticsPing();
-        if (sender.tab.active === false) resetActivityTimeout();
     }
-
-    updateAnimeMetadata({
-        title: metadata.title ?? null,
-        episodeKey: metadata.episodeKey,
-        episode: metadata.episode ?? null,
-        episodeName: metadata.episodeName ?? null,
-        anilistId: metadata.anilistId,
-        coverUrl: metadata.coverUrl ?? null,
-        siteKey,
-        tabId: senderTabId,
-        windowId: sender.tab.windowId,
-        pageUrl,
-    });
-
-    await broadcast("INFO_UPDATE");
 }
 
 export async function handleTimeUpdate(
     message: Extract<RuntimeMessage, { type: "TIME_UPDATE" }>,
     sender: PlaybackSender,
 ): Promise<void> {
-    if (sender.tab?.id === undefined) {
-        logger.log("[handleTimeUpdate] Ignoring update from tab without id");
-        return;
-    }
-
+    const tabId = sender.tab?.id;
+    if (tabId === undefined || !currentSession(message.playbackSession)) return;
+    const poll = polls.get(tabId);
+    if (!poll) return;
     const sampledAt = message.sampledAt ?? Date.now();
     const { currentMs, durationMs, isPaused } = message.progress;
     if (
@@ -186,94 +108,102 @@ export async function handleTimeUpdate(
         !Number.isSafeInteger(durationMs) ||
         currentMs < 0 ||
         durationMs < 0 ||
-        (durationMs > 0 && currentMs > durationMs)
+        (durationMs > 0 && currentMs > durationMs) ||
+        (isPaused && !currentMs && !durationMs)
     )
         return;
 
-    const senderTabId = sender.tab.id;
-    const poll = polls.get(senderTabId);
-    if (!poll) return;
-    const [enabled, disabled] = await (poll.pending ?? readSettings());
-    if (!poll.accepted || polls.get(senderTabId) !== poll) return;
-    if (!enabled || authState.isLoggingOut) return;
-    const activeSession = getRawState();
-    const suspended =
-        timedOutSession?.tabId === senderTabId ? timedOutSession : null;
-    const session =
-        activeSession.tabId === senderTabId ? activeSession : suspended;
-    if (!session || (session.siteKey && disabled?.includes(session.siteKey)))
-        return;
-
-    // Discard samples captured before an episode switch, including reads that
-    // completed out of order. A paused secondary frame cannot pause a live one.
-    if (sampledAt < episodeStart || sampledAt < lastProgress) return;
+    const [enabled, disabled] = await Promise.all([
+        activityEnabled.getValue(),
+        disabledSites.getValue(),
+    ]);
     if (
-        session !== suspended &&
-        playerFrame !== undefined &&
-        sender.frameId !== playerFrame &&
-        sampledAt - lastProgress <
-            settingsState.checkActivityInterval * 2000 + 1000 &&
-        (isPaused || !activeSession.isPaused)
+        !enabled ||
+        !currentSession(message.playbackSession) ||
+        polls.get(tabId) !== poll
     )
         return;
-    if (session === suspended) {
-        // Embedded players may resolve to a different scraper on shared hosts.
-        // The saved episode and tab own the session; the player only supplies progress.
-        if (sender.tab.active !== true) return;
-        forgetTimedOutSession();
-        updateAnimeMetadata({
-            title: session.title,
-            anilistId: session.anilistId,
-            episodeKey: session.episodeKey,
-            episode: session.episode,
-            episodeName: session.episodeName,
-            coverUrl: session.coverUrl,
-            siteKey: session.siteKey ?? undefined,
-            tabId: senderTabId,
-            windowId: sender.tab.windowId,
-            pageUrl: session.pageUrl ?? undefined,
-        });
-        if (session.siteKey) void onSessionStart(session.siteKey);
+
+    const { siteKey, metadata, pageUrl } = poll.info;
+    const now = Date.now();
+    if (
+        disabled.includes(siteKey) ||
+        sampledAt < poll.episodeStart ||
+        sampledAt < poll.lastProgress ||
+        sampledAt > now ||
+        now - sampledAt >= playerGraceMs() ||
+        now - poll.sampledAt >= playerGraceMs()
+    )
+        return;
+
+    expireMissingPlayer();
+    const active = getRawState();
+    const isActiveTab = sender.tab?.active === true;
+    // Once a background tab times out, only a foreground sample can reclaim it.
+    if (!isActiveTab && active.tabId !== tabId) return;
+
+    // A paused secondary frame must not take over a live player.
+    if (
+        active.tabId === tabId &&
+        poll.playerFrame !== undefined &&
+        sender.frameId !== poll.playerFrame &&
+        sampledAt - poll.lastProgress <
+            settingsState.checkActivityInterval * 2000 + 1000 &&
+        (isPaused || !active.isPaused)
+    )
+        return;
+
+    const newEpisode =
+        active.tabId !== tabId ||
+        active.siteKey !== siteKey ||
+        active.title !== metadata.title ||
+        active.episode !== metadata.episode ||
+        active.episodeKey !== metadata.episodeKey;
+    if (newEpisode) {
+        clearActivityTimeout();
+        void onSessionStart(siteKey);
+        void sendAnalyticsPing();
+        if (!isActiveTab) resetActivityTimeout();
     }
 
-    playerFrame = sender.frameId;
-    lastProgress = sampledAt;
-    const isActiveTab = sender.tab.active === true;
-
-    // Watch time must advance even when Discord updates are throttled.
-    void recordPlaybackTick({
-        currentMs,
-        isPaused,
-        isActiveTab,
-        siteKey: session.siteKey ?? "unknown",
-    });
-
-    updateProgressStats({
-        currentMs,
-        durationMs,
-        isPaused,
-    });
-
-    // The timeout applies to background tabs. Paused playback in the
-    // active tab keeps its presence and progress without earning watch time.
+    poll.playerFrame = sender.frameId;
+    poll.lastProgress = sampledAt;
+    markPlayerSample(sampledAt);
     if (isActiveTab) clearActivityTimeout();
 
-    await broadcast("TIME_UPDATE");
+    updateAnimeMetadata({
+        title: metadata.title ?? null,
+        episodeKey: metadata.episodeKey,
+        episode: metadata.episode ?? null,
+        episodeName: metadata.episodeName ?? null,
+        anilistId: metadata.anilistId,
+        coverUrl: metadata.coverUrl ?? null,
+        siteKey,
+        tabId,
+        windowId: sender.tab?.windowId,
+        pageUrl,
+    });
+    updateProgressStats({ currentMs, durationMs, isPaused });
+    void recordPlaybackTick({ currentMs, isPaused, isActiveTab, siteKey });
+
+    const { shouldUpdate, newEstimatedStart } =
+        evaluateDiscordUpdate("TIME_UPDATE");
+    if (!shouldUpdate) return;
+    commitBroadcast(
+        newEstimatedStart,
+        !isPaused && currentMs > 0 && durationMs > 0,
+    );
+    await publishPresence("setActivity/time_update");
 }
 
 export async function handleStopped(
-    _message: Extract<RuntimeMessage, { type: "STOPPED" }>,
+    message: Extract<RuntimeMessage, { type: "STOPPED" }>,
     sender: PlaybackSender,
 ): Promise<void> {
-    if (sender.tab?.id === undefined) {
-        logger.log("[handleStopped] Ignoring STOPPED from tab without id");
-        return;
-    }
-
-    const poll = polls.get(sender.tab.id);
-    if (poll && (_message.sampledAt ?? Date.now()) < poll.sampledAt) return;
-    cancelPendingInfo(sender.tab.id);
-    if (!isTrackedTab(sender.tab.id)) return;
-
-    await clearPresence("stopped");
+    const tabId = sender.tab?.id;
+    if (tabId === undefined || !currentSession(message.playbackSession)) return;
+    const poll = polls.get(tabId);
+    if (poll && (message.sampledAt ?? Date.now()) < poll.sampledAt) return;
+    cancelPendingInfo(tabId);
+    if (isTrackedTab(tabId)) await clearPresence("stopped");
 }

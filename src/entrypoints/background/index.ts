@@ -5,13 +5,23 @@ import {
 } from "@/discord/backendSession";
 import { initHeartbeat, onHeartbeatAlarm } from "@/leaderboard/heartbeat";
 import { logger } from "@/lib/logger";
-import { checkActivityInterval, disabledSites } from "@/lib/storage";
+import {
+    activityEnabled,
+    checkActivityInterval,
+    disabledSites,
+} from "@/lib/storage";
 import { sendAnalyticsPing } from "@/telemetry";
 
 import { setupLifecycleListeners } from "./lifecycle";
 import { setupTabListeners } from "./listeners";
 import { setupMessageListener } from "./messages";
-import { gateway, initGateway, setupCustomizationWatchers } from "./state";
+import { resetPlaybackPolls } from "./playbackEvents";
+import {
+    gateway,
+    initGateway,
+    setupCustomizationWatchers,
+    watchPlaybackSession,
+} from "./state";
 import { setupExternalMessageListener } from "./websiteStatus";
 
 export default defineBackground(() => {
@@ -45,6 +55,12 @@ export default defineBackground(() => {
             })
             .catch(() => logger.warn("Could not notify playback tabs"));
     };
+    const restartPlayback = () => {
+        resetPlaybackPolls();
+        notifyPlayback();
+    };
+    watchPlaybackSession(restartPlayback);
+    activityEnabled.watch(restartPlayback);
     checkActivityInterval.watch(notifyPlayback);
     disabledSites.watch(notifyPlayback);
     logger.setEntrypoint("background");

@@ -20,6 +20,7 @@ export const gateway = new DiscordGateway();
 
 // The gateway serializes sends. Slow metadata lookups must not block newer events.
 let presenceRevision = 0;
+let coverRequests = new AbortController();
 let snapshotQueue = Promise.resolve();
 
 // Only serialize local writes. STOPPED must reach the gateway immediately,
@@ -45,23 +46,56 @@ function saveSnapshot(
 
 export let activityTimeout: ReturnType<typeof setTimeout> | null = null;
 
-// Keep enough metadata to restore presence when the player resumes.
-export let timedOutSession: ReturnType<typeof getRawState> | null = null;
-
 export function isTrackedTab(tabId: number): boolean {
-    return getRawState().tabId === tabId || timedOutSession?.tabId === tabId;
+    return getRawState().tabId === tabId;
 }
 
 export async function initGateway(): Promise<void> {
-    await isGatewayReady.setValue(false);
+    // A restarted worker has no tab ownership until the first fresh player sample.
+    await Promise.all([
+        isGatewayReady.setValue(false),
+        saveSnapshot(presenceRevision, null),
+    ]);
     gateway.setReadyChangeCallback((ready) => {
+        if (ready) expireMissingPlayer();
         void isGatewayReady.setValue(ready);
     });
 }
 
 export const authState = {
     isLoggingOut: false,
+    playbackSession: undefined as string | null | undefined,
 };
+
+function newSession(token: unknown) {
+    return typeof token === "string" && token ? crypto.randomUUID() : null;
+}
+
+export function watchPlaybackSession(onChange: () => void) {
+    browser.storage.onChanged.addListener((changes, area) => {
+        const token = changes.discord_token;
+        if (area !== "local" || !token || token.oldValue === token.newValue)
+            return;
+
+        // Only an opaque generation reaches content scripts. Late messages from
+        // a previous login must never be attributed to its replacement.
+        authState.playbackSession = newSession(token.newValue);
+        if (token.oldValue || !authState.playbackSession) {
+            gateway.disconnect(true);
+            void clearPresence(
+                authState.isLoggingOut ? "logout" : "credentials_changed",
+            );
+            if (authState.playbackSession) {
+                void gateway
+                    .connect()
+                    .catch((error) =>
+                        logger.warn("[gateway] reconnect failed", error),
+                    );
+            }
+        }
+        onChange();
+    });
+}
 
 export const settingsState = {
     resetActivityTimeout: RESET_ACTIVITY_TIMEOUT,
@@ -69,8 +103,10 @@ export const settingsState = {
 };
 
 export const settingsReady = browser.storage.local
-    .get(["reset_activity_timeout", "check_activity_interval"])
+    .get(["reset_activity_timeout", "check_activity_interval", "discord_token"])
     .then((storage) => {
+        if (authState.playbackSession === undefined)
+            authState.playbackSession = newSession(storage.discord_token);
         if (typeof storage.reset_activity_timeout === "number") {
             settingsState.resetActivityTimeout = storage.reset_activity_timeout;
         }
@@ -108,10 +144,38 @@ export function setupCustomizationWatchers(): void {
     });
 }
 
+let playerTimer: ReturnType<typeof setTimeout> | undefined;
+let playerDeadline = 0;
+
+export function playerGraceMs() {
+    return Math.max(15_000, settingsState.checkActivityInterval * 3000);
+}
+
+export function markPlayerSample(sampledAt: number) {
+    clearTimeout(playerTimer);
+    playerDeadline = sampledAt + playerGraceMs();
+    const timer = setTimeout(
+        () => {
+            if (playerTimer === timer) void clearPresence("player_missing");
+        },
+        Math.max(0, playerDeadline - Date.now()),
+    );
+    playerTimer = timer;
+}
+
+export function expireMissingPlayer() {
+    if (playerDeadline && Date.now() >= playerDeadline)
+        void clearPresence("player_missing");
+}
+
 function clearPlaybackSession(): Promise<void> {
+    clearTimeout(playerTimer);
+    playerTimer = undefined;
+    playerDeadline = 0;
+    coverRequests.abort();
+    coverRequests = new AbortController();
     presenceRevision++;
     clearActivityTimeout();
-    timedOutSession = null;
     clearAnimeState();
     return saveSnapshot(presenceRevision, null);
 }
@@ -122,9 +186,7 @@ export async function clearPresence(
 ): Promise<void> {
     if (expectedTimeout !== undefined && activityTimeout !== expectedTimeout)
         return;
-    const session = getRawState();
     const cleared = clearPlaybackSession();
-    if (context === "timeout" && session.title) timedOutSession = session;
     if (context !== "logout") void onSessionEnd(context);
 
     // STOPPED also invalidates the gateway's offline reconnect cache.
@@ -145,13 +207,22 @@ export async function clearPresence(
 }
 
 export async function publishPresence(context: string): Promise<void> {
-    if (!hasActiveSession() || authState.isLoggingOut) return;
+    expireMissingPlayer();
+    if (
+        !authState.playbackSession ||
+        !hasActiveSession() ||
+        authState.isLoggingOut
+    )
+        return;
     const revision = ++presenceRevision;
     const enabled = await activityEnabled.getValue();
-    if (revision !== presenceRevision) return;
+    if (revision !== presenceRevision || authState.isLoggingOut) return;
     if (!enabled) return clearPresence("activity_disabled");
 
-    const resolvedPayload = await buildResolvedPayload(getRawState());
+    const resolvedPayload = await buildResolvedPayload(
+        getRawState(),
+        coverRequests.signal,
+    );
     if (revision !== presenceRevision || authState.isLoggingOut) return;
     if (!resolvedPayload) return clearPresence("no_resolved_payload");
 
@@ -187,8 +258,4 @@ export function resetActivityTimeout(): void {
 export function clearActivityTimeout(): void {
     if (activityTimeout) clearTimeout(activityTimeout);
     activityTimeout = null;
-}
-
-export function forgetTimedOutSession(): void {
-    timedOutSession = null;
 }

@@ -40,21 +40,25 @@ export function setupMessageListener(): void {
             )
                 return false;
             const handleMessage = async () => {
+                await settingsReady;
                 if (message.type === "GET_PLAYBACK_SETTINGS") {
                     const settings = await browser.storage.local.get({
                         check_activity_interval: CHECK_ACTIVITY_INTERVAL,
                         disabled_sites: [],
+                        activity_enabled: true,
                     });
                     sendResponse({
+                        playbackSession: settings.activity_enabled
+                            ? (authState.playbackSession ?? null)
+                            : null,
                         interval: settings.check_activity_interval,
                         disabled: settings.disabled_sites,
                     });
                     return;
                 }
-                await settingsReady;
 
                 if (message.type === "INFO_UPDATE") {
-                    await handleInfoUpdate(message, sender);
+                    handleInfoUpdate(message, sender);
                     return;
                 }
 

@@ -74,11 +74,17 @@ export type RuntimeMessage =
     | { type: "SET_PRIVACY_ENABLED"; enabled: boolean }
     | { type: "SET_RESET_ACTIVITY_TIMEOUT"; value: number }
     | { type: "SET_CHECK_ACTIVITY_INTERVAL"; value: number }
-    | { type: "STOPPED"; sampledAt?: number; siteKey?: string }
+    | {
+          type: "STOPPED";
+          playbackSession?: string;
+          sampledAt?: number;
+          siteKey?: string;
+      }
     | { type: "FETCH_DISCORD_USER" }
     | { type: "REINJECT_CONTENT_SCRIPTS" }
     | {
           type: "INFO_UPDATE";
+          playbackSession?: string;
           sampledAt?: number;
           siteKey: string;
           metadata: AnimeMetadata;
@@ -87,6 +93,7 @@ export type RuntimeMessage =
       }
     | {
           type: "TIME_UPDATE";
+          playbackSession?: string;
           sampledAt?: number;
           siteKey: string;
           progress: ProgressStats;

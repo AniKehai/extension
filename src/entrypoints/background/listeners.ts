@@ -10,7 +10,6 @@ import {
     gateway,
     isTrackedTab,
     resetActivityTimeout,
-    timedOutSession,
 } from "./state";
 
 export function setupTabListeners(): void {
@@ -55,7 +54,7 @@ export function setupTabListeners(): void {
         if (changeInfo.url) cancelPendingInfo(tabId);
         // A destination outside the scraper's origin has no script to send STOPPED.
         if (changeInfo.url && isTrackedTab(tabId)) {
-            const previous = getRawState().pageUrl ?? timedOutSession?.pageUrl;
+            const previous = getRawState().pageUrl;
             if (
                 previous &&
                 new URL(previous).origin !== new URL(changeInfo.url).origin
