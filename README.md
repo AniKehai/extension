@@ -20,27 +20,9 @@
 
 | Browser                     | Get AniKehai                                                                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Chrome · Desktop            | [Add to Chrome](https://chromewebstore.google.com/detail/oojiadnngkfbcmmgkfllpnfjmhfgnpab)                    |
 | Firefox · Desktop & Android | [Add to Firefox](https://addons.mozilla.org/en-US/firefox/addon/anikehai/)                                    |
 | Edge · Desktop & Android    | [Get it on Edge](https://microsoftedge.microsoft.com/addons/detail/anikehai/dakljfkcpimaaolpikgogaenlikiemha) |
-| Chrome · Desktop            | [Latest release](https://github.com/AniKehai/extension/releases/latest) · See Chrome setup below              |
-
-<details>
-<summary><strong>Chrome setup</strong> · 3 steps</summary>
-
-1. From the [latest release](https://github.com/AniKehai/extension/releases/latest), download the file ending in `-chrome.zip`. Extract it to a folder you’ll keep.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and select the folder containing `manifest.json`.
-
-</details>
-
-<details>
-<summary><strong>Kiwi or Lemur</strong> · Android</summary>
-
-1. Download the file ending in `-chrome.zip` from the [latest release](https://github.com/AniKehai/extension/releases/latest). Leave it zipped.
-2. Open **Extensions** in your browser menu and enable **Developer mode**.
-3. Tap **+ (from .zip)** and select the ZIP.
-
-</details>
 
 ## Start watching
 
