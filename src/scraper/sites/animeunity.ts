@@ -37,7 +37,7 @@ const getTitleEpisode = (): TitleAndEpisode => {
 
 const animeunityStrategy: AnimeSite = {
     displayName: "AnimeUnity",
-    domains: ["animeunity.cx", "animeunity.cv"],
+    domains: ["animeunity.cv", "animeunity.cx"],
     iframe_src: ["vixcloud.cc", "vixcloud.co"],
 
     getAnimeMetadata: () => {
