@@ -78,6 +78,10 @@ export const checkActivityInterval = storage.defineItem(
     },
 );
 
+export const favoriteSites = storage.defineItem("local:favorite_sites", {
+    fallback: [] as string[],
+});
+
 export const disabledSites = storage.defineItem("local:disabled_sites", {
     fallback: [] as string[],
 });
