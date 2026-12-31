@@ -18,14 +18,22 @@ const animeggStrategy: AnimeSite = {
             title,
             episode,
             episodeName: null,
-            // The embed's og:image is the episode preview, not the series
-            // cover. Leave this empty so the background resolves the
-            // official AniList cover by title.
             coverUrl: null,
         };
     },
 
-    getProgressStats: getStandardVideoStats,
+    getProgressStats: () => {
+        if (
+            window.frameElement?.matches(".tab-content .tab-pane iframe.video")
+        ) {
+            return { currentMs: 0, durationMs: 0, isPaused: null };
+        }
+
+        const player = document.querySelector<HTMLIFrameElement>(
+            ".tab-content .tab-pane.active iframe.video",
+        );
+        return getStandardVideoStats(player?.contentDocument ?? document);
+    },
 };
 
 export default animeggStrategy;
