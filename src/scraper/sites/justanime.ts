@@ -18,7 +18,7 @@ const getVisibleText = (element: Element | null): string | null => {
 
 const justanimeStrategy: AnimeSite = {
     displayName: "JustAnime",
-    domains: ["justanime.to", "www.justanime.to"],
+    domains: ["justanime.to"],
     iframe_src: [],
     coverDomains: ["justanime.to"],
 
