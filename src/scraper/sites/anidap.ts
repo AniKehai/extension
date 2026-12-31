@@ -1,10 +1,7 @@
 import type { AnimeSite } from "@/lib/types";
-import { getStandardVideoStats } from "@/scraper/parser";
+import { getStandardVideoStats, normalizeText } from "@/scraper/parser";
 
-const EPISODE_LABEL_REGEX = /^Episode\s+([^\s:]+?)(?::\s*([\s\S]*))?$/i;
-
-const normalizeLabel = (value: string): string =>
-    value.replace(/\s+/g, " ").trim();
+const EPISODE_LABEL_REGEX = /^Episode\s+([^\s:·]+)(?:\s*[:·]\s*(.*))?$/i;
 
 const getTvdbCoverUrl = (): string | null => {
     const html = document.documentElement.innerHTML;
@@ -25,15 +22,34 @@ const getAniListCoverUrl = (): string | null =>
         )
         ?.src?.trim() || null;
 
-const getEpisodeLabel = (): string | null => {
+function getEpisodeLabel() {
+    const current = normalizeText(
+        document.querySelector("h1 + p")?.textContent,
+    )?.match(EPISODE_LABEL_REGEX);
+    if (current) return current;
+
     for (const element of document.querySelectorAll("p")) {
         if (element.textContent?.trim() === "You are Watching") {
-            const text = element.nextElementSibling?.textContent;
-            return text ? normalizeLabel(text) : null;
+            return normalizeText(
+                element.nextElementSibling?.textContent,
+            )?.match(EPISODE_LABEL_REGEX);
         }
     }
     return null;
-};
+}
+
+function getListTitle(episode: string, id: string | null) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+        ".preview-episodes a[href]",
+    )) {
+        const target = new URLSearchParams(link.search);
+        if (target.get("ep") === episode && target.get("id") === id)
+            return normalizeText(
+                link.querySelector(".episode-copy > :first-child")?.textContent,
+            );
+    }
+    return null;
+}
 
 const anidapStrategy: AnimeSite = {
     displayName: "Anidap",
@@ -45,20 +61,21 @@ const anidapStrategy: AnimeSite = {
             return { title: null, episode: null, coverUrl: null };
         }
 
-        const label = getEpisodeLabel()?.match(EPISODE_LABEL_REGEX);
-        const epParam =
-            new URLSearchParams(window.location.search).get("ep")?.trim() ||
-            null;
-        const episodeNumber = label?.[1]?.trim() || epParam;
+        const label = getEpisodeLabel();
+        const params = new URLSearchParams(window.location.search);
+        const episodeNumber = params.get("ep")?.trim() || label?.[1];
         const episode = episodeNumber ? `Episode ${episodeNumber}` : null;
+
+        const name =
+            (label?.[1] === episodeNumber && label?.[2]) ||
+            (episodeNumber
+                ? getListTitle(episodeNumber, params.get("id"))
+                : null);
 
         return {
             title: document.querySelector("h1")?.textContent?.trim() || null,
             episode,
-            episodeName:
-                label?.[2]?.trim() && label[2].trim() !== episode
-                    ? label[2].trim()
-                    : null,
+            episodeName: name && name !== episode ? name : null,
             coverUrl:
                 getTvdbCoverUrl() ||
                 getAniListCoverUrl() ||
