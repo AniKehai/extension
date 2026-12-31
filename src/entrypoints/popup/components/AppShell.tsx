@@ -34,6 +34,7 @@ function ViewPanel({ status, direction, onChange }: ViewPanelProps) {
     const fade = view === "sites" || view === "account";
     return (
         <motion.div
+            layoutScroll={view === "sites"}
             inert={!present}
             custom={direction}
             variants={SLIDES}
