@@ -6,8 +6,9 @@ const EPISODE_PATH_REGEX =
 
 const aniworldStrategy: AnimeSite = {
     displayName: "AniWorld",
-    domains: ["aniworld.to"],
+    domains: ["aniworld.to", "aniworld.domains"],
     iframe_src: [
+        "brittanytotalunder.com",
         "voe.sx",
         "allisonargueworker.com",
         "myvidplay.com",
