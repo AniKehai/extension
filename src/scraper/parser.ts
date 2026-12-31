@@ -27,12 +27,12 @@ export function parseTimeText(timeStr: string | null | undefined): number {
     return parseClock(timeStr) ?? 0;
 }
 
-export function getStandardVideoStats() {
+export function getStandardVideoStats(playerDocument: Document = document) {
     let bestVideo: HTMLVideoElement | null = null;
     let maxArea = -1;
     let playing = false;
 
-    for (const video of document.querySelectorAll("video")) {
+    for (const video of playerDocument.querySelectorAll("video")) {
         const active =
             !video.paused && !video.ended && Number.isFinite(video.duration);
         const rect = video.getBoundingClientRect();
@@ -40,7 +40,7 @@ export function getStandardVideoStats() {
         if (
             area <= 0 &&
             !video.matches(":fullscreen") &&
-            document.pictureInPictureElement !== video
+            playerDocument.pictureInPictureElement !== video
         )
             continue;
         if ((active && !playing) || (active === playing && area > maxArea)) {
@@ -71,9 +71,9 @@ export function getStandardVideoStats() {
         };
     }
 
-    const elapsedElement = document.querySelector(".jw-text-elapsed");
-    const countdownElement = document.querySelector(".jw-text-countdown");
-    const pausedElement = document.querySelector(".jw-state-paused");
+    const elapsedElement = playerDocument.querySelector(".jw-text-elapsed");
+    const countdownElement = playerDocument.querySelector(".jw-text-countdown");
+    const pausedElement = playerDocument.querySelector(".jw-state-paused");
 
     if (elapsedElement || countdownElement) {
         const currentMs = parseTimeText(elapsedElement?.textContent);

@@ -37,6 +37,7 @@ export interface AnimeSite {
     // Cover hosts include subdomains and do not grant script access.
     coverDomains?: readonly string[];
     getAnimeMetadata: () => AnimeMetadata;
+    observePlayback?: () => () => void;
     getProgressStats: () => ProgressStats;
     displayName?: string;
 }
