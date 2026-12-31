@@ -1,5 +1,5 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
-import { getContentScriptMatches } from "@/scraper";
+import { getContentScriptMatches, STRATEGIES } from "@/scraper";
 import {
     type PlaybackMessage,
     pollPage,
@@ -11,6 +11,7 @@ import {
 import { logger } from "@/lib/logger";
 import { CHECK_ACTIVITY_INTERVAL } from "@/lib/utils";
 
+let stopObserving: (() => void) | undefined;
 let settingsRevision = 0;
 let playbackSession: string | null = null;
 
@@ -89,6 +90,8 @@ function cancelRetry(): void {
 async function refreshPlayback(attempt = 0): Promise<void> {
     cancelRetry();
     if (!isContextValid()) return;
+    stopObserving?.();
+    stopObserving = undefined;
     playbackSession = null;
     const revision = ++settingsRevision;
     const active = () => revision === settingsRevision && isContextValid();
@@ -112,6 +115,13 @@ async function refreshPlayback(attempt = 0): Promise<void> {
         playbackSession = settings.playbackSession;
         currentCheckInterval = Math.max(1, settings.interval);
         currentDisabledSites = new Set(settings.disabled);
+        if (window === window.top) {
+            const site = STRATEGIES.find((s) =>
+                s.domains.includes(location.hostname),
+            );
+            if (site && !currentDisabledSites.has(site.key))
+                stopObserving = site.observePlayback?.();
+        }
         resetIdleState();
         startInterval();
         await scrapeAndSend();
@@ -155,6 +165,8 @@ export default defineContentScript({
             if (intervalId) clearInterval(intervalId);
             intervalId = null;
             cancelRetry();
+            stopObserving?.();
+            stopObserving = undefined;
             settingsRevision++;
             scriptCtx = null;
             if (!ctx.isInvalid)
