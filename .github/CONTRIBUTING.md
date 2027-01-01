@@ -34,7 +34,7 @@ fix: stop timer drifting after pausing
 
 - Commit secrets, tokens or `.env` files (Gitleaks scans every PR).
 - Log or expose `discord_token`, or add `host_permissions` for sites we do not support.
-- Edit the `<!-- DOWNLOADS:START -->` block in the README (a bot rewrites it daily).
+- Edit the `<!-- ACTIVITY:START -->` block in the README (a bot rewrites it daily).
 - Mix unrelated changes in one PR.
 
 ## Hooks and CI
@@ -59,6 +59,8 @@ Please do not use `--no-verify`. CI will fail anyway.
 - Verify findings in a browser before editing a scraper. The monitor checks HTTPS headers at the root and retries connection errors and server failures twice. A redirect to another host, TLS expiry within 14 days or a response taking at least five seconds merits review. Access restrictions and iframe roots returning 404 are inconclusive. No player is loaded.
 
 ## Releases (maintainers)
+
+Use the [store listings](store-listings.md) for Chrome, Firefox and Edge descriptions, search terms and links. Check the generated manifest and the privacy settings for each browser before submitting.
 
 Bump `version` in `package.json` only (the build test checks the manifest matches). Push a tag `vX.Y.Z` that equals it, and `release.yml` builds the Chrome, Firefox and Edge zips and publishes the release.
 

@@ -66,9 +66,11 @@ export default defineConfig((async (): Promise<import("wxt").UserConfig> => {
             outDirTemplate: "{{browser}}-mv{{manifestVersion}}-store",
         }),
         manifest: ({ browser, command }) => ({
-            name: "AniKehai",
+            name: "AniKehai – Discord Rich Presence for Anime",
+            short_name: "AniKehai",
+            homepage_url: "https://anikehai.app/",
             description:
-                "Show the anime you're watching on Discord with episode details, cover art and playback progress. Choose what to share.",
+                "Show what anime you're watching on Discord with live progress, cover art and episode details. Hide spoilers or pause sharing.",
             ...(browser === "firefox"
                 ? {
                       browser_specific_settings: {
