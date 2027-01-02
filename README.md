@@ -3,9 +3,9 @@
 <div align="center">
 
 <!-- ACTIVITY:START -->
-![Total installs](https://img.shields.io/badge/Total%20installs-188-8b5cf6)
-![Daily active](https://img.shields.io/badge/Daily%20active-12-8b5cf6)
-![Weekly active](https://img.shields.io/badge/Weekly%20active-73-8b5cf6)
+![Total installs](https://img.shields.io/badge/Total%20installs-204-8b5cf6)
+![Daily active](https://img.shields.io/badge/Daily%20active-19-8b5cf6)
+![Weekly active](https://img.shields.io/badge/Weekly%20active-87-8b5cf6)
 <!-- ACTIVITY:END -->
 
 [Supported sites](https://anikehai.app/#sites) · [Troubleshooting](https://anikehai.app/troubleshooting) · [Join Discord](https://discord.gg/3MBMWCJs8d)
